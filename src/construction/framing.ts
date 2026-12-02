@@ -3,6 +3,7 @@
 import { add, dist, leftNormal, mul } from '../model/geometry';
 import { floorBelow, floorElevations, sortedFloors } from '../model/levels';
 import { wallDir, wallLength } from '../model/ops';
+import { wallShift } from '../model/wallshift';
 import type { Floor, House, Wall } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
@@ -144,8 +145,9 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
   const u = wallDir(w);
   const n = leftNormal(u);
   const side = { x: n.x, y: n.y, z: 0 };
+  const a0 = add(w.a, mul(n, wallShift(floor, w)));
   const along = (s: number, z: number) => {
-    const p = add(w.a, mul(u, s));
+    const p = add(a0, mul(u, s));
     return { x: p.x, y: p.y, z: base + z };
   };
   const out: WallResult = { parts: [], lengths: new Map(), lintels: 0, glulam: 0, studs: 0, netArea: L * H };

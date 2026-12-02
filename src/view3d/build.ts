@@ -4,6 +4,8 @@
 // Koordinater i 3D (meter): x = planens x, z = planens y, y = uppåt.
 import { add, dist, mul } from '../model/geometry';
 import { wallDir, wallLength } from '../model/ops';
+import { wallShifts } from '../model/wallshift';
+import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
 import { stairGeometry } from '../model/levels';
 
@@ -97,6 +99,16 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
     }
     push(wallBox(w, `${w.id}-s${i}`, s, L + e, 0, H, w.thickness, {}));
   }
+  // Innerväggar som är förskjutna i sidled (för att gå i liv med en yttervägg)
+  const shifts = wallShifts(floor);
+  if (shifts.size)
+    for (const b of boxes) {
+      const sh = b.wallId ? shifts.get(b.wallId) : undefined;
+      const w = sh ? floor.walls.find((x) => x.id === b.wallId) : undefined;
+      if (!sh || !w) continue;
+      const n = leftNormal(wallDir(w));
+      b.pos = [b.pos[0] + n.x * sh * MM, b.pos[1], b.pos[2] + n.y * sh * MM];
+    }
   return boxes;
 }
 

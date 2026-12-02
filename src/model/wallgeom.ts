@@ -4,13 +4,16 @@ import { wallDir, wallLength } from './ops';
 import type { Room } from './rooms';
 import type { Floor, Point, Wall } from './types';
 import { isOuterKind } from './types';
+import { wallHalves } from './wallshift';
 
 interface End {
   w: Wall;
   atA: boolean;
   /** Riktning från noden in i väggen */
   d: Point;
-  h: number;
+  /** Halva tjockleken åt vänster resp. höger om d (väggen kan vara förskjuten i sidled) */
+  hl: number;
+  hr: number;
   left?: Point;
   right?: Point;
 }
@@ -29,8 +32,9 @@ export function wallPolygons(floor: Floor): Map<string, Point[]> {
   for (const w of floor.walls) {
     if (wallLength(w) < 1) continue;
     const u = wallDir(w);
-    addEnd(w.a, { w, atA: true, d: u, h: w.thickness / 2 });
-    addEnd(w.b, { w, atA: false, d: mul(u, -1), h: w.thickness / 2 });
+    const hv = wallHalves(floor, w);
+    addEnd(w.a, { w, atA: true, d: u, hl: hv.left, hr: hv.right });
+    addEnd(w.b, { w, atA: false, d: mul(u, -1), hl: hv.right, hr: hv.left });
   }
 
   for (const { p: N, ends } of nodes.values()) {
@@ -40,10 +44,10 @@ export function wallPolygons(floor: Floor): Map<string, Point[]> {
     // så att t.ex. en innervägg inte skär hack i en yttervägg.
     const rank = (e: End) => (e.w.kind === 'yttervagg' ? 2e6 : isOuterKind(e.w.kind) ? 1e6 : 0) + e.w.thickness;
     const corner = (e: End, f: End) => {
-      const pe = add(N, mul(leftNormal(e.d), e.h));
-      const pf = add(N, mul(leftNormal(f.d), -f.h));
+      const pe = add(N, mul(leftNormal(e.d), e.hl));
+      const pf = add(N, mul(leftNormal(f.d), -f.hr));
       let x = e !== f && Math.abs(cross(e.d, f.d)) > 1e-6 ? lineIntersection(pe, e.d, pf, f.d) : null;
-      if (x && dist(x, N) > 4 * Math.max(e.h, f.h)) x = null; // mycket spetsig vinkel
+      if (x && dist(x, N) > 4 * Math.max(e.hl, e.hr, f.hl, f.hr)) x = null; // mycket spetsig vinkel
       return { pe, pf, x };
     };
     for (let i = 0; i < n; i++) {

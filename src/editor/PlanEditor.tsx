@@ -29,6 +29,7 @@ import { detectRooms, roomAt } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
+import { shiftedWall } from '../model/wallshift';
 import { addFoundation, deleteFoundation, foundationInfo, foundationPoly, hitFoundation, plintPoints, updateFoundation } from '../model/foundations';
 
 /** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
@@ -950,7 +951,7 @@ export function PlanEditor() {
           {floor.openings.map((o) => {
             const w = floor.walls.find((x) => x.id === o.wallId);
             return w ? (
-              <OpeningSymbol key={o.id} o={o} w={w} px={px} selected={selOpening?.id === o.id} bg={BG} />
+              <OpeningSymbol key={o.id} o={o} w={shiftedWall(floor, w)} px={px} selected={selOpening?.id === o.id} bg={BG} />
             ) : null;
           })}
 

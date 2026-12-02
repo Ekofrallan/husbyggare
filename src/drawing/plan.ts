@@ -1,6 +1,7 @@
 // Planritning: väggar, öppningar, rumstexter och måttkedjor på utsidan.
 import { formatArea } from '../editor/format';
 import { isOuterKind } from '../model/types';
+import { shiftedWall } from '../model/wallshift';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { add, dot, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
@@ -41,7 +42,7 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
   // Öppningar
   for (const o of floor.openings) {
     const w = floor.walls.find((x) => x.id === o.wallId);
-    if (w) prims.push(...openingPrims(o, w, P));
+    if (w) prims.push(...openingPrims(o, shiftedWall(floor, w), P));
   }
 
   // Trappor upp och trapphål från våningen under

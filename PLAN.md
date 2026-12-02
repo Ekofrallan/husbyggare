@@ -106,6 +106,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Väggtypen Räcke (1,1 m, stolpar + handledare + glas i 3D, tunn linje i plan) och rumstypen Luftrum (inget golv, öppet ner till våningen under): bjälklaget får hål med kantbalk (även trapphål), luftrum räknas inte i area/Atemp och får ingen el, värme eller ventilation, uttag hamnar inte på räcken
 - [x] Grund-verktyget (G): lägg själv ut grund som rektangel på nedersta våningen – isolerad platta, oisolerad betongplatta eller plintar – med 3D, ritning, mängder och råd. Väggtyperna Oisolerad yttervägg och Öppen sida (stolpar + bärlina) samt rumstypen Carport/garage (ouppvärmd, utanför boyta/Atemp och husets isolerade platta, varning om den saknar grund). Taket klarar skarvar mellan tjocka och tunna ytterväggar
 - [x] Nockriktning per flygel (vänster–höger / upp–ner / auto) under Tak. Takstolstyperna Limträbalk och Stålbalk: bärande nockbalk på pelare (mittpelare vid långa spann), takbjälkar c/c 600, helt öppet till nock, egna mängder, arbetsordning och vinklar
+- [x] En innervägg som fortsätter rakt ut från ett ytterväggshörn förskjuts automatiskt så att insidorna går i liv (inget hack) – i 2D, ritning, rum/areor, 3D och stomme
 - [ ] Rumsetiketten kan hamna ovanpå trappan
 - [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
 

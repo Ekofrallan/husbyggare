@@ -17,6 +17,8 @@ import {
   sub,
 } from './geometry';
 import type { Floor, Point, RoomTag, RoomType, Wall } from './types';
+import { wallHalves } from './wallshift';
+import { wallDir } from './ops';
 
 export interface Room {
   /** Rumsetikettens id om den finns, annars ett beräknat id */
@@ -49,8 +51,14 @@ interface Corner {
   wall: Wall;
 }
 
-function insetPolygon(corners: Corner[]): Point[] {
+function insetPolygon(corners: Corner[], floor: Floor): Point[] {
   const n = corners.length;
+  // Hur långt in från centrumlinjen väggens yta ligger, sett åt vänster i färdriktningen
+  const half = (c: Corner, d: Point) => {
+    const hv = wallHalves(floor, c.wall);
+    const u = wallDir(c.wall);
+    return d.x * u.x + d.y * u.y > 0 ? hv.left : hv.right;
+  };
   const out: Point[] = [];
   for (let i = 0; i < n; i++) {
     const prev = corners[(i - 1 + n) % n];
@@ -60,15 +68,17 @@ function insetPolygon(corners: Corner[]): Point[] {
     const d2 = normalize(sub(next.p, cur.p));
     const n1 = leftNormal(d1);
     const n2 = leftNormal(d2);
-    const p1 = add(prev.p, mul(n1, prev.wall.thickness / 2));
-    const p2 = add(cur.p, mul(n2, cur.wall.thickness / 2));
+    const h1 = half(prev, d1);
+    const h2 = half(cur, d2);
+    const p1 = add(prev.p, mul(n1, h1));
+    const p2 = add(cur.p, mul(n2, h2));
     const x = Math.abs(cross(d1, d2)) < 1e-6 ? null : lineIntersection(p1, d1, p2, d2);
-    if (!x && Math.abs(prev.wall.thickness - cur.wall.thickness) > 1 && d1.x * d2.x + d1.y * d2.y > 0) {
+    if (!x && Math.abs(h1 - h2) > 1 && d1.x * d2.x + d1.y * d2.y > 0) {
       // Raka skarven mellan en tjock och en tunn vägg: ett litet trappsteg i stället för en sned kant
-      out.push(add(cur.p, mul(n1, prev.wall.thickness / 2)), add(cur.p, mul(n2, cur.wall.thickness / 2)));
+      out.push(add(cur.p, mul(n1, h1)), add(cur.p, mul(n2, h2)));
       continue;
     }
-    out.push(x ?? add(cur.p, mul(n2, cur.wall.thickness / 2)));
+    out.push(x ?? add(cur.p, mul(n2, h2)));
   }
   return out;
 }
@@ -80,7 +90,7 @@ function insetPolygon(corners: Corner[]): Point[] {
 export function outerContours(floor: Floor): Point[][] {
   const all = traceFaces(floor)
     .filter((f) => f.length >= 3 && polygonArea(f.map((c) => c.p)) < -1e5)
-    .map((f) => removeCollinear(insetPolygon(f)).reverse());
+    .map((f) => removeCollinear(insetPolygon(f, floor)).reverse());
   // Väggringar som ligger inuti en annan kontur (t.ex. runt en innergård) är inte egna byggnader
   return all.filter((c) => !all.some((o) => o !== c && polygonArea(o) > polygonArea(c) && c.every((p) => pointInPolygon(p, o))));
 }
@@ -120,7 +130,7 @@ export function detectRooms(floor: Floor): Room[] {
     if (face.length < 3) continue;
     const outlineRaw = face.map((c) => c.p);
     if (polygonArea(outlineRaw) <= 1e5) continue; // < 0,1 m² eller ytterkontur
-    const innerRaw = insetPolygon(face);
+    const innerRaw = insetPolygon(face, floor);
     const innerArea = polygonArea(innerRaw);
     const inner = innerArea > 0 ? removeCollinear(innerRaw) : removeCollinear(outlineRaw);
     const outline = removeCollinear(outlineRaw);
