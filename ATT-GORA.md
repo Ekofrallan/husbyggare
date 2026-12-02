@@ -29,6 +29,14 @@ flyttas in i `PLAN.md`.
   - Dela upp den långa högerpanelen i flikar: hus, våning, tak, bygg.
   - Mindre knappar med tydliga ikoner.
 
+### Väggar och tak
+- [ ] **Oisolerade ytterväggar ska följa ytterlinjen med ytterväggarna.** I dag är både den oisolerade väggen (12 cm)
+      och ytterväggen (30 cm) centrerade på samma linje, så fasaden får ett hack där de möts. Väggens utsida ska gå
+      i liv med ytterväggarnas utsida. Det går att lösa som för innerväggar vid hörn, alltså med en sidoförskjutning
+      av väggen (se `wallshift.ts`).
+- [ ] **Flytta nocken i sidled**, så att takets "mitt" kan anpassas, till exempel med ett mått eller genom att dra
+      i nocken. Taket blir då osymmetriskt, med ett kortare och ett längre takfall.
+
 ### Noterat under arbetet
 - [ ] Väggar som byggs upp under ett förlängt tak ("Ett långt tak") saknas i stommens materiallista.
 - [ ] Egna material (bilder) borde sparas på servern i stället för i webbläsaren, där utrymmet tar slut.
