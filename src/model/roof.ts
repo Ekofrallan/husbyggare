@@ -5,6 +5,7 @@ import { floorElevations, floorHeight, sortedFloors } from './levels';
 import { pointInPolygon } from './geometry';
 import { buildingFootprint } from './rooms';
 import type { House, Point, RoofSettings, RoofType, TrussType } from './types';
+import { isOuterKind } from './types';
 
 export const ROOF_TYPES: { id: RoofType; label: string; pitch: number }[] = [
   { id: 'sadel', label: 'Sadeltak', pitch: 27 },
@@ -163,7 +164,14 @@ export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[
   const pts = [...outerIn.flat(), ...holesIn.flat()];
   const cx = clusterCoords(pts.map((p) => p.x));
   const cy = clusterCoords(pts.map((p) => p.y));
-  const fix = (poly: Point[]) => poly.map((p) => ({ x: cx(p.x), y: cy(p.y) }));
+  // Korta sneda bitar (t.ex. där en tjock yttervägg övergår i en tunnare carportvägg) görs till ett litet trappsteg
+  const square = (poly: Point[]) =>
+    poly.flatMap((p, i) => {
+      const q = poly[(i + 1) % poly.length];
+      const diag = Math.abs(p.x - q.x) >= EPS && Math.abs(p.y - q.y) >= EPS;
+      return diag && Math.hypot(q.x - p.x, q.y - p.y) < 500 ? [p, { x: p.x, y: q.y }] : [p];
+    });
+  const fix = (poly: Point[]) => square(poly.map((p) => ({ x: cx(p.x), y: cy(p.y) })));
   const outer = outerIn.map(fix);
   const holes = holesIn.map(fix);
   const all = outer.flat();
@@ -253,7 +261,7 @@ export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[
 export function roofModel(house: House): RoofModel | null {
   const s = roofSettings(house);
   const elev = floorElevations(house);
-  const floors = sortedFloors(house).filter((f) => f.level >= 0 && f.walls.filter((w) => w.kind === 'yttervagg').length >= 3);
+  const floors = sortedFloors(house).filter((f) => f.level >= 0 && f.walls.filter((w) => isOuterKind(w.kind)).length >= 3);
   if (!floors.length) return null;
   const prints = floors.map((f) => buildingFootprint(f));
   const wings: Wing[] = [];

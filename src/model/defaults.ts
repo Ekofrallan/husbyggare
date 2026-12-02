@@ -11,6 +11,10 @@ export const WALL_PRESETS: Record<
   innervagg: { label: 'Innervägg', thickness: 95, height: 2500, bearing: false },
   // Räcke/staket: stolpar, handledare och glas eller spjälor. 1,1 m enligt BBR där fallhöjden är stor
   racke: { label: 'Räcke', thickness: 50, height: 1100, bearing: false },
+  // Oisolerad yttervägg: regel 45×95 med panel – carport, garage, förråd
+  kallvagg: { label: 'Oisolerad yttervägg', thickness: 120, height: 2500, bearing: true },
+  // Öppen sida: stolpar med bärlina som bär taket – carportens öppna sidor
+  oppen: { label: 'Öppen sida (stolpar)', thickness: 120, height: 2500, bearing: true },
 };
 
 export const OPENING_PRESETS: Record<
@@ -45,6 +49,7 @@ export const ROOM_TYPES: { id: RoomType; label: string; color: string }[] = [
   { id: 'kontor', label: 'Kontor', color: '#e3ecd6' },
   { id: 'uterum', label: 'Uterum (ouppvärmt)', color: '#e2eedb' },
   { id: 'luftrum', label: 'Luftrum (inget golv, öppet ner)', color: '#ffffff' },
+  { id: 'carport', label: 'Carport / garage (ouppvärmt)', color: '#dedbd4' },
   { id: 'ute', label: 'Innergård / ute', color: '#c4d4ad' },
   { id: 'ovrigt', label: 'Rum', color: '#efece6' },
 ];

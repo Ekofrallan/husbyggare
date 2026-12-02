@@ -67,6 +67,8 @@ function outletCount(type: RoomType, area: number): number {
     case 'forrad':
     case 'uterum':
       return 1;
+    case 'carport':
+      return 2; // t.ex. motorvärmare/laddning och ett allmänt uttag
     default:
       return 0; // badrum, wc, tvätt: egna regler
   }

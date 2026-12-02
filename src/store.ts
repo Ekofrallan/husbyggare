@@ -1,15 +1,16 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
-import type { ElKind, Floor, House, Opening, Point, WallKind } from './model/types';
+import type { ElKind, Floor, FoundationKind, House, Opening, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'skjutdorr';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund';
 
 export type Selection =
   | { kind: 'wall'; id: string }
   | { kind: 'opening'; id: string }
   | { kind: 'stair'; id: string }
+  | { kind: 'foundation'; id: string }
   | { kind: 'furniture'; id: string }
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }
@@ -66,6 +67,9 @@ interface State {
   copyOpening: (o: Opening) => void;
   /** Börja klistra in (Ctrl+V). Returnerar false om inget är kopierat */
   startPaste: () => boolean;
+  /** Vilken sorts grund Grund-verktyget lägger ut */
+  foundationKind: FoundationKind;
+  setFoundationKind: (k: FoundationKind) => void;
   /** Vilken sorts dörr dörrverktyget sätter */
   doorKind: DoorKind;
   setDoorKind: (k: DoorKind) => void;
@@ -185,6 +189,8 @@ export const useStore = create<State>((set, get) => ({
     set({ house, floorId: validFloor(house, s.floorId), past: [...s.past.slice(-HISTORY), s.house], future: [], selection: null });
   },
   setWallKind: (wallKind) => set({ wallKind }),
+  foundationKind: 'kallplatta',
+  setFoundationKind: (foundationKind) => set({ foundationKind, tool: 'grund' }),
   clipOpening: null,
   pasting: false,
   copyOpening: (o) => set({ clipOpening: o }),

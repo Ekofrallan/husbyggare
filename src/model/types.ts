@@ -9,7 +9,20 @@ export interface Point {
 }
 
 /** racke = staket/räcke, t.ex. mot ett luftrum på övervåningen */
-export type WallKind = 'yttervagg' | 'innervagg' | 'racke';
+export type WallKind = 'yttervagg' | 'innervagg' | 'racke' | 'kallvagg' | 'oppen';
+
+/** Väggar i husets ytterkant: isolerad yttervägg, oisolerad vägg (carport/förråd) och öppen sida med stolpar */
+export const isOuterKind = (k: WallKind) => k === 'yttervagg' || k === 'kallvagg' || k === 'oppen';
+
+export type FoundationKind = 'platta' | 'kallplatta' | 'plintar';
+
+/** En grund som användaren lagt ut själv (rektangel) */
+export interface Foundation {
+  id: Id;
+  a: Point;
+  b: Point;
+  kind: FoundationKind;
+}
 
 export interface Wall {
   id: Id;
@@ -64,6 +77,7 @@ export type RoomType =
   | 'kontor'
   | 'uterum'
   | 'luftrum'
+  | 'carport'
   | 'ute'
   | 'ovrigt';
 
@@ -220,6 +234,8 @@ export interface Floor {
   el?: ElEdits;
   /** Brytpunkter: punkter där en rak vägg är delad så att den kan få ett hörn eller en utbyggnad */
   breaks?: Point[];
+  /** Egna grunder (används på nedersta våningen) */
+  foundations?: Foundation[];
 }
 
 export interface House {

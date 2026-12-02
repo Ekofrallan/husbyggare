@@ -24,11 +24,12 @@ import {
   wallDir,
   wallLength,
 } from '../model/ops';
-import { floorAbove, floorBelow, floorToFloor, stairGeometry } from '../model/levels';
+import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { detectRooms, roomAt } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
+import { addFoundation, deleteFoundation, foundationInfo, foundationPoly, hitFoundation, plintPoints, updateFoundation } from '../model/foundations';
 
 /** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
 function VoidSymbol({ poly, px }: { poly: { x: number; y: number }[]; px: (n: number) => number }) {
@@ -71,6 +72,7 @@ type Drag =
   | { kind: 'el'; key: string; start: Point; moved: boolean }
   | { kind: 'opening'; id: string; moved: boolean }
   | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
+  | { kind: 'foundation'; id: string; start: Point; a: Point; b: Point; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
   | { kind: 'furnRotate'; id: string; center: Point; moved: boolean };
 
@@ -94,6 +96,9 @@ const HINTS: Record<string, string> = {
   furniturePick: 'Välj en möbel i katalogen till höger.',
   el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
   elPlace: 'Klicka för att sätta ut. Uttag och strömbrytare fäster mot närmaste vägg på den sida du pekar. Esc avbryter.',
+  grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort uppe i verktygsfältet.',
+  grundNext: 'Klicka i motsatt hörn. Esc avbryter.',
+  grundUpper: 'Grund läggs på nedersta våningen – byt våning med PgDn.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
 
@@ -145,6 +150,9 @@ export function PlanEditor() {
   const [hover, setHover] = useState<{ raw: Point; snap: SnapResult } | null>(null);
   const [chain, setChain] = useState<{ start: Point; last: Point } | null>(null);
   const [rectStart, setRectStart] = useState<Point | null>(null);
+  const [grundStart, setGrundStart] = useState<Point | null>(null);
+  const foundationKind = useStore((s) => s.foundationKind);
+  const lowestFloor = sortedFloors(house)[0]?.id === floor.id;
   const [typed, setTyped] = useState('');
   const [hoverNode, setHoverNode] = useState<Point | null>(null);
   const [dragJoint, setDragJoint] = useState<Point | null>(null);
@@ -248,6 +256,7 @@ export function PlanEditor() {
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
+    if (sel.kind === 'foundation') st().apply((f) => deleteFoundation(f, sel.id));
     if (sel.kind === 'furniture') st().apply((f) => deleteFurniture(f, sel.id));
     if (sel.kind === 'el') {
       const p = elPoints.find((x) => x.key === sel.key);
@@ -343,6 +352,7 @@ export function PlanEditor() {
         else if (st().pasting) st().setTool('select');
         else if (chain) endChain();
         else if (rectStart) setRectStart(null);
+        else if (grundStart) setGrundStart(null);
         else if (st().selection) st().setSelection(null);
         else st().setTool('select');
         break;
@@ -372,6 +382,10 @@ export function PlanEditor() {
       case 't':
       case 'T':
         st().setTool('stair');
+        break;
+      case 'g':
+      case 'G':
+        st().setTool('grund');
         break;
       case 'PageUp':
       case 'PageDown': {
@@ -415,6 +429,28 @@ export function PlanEditor() {
     if (tool === 'wall') {
       if (!chain) setChain({ start: sn.p, last: sn.p });
       else placeWallTo(sn.p);
+      return;
+    }
+    if (tool === 'grund') {
+      if (!lowestFloor) return;
+      if (!grundStart) {
+        // Klick på en befintlig grund markerar den (och den kan dras)
+        const hit = hitFoundation(floor, raw);
+        if (hit) {
+          st().setSelection({ kind: 'foundation', id: hit.id });
+          st().beginTransient();
+          drag.current = { kind: 'foundation', id: hit.id, start: raw, a: hit.a, b: hit.b, moved: false };
+          return;
+        }
+        setGrundStart(sn.p);
+      } else {
+        if (Math.abs(sn.p.x - grundStart.x) >= 300 && Math.abs(sn.p.y - grundStart.y) >= 300) {
+          st().apply((f) => addFoundation(f, grundStart, sn.p, foundationKind));
+          const added = activeFloorOf(null).foundations?.at(-1);
+          if (added) st().setSelection({ kind: 'foundation', id: added.id });
+        }
+        setGrundStart(null);
+      }
       return;
     }
     if (tool === 'rect') {
@@ -547,6 +583,14 @@ export function PlanEditor() {
       return;
     }
     const room = roomAt(rooms, raw);
+    // En egen grund under ett rum markeras med Grund-verktyget; utanför huset (eller i en innergård) går det direkt
+    const fnd = lowestFloor && (!room || room.type === 'ute') ? hitFoundation(floor, raw) : undefined;
+    if (fnd) {
+      st().setSelection({ kind: 'foundation', id: fnd.id });
+      st().beginTransient();
+      drag.current = { kind: 'foundation', id: fnd.id, start: raw, a: fnd.a, b: fnd.b, moved: false };
+      return;
+    }
     if (room) {
       st().setSelection({ kind: 'room', at: room.label });
       return;
@@ -627,6 +671,14 @@ export function PlanEditor() {
       if (d.moved) st().transient((f) => updateFurniture(f, d.id, pl));
       return;
     }
+    if (d?.kind === 'foundation') {
+      const dx = Math.round((raw.x - d.start.x) / 50) * 50;
+      const dy = Math.round((raw.y - d.start.y) / 50) * 50;
+      d.moved = d.moved || dx !== 0 || dy !== 0;
+      if (d.moved)
+        st().transient((f) => updateFoundation(f, d.id, { a: { x: d.a.x + dx, y: d.a.y + dy }, b: { x: d.b.x + dx, y: d.b.y + dy } }));
+      return;
+    }
     if (d?.kind === 'stair') {
       const dx = Math.round((raw.x - d.start.x) / 50) * 50;
       const dy = Math.round((raw.y - d.start.y) / 50) * 50;
@@ -679,7 +731,7 @@ export function PlanEditor() {
       return;
     }
     if (!d || d.kind === 'pan') return;
-    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -715,6 +767,12 @@ export function PlanEditor() {
             ? placeEl
               ? HINTS.elPlace
               : HINTS.el
+            : tool === 'grund'
+              ? !lowestFloor
+                ? HINTS.grundUpper
+                : grundStart
+                  ? HINTS.grundNext
+                  : HINTS.grund
             : paste
               ? HINTS.paste
               : HINTS[tool];
@@ -797,6 +855,38 @@ export function PlanEditor() {
         <rect width={viewport.w} height={viewport.h} fill="url(#gridMajor)" />
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
+          {/* Egna grunder (under rummen) */}
+          {lowestFloor &&
+            (floor.foundations ?? []).map((f) => {
+              const sel = selection?.kind === 'foundation' && selection.id === f.id;
+              const info = foundationInfo(f.kind);
+              const poly = foundationPoly(f);
+              return (
+                <g key={f.id}>
+                  <polygon
+                    points={polyPts(poly)}
+                    fill={f.kind === 'plintar' ? 'none' : info.color}
+                    stroke={sel ? '#2f6fde' : '#8b867c'}
+                    strokeWidth={px(sel ? 2.5 : 1.2)}
+                    strokeDasharray={`${px(6)} ${px(4)}`}
+                  />
+                </g>
+              );
+            })}
+          {tool === 'grund' && grundStart && previewEnd && (
+            <rect
+              x={Math.min(grundStart.x, previewEnd.x)}
+              y={Math.min(grundStart.y, previewEnd.y)}
+              width={Math.abs(previewEnd.x - grundStart.x)}
+              height={Math.abs(previewEnd.y - grundStart.y)}
+              fill={foundationInfo(foundationKind).color}
+              fillOpacity={0.7}
+              stroke="#2f6fde"
+              strokeWidth={px(1.5)}
+              strokeDasharray={`${px(6)} ${px(4)}`}
+            />
+          )}
+
           {/* Rum */}
           {rooms.map((r) =>
             r.type === 'luftrum' ? (
@@ -809,6 +899,12 @@ export function PlanEditor() {
               />
             ),
           )}
+
+          {/* Plintar syns ovanpå rummen (t.ex. under en carport) */}
+          {lowestFloor &&
+            (floor.foundations ?? [])
+              .filter((f) => f.kind === 'plintar')
+              .flatMap((f) => plintPoints(f).map((p, i) => <rect key={f.id + '-' + i} x={p.x - 150} y={p.y - 150} width={300} height={300} fill="#c9c6bf" fillOpacity={0.8} stroke="#8b867c" strokeWidth={px(1)} />))}
 
           {/* Våningen under/ovanför som stöd (ovanpå rummen, under väggarna) */}
           {ghostPolys.map((poly, i) => (
@@ -845,7 +941,7 @@ export function PlanEditor() {
               <polygon
                 key={`f-${w.id}`}
                 points={polyPts(poly)}
-                fill={w.kind === 'yttervagg' ? '#59616c' : w.kind === 'racke' ? '#ffffff' : '#a7adb5'}
+                fill={w.kind === 'yttervagg' ? '#59616c' : w.kind === 'kallvagg' ? '#8f969f' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#a7adb5'}
               />
             ) : null;
           })}
@@ -945,7 +1041,13 @@ export function PlanEditor() {
               strokeLinecap="square"
             />
           )}
-          {tool === 'rect' && rectStart && previewEnd && (
+          {tool === 'grund' && grundStart && previewEnd && (
+          <>
+            <MeasureLabel a={grundStart} b={{ x: previewEnd.x, y: grundStart.y }} toScreen={toScreen} />
+            <MeasureLabel a={{ x: previewEnd.x, y: grundStart.y }} b={previewEnd} toScreen={toScreen} />
+          </>
+        )}
+        {tool === 'rect' && rectStart && previewEnd && (
             <rect
               x={Math.min(rectStart.x, previewEnd.x)}
               y={Math.min(rectStart.y, previewEnd.y)}
@@ -1030,6 +1132,12 @@ export function PlanEditor() {
         {/* Mått på förhandsvisning */}
         {tool === 'wall' && chain && previewEnd && (
           <MeasureLabel a={chain.last} b={previewEnd} toScreen={toScreen} text={typed ? `${typed} m` : undefined} />
+        )}
+        {tool === 'grund' && grundStart && previewEnd && (
+          <>
+            <MeasureLabel a={grundStart} b={{ x: previewEnd.x, y: grundStart.y }} toScreen={toScreen} />
+            <MeasureLabel a={{ x: previewEnd.x, y: grundStart.y }} b={previewEnd} toScreen={toScreen} />
+          </>
         )}
         {tool === 'rect' && rectStart && previewEnd && (
           <>

@@ -12,6 +12,7 @@ const T = 45; // regelbredd
 /** Regeldimension (djup) för en vägg */
 export function studDepth(w: Wall) {
   if (w.kind === 'yttervagg') return w.thickness >= 280 ? 195 : 145;
+  if (w.kind === 'kallvagg') return 95;
   return w.bearing ? 95 : 70;
 }
 
@@ -26,12 +27,30 @@ export function buildFraming(house: House): LayerResult {
   let glulam = 0;
   let studs = 0;
   let railLen = 0;
+  let openPosts = 0;
+  let openLen = 0;
+  let coldArea = 0;
 
   for (const floor of sortedFloors(house)) {
     const base = elev.get(floor.id) ?? 0;
     for (const w of floor.walls) {
       if (w.kind === 'racke') {
         railLen += wallLength(w);
+        continue;
+      }
+      if (w.kind === 'oppen') {
+        // Stolpar med bärlina i stället för regelvägg
+        const L = wallLength(w);
+        const n = Math.max(1, Math.ceil(L / 3000));
+        openPosts += n + 1;
+        openLen += L;
+        const u = wallDir(w);
+        const nn = leftNormal(u);
+        for (let i = 0; i <= n; i++) {
+          const p = add(w.a, mul(u, (L * i) / n));
+          res.parts.push({ layer: 'stomme', name: 'Stolpe limträ 115 × 115', color: COLORS.limtra, shape: { t: 'beam', a: { x: p.x, y: p.y, z: base }, b: { x: p.x, y: p.y, z: base + w.height - 225 }, across: 115, thick: 115, side: { x: nn.x, y: nn.y, z: 0 } } });
+        }
+        res.parts.push({ layer: 'stomme', name: 'Bärlina limträ 90 × 225', color: COLORS.limtra, shape: { t: 'beam', a: { x: w.a.x, y: w.a.y, z: base + w.height - 112 }, b: { x: w.b.x, y: w.b.y, z: base + w.height - 112 }, across: 90, thick: 225, side: { x: nn.x, y: nn.y, z: 0 } } });
         continue;
       }
       const r = wallParts(floor, w, base);
@@ -41,6 +60,7 @@ export function buildFraming(house: House): LayerResult {
       glulam += r.glulam;
       studs += r.studs;
       if (w.kind === 'yttervagg') outerArea += r.netArea;
+      else if (w.kind === 'kallvagg') coldArea += r.netArea;
       else innerArea += r.netArea;
     }
     checkStacking(house, floor, res);
@@ -72,6 +92,16 @@ export function buildFraming(house: House): LayerResult {
     q('Yttervägg (utifrån och in)', 'Installationsskikt regel 45 × 45', 'm', (A / 0.6) * 1.1);
     q('Yttervägg (utifrån och in)', 'Mineralull 45 mm i installationsskikt', 'm²', A * 0.92);
     q('Yttervägg (utifrån och in)', 'Gipsskiva 13 mm (insida)', 'm²', A * 1.08);
+  }
+  if (coldArea > 0) {
+    const C = coldArea / 1e6;
+    q('Oisolerad vägg (carport/förråd)', 'Ytterpanel 22 × 145, stående', 'm²', C * 1.1);
+    q('Oisolerad vägg (carport/förråd)', 'Spikläkt 28 × 70', 'm', (C / 0.6) * 1.1);
+    q('Oisolerad vägg (carport/förråd)', 'Vindskydd (väv) – frivilligt', 'm²', C * 1.05, 'Ingen isolering, ångspärr eller gips');
+  }
+  if (openPosts > 0) {
+    q('Öppna sidor (carport)', 'Stolpe limträ 115 × 115', 'st', openPosts, 'På plint eller kantbalk, med stolpsko');
+    q('Öppna sidor (carport)', 'Bärlina limträ 90 × 225', 'm', (openLen / 1000) * 1.05, 'Dimensioneras efter takets spännvidd och snölast');
   }
   if (I > 0) {
     q('Innerväggar', 'Gipsskiva 13 mm (båda sidor)', 'm²', I * 2 * 1.08);

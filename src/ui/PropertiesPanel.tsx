@@ -18,7 +18,8 @@ import {
   wallLength,
 } from '../model/ops';
 import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
-import type { Floor, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
+import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
+import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { NumberField, TextField } from './fields';
 import { FurnitureCatalog } from './FurnitureCatalog';
@@ -66,6 +67,9 @@ export function PropertiesPanel() {
   } else if (selection?.kind === 'furniture') {
     const fu = (floor.furniture ?? []).find((x) => x.id === selection.id);
     content = fu ? <FurnitureProps f={fu} /> : null;
+  } else if (selection?.kind === 'foundation') {
+    const fo = (floor.foundations ?? []).find((x) => x.id === selection.id);
+    content = fo ? <FoundationProps f={fo} /> : null;
   } else if (selection?.kind === 'stair') {
     const st = (floor.stairs ?? []).find((x) => x.id === selection.id);
     content = st ? <StairProps s={st} floor={floor} /> : null;
@@ -74,6 +78,58 @@ export function PropertiesPanel() {
     content = r ? <RoomProps r={r} /> : null;
   }
   return <aside className="panel">{content ?? <Overview floor={floor} rooms={rooms} />}</aside>;
+}
+
+function FoundationProps({ f }: { f: Foundation }) {
+  const { apply, setSelection } = useStore.getState();
+  const set = (patch: Partial<Foundation>) => apply((fl) => updateFoundation(fl, f.id, patch));
+  const { w, d } = foundationSize(f);
+  const x0 = Math.min(f.a.x, f.b.x);
+  const y0 = Math.min(f.a.y, f.b.y);
+  return (
+    <section>
+      <h3>Grund</h3>
+      <label className="field">
+        <span>Sort</span>
+        <select
+          value={f.kind}
+          onChange={(e) => {
+            e.target.blur();
+            set({ kind: e.target.value as FoundationKind });
+          }}
+        >
+          {FOUNDATION_KINDS.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="note">{foundationInfo(f.kind).hint}</p>
+      <NumberField label="Bredd" value={w} unit="mm" min={300} onCommit={(v) => set({ a: { x: x0, y: y0 }, b: { x: x0 + v, y: y0 + d } })} />
+      <NumberField label="Djup" value={d} unit="mm" min={300} onCommit={(v) => set({ a: { x: x0, y: y0 }, b: { x: x0 + w, y: y0 + v } })} />
+      <dl className="facts">
+        <dt>Yta</dt>
+        <dd>{((w * d) / 1e6).toFixed(1).replace('.', ',')} m²</dd>
+        {f.kind === 'plintar' && (
+          <>
+            <dt>Plintar</dt>
+            <dd>{plintPoints(f).length} st</dd>
+          </>
+        )}
+      </dl>
+      <p className="note">Dra grunden i ritningen för att flytta den. Mängder och arbetsordning finns i byggpanelen under Grund.</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((fl) => deleteFoundation(fl, f.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort grund
+      </button>
+    </section>
+  );
 }
 
 function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
@@ -274,6 +330,18 @@ function WallProps({ w }: { w: Wall }) {
         />
         Bärande vägg
       </label>
+      {w.kind === 'kallvagg' && (
+        <p className="note">
+          Oisolerad yttervägg: regelstomme med panel men utan isolering, ångspärr och gips – för carport, garage eller förråd. Väggen mot
+          huset ska vara en vanlig (isolerad) yttervägg. Markera rummet och välj typen Carport.
+        </p>
+      )}
+      {w.kind === 'oppen' && (
+        <p className="note">
+          Öppen sida: bara stolpar med en bärlina som bär taket. Ger rummet en kant (så att taket och carporten hänger ihop) men ingen
+          vägg. Lägg plintar eller en platta under med Grund-verktyget.
+        </p>
+      )}
       {w.kind === 'racke' && (
         <p className="note">
           Ett räcke avgränsar rum som en vägg men är lågt och genomsiktligt. Mot ett luftrum eller trapphål ska det vara minst 1,1 m
@@ -438,6 +506,12 @@ function RoomProps({ r }: { r: Room }) {
           ))}
         </select>
       </label>
+      {r.type === 'carport' && (
+        <p className="note">
+          Carport/garage är ouppvärmd: ingen värme eller ventilation, den räknas inte i boytan eller Atemp och ingår inte i husets
+          isolerade platta. Lägg ut en grund under den med Grund-verktyget. Väggarna kan vara oisolerade eller öppna sidor med stolpar.
+        </p>
+      )}
       {r.type === 'luftrum' && (
         <p className="note">
           Luftrum: här finns inget golv, så rummet på våningen under blir öppet ända upp hit. Väggarna mot resten av våningen bör
@@ -551,6 +625,18 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>{formatM(wallsBy('yttervagg'))}</dd>
         <dt>Innervägg</dt>
         <dd>{formatM(wallsBy('innervagg'))}</dd>
+        {wallsBy('kallvagg') > 0 && (
+          <>
+            <dt>Oisolerad vägg</dt>
+            <dd>{formatM(wallsBy('kallvagg'))}</dd>
+          </>
+        )}
+        {wallsBy('oppen') > 0 && (
+          <>
+            <dt>Öppen sida</dt>
+            <dd>{formatM(wallsBy('oppen'))}</dd>
+          </>
+        )}
         {wallsBy('racke') > 0 && (
           <>
             <dt>Räcke</dt>
@@ -582,6 +668,8 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>Byt våning</dd>
         <dt>Ctrl+Z / Y</dt>
         <dd>Ångra / gör om</dd>
+        <dt>G</dt>
+        <dd>Grund</dd>
         <dt>Ctrl+S</dt>
         <dd>Spara</dd>
         <dt>Ctrl+C / V</dt>

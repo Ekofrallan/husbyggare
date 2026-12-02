@@ -4,6 +4,7 @@ import { OpenDialog } from './OpenDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
 import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
 import { WALL_PRESETS } from '../model/defaults';
+import { FOUNDATION_KINDS } from '../model/foundations';
 import type { WallKind } from '../model/types';
 import { useStore, type Tool, type ViewMode } from '../store';
 
@@ -14,6 +15,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
   { id: 'door', label: 'Dörr', key: 'D', icon: '◜' },
   { id: 'window', label: 'Fönster', key: 'F', icon: '▤' },
   { id: 'stair', label: 'Trappa', key: 'T', icon: '☰' },
+  { id: 'grund', label: 'Grund', key: 'G', icon: '▦' },
   { id: 'furniture', label: 'Möbler', key: 'M', icon: '⊡' },
   { id: 'el', label: 'El', key: 'L', icon: 'ϟ' },
 ];
@@ -28,6 +30,7 @@ export function Toolbar() {
   const tool = useStore((s) => s.tool);
   const wallKind = useStore((s) => s.wallKind);
   const doorKind = useStore((s) => s.doorKind);
+  const foundationKind = useStore((s) => s.foundationKind);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const viewMode = useStore((s) => s.viewMode);
@@ -83,6 +86,16 @@ export function Toolbar() {
           <button className={doorKind === 'skjutdorr' ? 'active' : ''} onClick={() => s().setDoorKind('skjutdorr')}>
             Skjutdörr
           </button>
+        </div>
+      )}
+
+      {tool === 'grund' && (
+        <div className="group">
+          {FOUNDATION_KINDS.map((k) => (
+            <button key={k.id} className={foundationKind === k.id ? 'active' : ''} onClick={() => s().setFoundationKind(k.id)} title={k.hint}>
+              {k.label}
+            </button>
+          ))}
         </div>
       )}
 

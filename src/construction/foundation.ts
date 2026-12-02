@@ -1,7 +1,8 @@
 // Grund: platta på mark (vanligast i Sverige) eller källargrund om huset har källare.
 import { add, dist, leftNormal, mul, normalize, pointInPolygon, polygonArea, polygonPerimeter, sub } from '../model/geometry';
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
-import { buildingFootprint } from '../model/rooms';
+import { buildingFootprint, detectRooms } from '../model/rooms';
+import { foundationInfo, foundationPoly, foundationSize, plintPoints } from '../model/foundations';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
@@ -43,10 +44,16 @@ export function buildFoundation(house: House): LayerResult {
   const base = floorElevations(house).get(lowest.id) ?? 0;
   const fp = buildingFootprint(lowest);
   const contours = fp.outer;
-  const holes = fp.holes;
+  // Carportar ingår inte i husets isolerade platta – de får en egen grund (Grund-verktyget)
+  const carports = detectRooms(lowest).filter((r) => r.type === 'carport');
+  const holes = [...fp.holes, ...carports.map((r) => r.inner)];
   const holesIn = (c: Point[]) => holes.filter((h) => h.every((p) => pointInPolygon(p, c)));
   const res: LayerResult = { id: 'grund', title: 'Grund', summary: 'Rita ytterväggar för att få en grund', parts: [], qty: [], notes: [], steps: [] };
-  if (!contours.length) return res;
+  const own = lowest.foundations ?? [];
+  if (!contours.length) {
+    if (own.length) buildOwnFoundations(res, own, base);
+    return res;
+  }
 
   const A = (contours.reduce((s, c) => s + polygonArea(c), 0) - holes.reduce((s, h) => s + Math.abs(polygonArea(h)), 0)) / 1e6; // m²
   const P = [...contours, ...holes].reduce((s, c) => s + polygonPerimeter(c), 0) / 1000; // m
@@ -176,5 +183,76 @@ export function buildFoundation(house: House): LayerResult {
       { level: 'info', text: 'Källarväggar dimensioneras av konstruktör för jordtryck.' },
     );
   }
+  if (own.length) buildOwnFoundations(res, own, base);
+  const uncovered = carports.filter((r) => !own.some((f) => pointInPolygon(r.label, foundationPoly(f))));
+  if (uncovered.length)
+    res.notes.push({
+      level: 'warn',
+      text: `${uncovered.map((r) => r.name).join(', ')} har ingen grund. Lägg ut en med Grund-verktyget – oisolerad betongplatta eller plintar under stolparna.`,
+    });
   return res;
+}
+
+/** Grunder som användaren lagt ut själv */
+function buildOwnFoundations(res: LayerResult, own: NonNullable<House['floors'][number]['foundations']>, base: number) {
+  const q = (item: string, unit: QtyLine['unit'], qty: number, note?: string) =>
+    res.qty.push({ layer: 'grund', group: 'Egen grund', item, unit, qty: r1(qty), note });
+  let insA = 0;
+  let insP = 0;
+  let coldA = 0;
+  let coldP = 0;
+  let plints = 0;
+  for (const f of own) {
+    const c = foundationPoly(f);
+    const { w, d } = foundationSize(f);
+    const A = (w * d) / 1e6;
+    const P = (2 * (w + d)) / 1000;
+    if (f.kind === 'platta') {
+      insA += A;
+      insP += P;
+      res.parts.push(
+        { layer: 'grund', name: 'Dränerande makadam 150 mm', color: COLORS.makadam, shape: { t: 'prism', pts: offsetPolygon(c, 300), z0: base - 550, z1: base - 400 } },
+        { layer: 'grund', name: 'Cellplast (EPS) 300 mm', color: COLORS.eps, shape: { t: 'prism', pts: c, z0: base - 400, z1: base - 100 } },
+        { layer: 'grund', name: 'Betongplatta 100 mm', color: COLORS.betong, shape: { t: 'prism', pts: c, z0: base - 100, z1: base } },
+        ...edgeBeams(c, 150, base - 300, base - 100, 300, COLORS.betong, 'Förstärkt kantbalk (betong)'),
+      );
+    } else if (f.kind === 'kallplatta') {
+      coldA += A;
+      coldP += P;
+      // Oisolerad platta ligger lite lägre än husets golv
+      res.parts.push(
+        { layer: 'grund', name: 'Makadam 200 mm', color: COLORS.makadam, shape: { t: 'prism', pts: offsetPolygon(c, 200), z0: base - 400, z1: base - 200 } },
+        { layer: 'grund', name: 'Betongplatta 100 mm (oisolerad)', color: COLORS.betong, shape: { t: 'prism', pts: c, z0: base - 200, z1: base - 100 } },
+        ...edgeBeams(c, 125, base - 450, base - 200, 250, COLORS.betong, 'Kantförstärkning (betong)'),
+      );
+    } else {
+      for (const p of plintPoints(f)) {
+        plints++;
+        res.parts.push({
+          layer: 'grund',
+          name: 'Betongplint Ø300',
+          color: COLORS.betong,
+          shape: { t: 'prism', pts: [{ x: p.x - 150, y: p.y - 150 }, { x: p.x + 150, y: p.y - 150 }, { x: p.x + 150, y: p.y + 150 }, { x: p.x - 150, y: p.y + 150 }], z0: base - 1000, z1: base - 100 },
+        });
+      }
+    }
+  }
+  if (insA > 0) {
+    q('Isolerad platta: cellplast EPS S100, 300 mm', 'm²', insA * 3 * 1.05, '3 lager à 100 mm');
+    q('Isolerad platta: betong C25/30', 'm³', (insA * 0.1 + insP * 0.3 * 0.2) * 1.05);
+    q('Isolerad platta: armeringsnät K131', 'st', Math.ceil((insA * 1.15) / 11.75));
+    q('Isolerad platta: kantelement', 'm', insP * 1.05);
+  }
+  if (coldA > 0) {
+    q('Oisolerad platta: makadam 200 mm', 'm³', coldA * 0.2 * 1.1);
+    q('Oisolerad platta: betong C25/30, 100 mm', 'm³', (coldA * 0.1 + coldP * 0.25 * 0.25) * 1.05);
+    q('Oisolerad platta: armeringsnät K131', 'st', Math.ceil((coldA * 1.15) / 11.75));
+    res.notes.push({ level: 'info', text: 'Oisolerad platta (carport/förråd): ge den fall ut mot öppningen och isolera kanten mot huset så att tjälen inte lyfter husets platta.' });
+  }
+  if (plints > 0) {
+    q('Betongplint Ø300 (frostfritt djup)', 'st', plints, 'Med stolpsko/stolpfäste');
+    res.notes.push({ level: 'info', text: 'Plintar grundläggs frostfritt (ca 1–1,6 m beroende på ort) eller på isolerad platta – låt konstruktör bestämma.' });
+  }
+  const sum = own.map((f) => foundationInfo(f.kind).label.toLowerCase()).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+  res.summary = res.summary.startsWith('Rita') ? `Egen grund: ${sum}` : `${res.summary} · egen grund: ${sum}`;
 }

@@ -11,6 +11,8 @@ import { JOIST, roomTypeInfo } from '../model/defaults';
 import { floorAbove, floorBelow, floorElevations, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import type { Floor, Point } from '../model/types';
+import { isOuterKind } from '../model/types';
+import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
 import { roofModel, type RoofPoly } from '../model/roof';
@@ -70,8 +72,10 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
     const mid = mul(add(w.a, w.b), 0.5);
     const side = (sgn: number) => {
       const r = roomAt(rooms, add(mid, mul(n, sgn * (w.thickness / 2 + 60))));
+      // Oisolerade väggar och stolpar har fasadpanel på båda sidor
+      if (w.kind === 'kallvagg' || w.kind === 'oppen') return facade;
       if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, DEFAULT_MAT.vagg);
-      return w.kind === 'yttervagg' ? facade : inner;
+      return isOuterKind(w.kind) ? facade : inner;
     };
     out.set(w.id, { left: side(1), right: side(-1) });
   }
@@ -285,6 +289,7 @@ function FloorGroup({
 }) {
   const house = useStore((s) => s.house);
   const rooms = useMemo(() => detectRooms(floor), [floor]);
+  const lowest = sortedFloors(house)[0]?.id === floor.id;
   const boxes = useMemo(() => {
     const above = floorAbove(house, floor);
     // Bjälklaget fylls bara ut där våningen ovanför faktiskt finns – en del med en våning slutar vid sin vägghöjd
@@ -297,7 +302,7 @@ function FloorGroup({
       bx.kind === 'racke'
         ? show.innervagg
         : bx.part === 'wall'
-        ? bx.kind === 'yttervagg'
+        ? bx.kind && isOuterKind(bx.kind)
           ? show.yttervagg
           : show.innervagg
         : bx.part === 'stair'
@@ -332,6 +337,7 @@ function FloorGroup({
   const sides = useMemo(() => wallSideMaterials(house, floor, rooms), [house, floor, rooms]);
   return (
     <group position={[0, y, 0]}>
+      {show.golv && lowest && (floor.foundations ?? []).map((f) => <FoundationMesh key={f.id} f={f} selected={selection?.kind === 'foundation' && selection.id === f.id} floorId={floor.id} />)}
       {show.golv && rooms.filter((r) => r.type !== 'luftrum').map((r) => (
         <RoomFloor
           key={r.key}
@@ -394,7 +400,7 @@ function BoxMesh({
       // Ordning: +x, -x, +y (ovansida), -y, +z (vänster sida), -z (höger sida)
       return [E, E, mat.top, E, L, R];
     }
-    const side = b.kind === 'yttervagg' ? mat.outer : mat.inner;
+    const side = b.kind && isOuterKind(b.kind) ? mat.outer : mat.inner;
     return [side, side, mat.top, side, side, side];
   }, [b.part, b.kind, b.plainSide, selected, sides]);
 
@@ -431,6 +437,43 @@ function BoxMesh({
       receiveShadow
       onClick={onClick}
     />
+  );
+}
+
+const concrete = new THREE.MeshStandardMaterial({ color: '#c9c6bf', roughness: 0.95 });
+
+/** Egen grund i "färdigt hus": betongytan (plattor) eller plintarnas toppar */
+function FoundationMesh({ f, selected, floorId }: { f: import('../model/types').Foundation; selected: boolean; floorId: string }) {
+  const geos = useMemo(() => {
+    if (f.kind === 'plintar')
+      return plintPoints(f).map((p) => ({
+        g: prismGeo([{ x: p.x - 150, y: p.y - 150 }, { x: p.x + 150, y: p.y - 150 }, { x: p.x + 150, y: p.y + 150 }, { x: p.x - 150, y: p.y + 150 }], 70),
+        y: -0.02,
+      }));
+    // Husets isolerade platta ligger i golvnivå, den oisolerade lite under
+    return [{ g: prismGeo(foundationPoly(f), 100), y: f.kind === 'platta' ? -0.098 : -0.106 }];
+  }, [f]);
+  useEffect(() => () => geos.forEach((x) => x.g.dispose()), [geos]);
+  return (
+    <>
+      {geos.map((x, i) => (
+        <mesh
+          key={i}
+          geometry={x.g}
+          material={selected ? mat.selected : concrete}
+          position={[0, x.y, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.delta > 4) return;
+            const s = useStore.getState();
+            if (s.floorId !== floorId) s.setFloor(floorId);
+            s.setSelection({ kind: 'foundation', id: f.id });
+          }}
+        />
+      ))}
+    </>
   );
 }
 

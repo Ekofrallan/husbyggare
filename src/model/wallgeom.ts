@@ -3,6 +3,7 @@ import { add, cross, dist, leftNormal, lineIntersection, mul, pointInPolygon, po
 import { wallDir, wallLength } from './ops';
 import type { Room } from './rooms';
 import type { Floor, Point, Wall } from './types';
+import { isOuterKind } from './types';
 
 interface End {
   w: Wall;
@@ -37,7 +38,7 @@ export function wallPolygons(floor: Floor): Map<string, Point[]> {
     const n = ends.length;
     // En vägg "går förbi" anslutande väggar av lägre rang (ytter före inner, tjock före tunn),
     // så att t.ex. en innervägg inte skär hack i en yttervägg.
-    const rank = (e: End) => (e.w.kind === 'yttervagg' ? 1e6 : 0) + e.w.thickness;
+    const rank = (e: End) => (e.w.kind === 'yttervagg' ? 2e6 : isOuterKind(e.w.kind) ? 1e6 : 0) + e.w.thickness;
     const corner = (e: End, f: End) => {
       const pe = add(N, mul(leftNormal(e.d), e.h));
       const pf = add(N, mul(leftNormal(f.d), -f.h));

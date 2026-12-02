@@ -89,7 +89,8 @@ export function buildVentilation(house: House): LayerResult {
   // Uterum är ouppvärmda: ingen värme, ingen ventilation och de räknas inte i Atemp
   const allRooms = floors.map((f) => detectRooms(f));
   // Luftrum har inget golv – de räknas varken i Atemp eller får värme/don (luften ventileras via rummet under)
-  const rooms = allRooms.map((rs) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum' && r.type !== 'luftrum'));
+  const rooms = allRooms.map((rs) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum' && r.type !== 'luftrum' && r.type !== 'carport'));
+  const carports = allRooms.flatMap((rs, fi) => rs.filter((r) => r.type === 'carport').map((r) => ({ r, fi })));
   const uterum = allRooms.flatMap((rs, fi) => rs.filter((r) => r.type === 'uterum').map((r) => ({ r, fi })));
   const L0 = floors[0];
 
@@ -513,7 +514,7 @@ export function buildVentilation(house: House): LayerResult {
     }
   });
   wallA -= winA + doorA;
-  const uterumArea = (fi: number) => uterum.filter((x) => x.fi === fi).reduce((s, x) => s + x.r.area, 0);
+  const uterumArea = (fi: number) => [...uterum, ...carports].filter((x) => x.fi === fi).reduce((s, x) => s + x.r.area, 0);
   const groundA = Math.max(0, fpArea(0) - uterumArea(0));
   let roofA = 0;
   floors.forEach((_, fi) => (roofA += Math.max(0, fpArea(fi) - (fi + 1 < floors.length ? fpArea(fi + 1) : 0) - uterumArea(fi))));

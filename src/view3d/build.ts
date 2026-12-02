@@ -71,6 +71,10 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
       boxes.push(...buildRailing(w, cut));
       continue;
     }
+    if (w.kind === 'oppen') {
+      boxes.push(...buildPosts(w, cut));
+      continue;
+    }
     // extraTop fyller ut bjälklaget upp till våningen ovanför
     const H = Math.min(w.height + (typeof extraTop === 'number' ? extraTop : extraTop(w)), cut ?? Infinity) - (w.kind === 'innervagg' ? 2 : 0);
     const e = w.thickness / 2; // förläng ändarna så att hörnen fylls
@@ -94,6 +98,20 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
     push(wallBox(w, `${w.id}-s${i}`, s, L + e, 0, H, w.thickness, {}));
   }
   return boxes;
+}
+
+/** Öppen sida: stolpar och bärlina */
+function buildPosts(w: Wall, cut?: number): Box[] {
+  const L = wallLength(w);
+  const H = Math.min(w.height, cut ?? Infinity);
+  const out: (Box | null)[] = [];
+  const n = Math.max(1, Math.ceil(L / 3000));
+  for (let i = 0; i <= n; i++) {
+    const s = Math.min(L - 58, Math.max(58, (L * i) / n));
+    out.push(wallBox(w, `${w.id}-p${i}`, s - 58, s + 58, 0, Math.min(H, w.height - 225), 115, {}));
+  }
+  if (H > w.height - 225) out.push(wallBox(w, `${w.id}-bl`, -60, L + 60, w.height - 225, H, 90, {}));
+  return out.filter((b): b is Box => !!b);
 }
 
 /** Räcke: stolpar och handledare i trä med glas emellan */

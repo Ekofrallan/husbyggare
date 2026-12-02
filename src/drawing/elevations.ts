@@ -42,7 +42,7 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
   const polys = wallPolygons(floor);
   levels.push({ y: -base, label: `${base === 0 ? '±0,00' : fmtLevel(base)} ${floor.name}` });
   for (const w of floor.walls) {
-    if (w.kind !== 'yttervagg') continue;
+    if (w.kind !== 'yttervagg' && w.kind !== 'kallvagg') continue;
     const out = outwardNormal(w, rooms);
     const poly = polys.get(w.id);
     if (!out || !poly) continue;

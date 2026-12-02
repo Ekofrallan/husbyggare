@@ -63,6 +63,11 @@ function insetPolygon(corners: Corner[]): Point[] {
     const p1 = add(prev.p, mul(n1, prev.wall.thickness / 2));
     const p2 = add(cur.p, mul(n2, cur.wall.thickness / 2));
     const x = Math.abs(cross(d1, d2)) < 1e-6 ? null : lineIntersection(p1, d1, p2, d2);
+    if (!x && Math.abs(prev.wall.thickness - cur.wall.thickness) > 1 && d1.x * d2.x + d1.y * d2.y > 0) {
+      // Raka skarven mellan en tjock och en tunn vägg: ett litet trappsteg i stället för en sned kant
+      out.push(add(cur.p, mul(n1, prev.wall.thickness / 2)), add(cur.p, mul(n2, cur.wall.thickness / 2)));
+      continue;
+    }
     out.push(x ?? add(cur.p, mul(n2, cur.wall.thickness / 2)));
   }
   return out;
@@ -107,7 +112,7 @@ function railEdgesOf(floor: Floor, inner: Point[]): boolean[] | undefined {
 }
 
 /** Rum där man kan gå (inte luftrum eller ute) */
-export const isFloorRoom = (r: Room) => r.type !== 'luftrum' && r.type !== 'ute';
+export const isFloorRoom = (r: Room) => r.type !== 'luftrum' && r.type !== 'ute' && r.type !== 'carport';
 
 export function detectRooms(floor: Floor): Room[] {
   const rooms: Room[] = [];

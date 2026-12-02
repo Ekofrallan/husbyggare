@@ -1,10 +1,12 @@
 // Planritning: väggar, öppningar, rumstexter och måttkedjor på utsidan.
 import { formatArea } from '../editor/format';
+import { isOuterKind } from '../model/types';
+import { foundationPoly, plintPoints } from '../model/foundations';
 import { add, dot, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Room } from '../model/rooms';
 import type { Floor, House, Opening, Point, Wall } from '../model/types';
-import { floorAbove, floorBelow, floorToFloor, stairGeometry } from '../model/levels';
+import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
@@ -16,6 +18,14 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
 
   // Väggar: kontur först, fyllning sedan (döljer skarvar mellan väggar)
   const sorted = floor.walls.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'innervagg' ? -1 : 1));
+  // Egna grunder: streckad kontur (plintar som små kvadrater)
+  if (house && sortedFloors(house)[0]?.id === floor.id)
+    for (const f of floor.foundations ?? []) {
+      prims.push({ t: 'poly', pts: foundationPoly(f), closed: true, stroke: '#000', width: LW.hair, dash: true, layer: 'MARK' });
+      if (f.kind === 'plintar')
+        for (const p of plintPoints(f))
+          prims.push({ t: 'poly', pts: [{ x: p.x - 150, y: p.y - 150 }, { x: p.x + 150, y: p.y - 150 }, { x: p.x + 150, y: p.y + 150 }, { x: p.x - 150, y: p.y + 150 }], closed: true, stroke: '#000', width: LW.hair, layer: 'MARK' });
+    }
   for (const w of sorted) {
     const poly = polys.get(w.id);
     if (poly) prims.push({ t: 'poly', pts: poly, closed: true, fill: '#000', stroke: '#000', width: LW.wall, layer: layerOf(w), join: 'round' });
@@ -23,7 +33,7 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
   for (const w of sorted) {
     const poly = polys.get(w.id);
     if (!poly) continue;
-    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : w.kind === 'racke' ? '#ffffff' : '#c4c4c4';
+    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : w.kind === 'kallvagg' ? '#b0b0b0' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#c4c4c4';
     // Tunn kant i samma färg täcker hårfina skarvar mellan väggbitar i PDF-läsare
     prims.push({ t: 'poly', pts: poly, closed: true, fill, stroke: fill, width: 0.12, layer: layerOf(w), join: 'round', cad: false });
   }
@@ -58,7 +68,7 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
   return { prims, bbox: bboxOf(prims, scale) };
 }
 
-const layerOf = (w: Wall) => (w.kind === 'yttervagg' ? 'VAGG_YTTER' : 'VAGG_INNER');
+const layerOf = (w: Wall) => (isOuterKind(w.kind) ? 'VAGG_YTTER' : 'VAGG_INNER');
 
 function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
   const out: Prim[] = [];
@@ -124,7 +134,7 @@ function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>
     const coord = (p: Point) => (s.horizontal ? p.x : p.y);
     const marks: number[] = [s.lo, s.hi];
     for (const w of floor.walls) {
-      if (w.kind !== 'yttervagg') continue;
+      if (!isOuterKind(w.kind)) continue;
       const out_ = outwardNormal(w, rooms);
       if (!out_ || dot(out_, s.normal) < 0.7) continue;
       const poly = polys.get(w.id);
