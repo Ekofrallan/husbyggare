@@ -1,0 +1,538 @@
+import { OrbitControls } from '@react-three/drei';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
+import { pointInPolygon, projectOnSegment } from '../model/geometry';
+import { buildingFootprint } from '../model/rooms';
+import { outwardNormal } from '../model/wallgeom';
+import { studDepth } from '../construction/framing';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { JOIST, roomTypeInfo } from '../model/defaults';
+import { floorAbove, floorBelow, floorElevations, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
+import { detectRooms, roomAt, type Room } from '../model/rooms';
+import type { Floor, Point } from '../model/types';
+import { activeFloor, useStore } from '../store';
+import { bounds, buildStair, buildWalls, MM, type Box } from './build';
+import { roofModel, type RoofPoly } from '../model/roof';
+import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
+import { ConstructionView } from './ConstructionView';
+import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
+import { computeConstruction } from '../construction';
+import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
+import { scaledParts } from '../model/furniture';
+import { add, leftNormal, mul } from '../model/geometry';
+import { wallDir } from '../model/ops';
+import type { Furniture, House } from '../model/types';
+
+const CUT_HEIGHT = 1100; // mm, höjd för nedskurna väggar
+
+// Delade material
+const mat = {
+  outer: new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.9 }),
+  inner: new THREE.MeshStandardMaterial({ color: '#f7f5f1', roughness: 0.95 }),
+  top: new THREE.MeshStandardMaterial({ color: '#3d434b', roughness: 0.8 }),
+  // Vindskyddsskivan – syns inifrån när väggens insida är bortplockad
+  windbreak: new THREE.MeshStandardMaterial({ color: '#6b7075', roughness: 0.95 }),
+  selected: new THREE.MeshStandardMaterial({ color: '#8fb3f0', roughness: 0.8 }),
+  door: new THREE.MeshStandardMaterial({ color: '#b08a5e', roughness: 0.7 }),
+  frame: new THREE.MeshStandardMaterial({ color: '#fafafa', roughness: 0.6 }),
+  glass: new THREE.MeshStandardMaterial({
+    color: '#a9cbe6',
+    roughness: 0.05,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.35,
+  }),
+  roof: new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.85 }),
+  gable: new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.9, side: THREE.DoubleSide }),
+  ground: new THREE.MeshStandardMaterial({ color: '#b9c9a3', roughness: 1 }),
+  stair: new THREE.MeshStandardMaterial({ color: '#c9a77c', roughness: 0.75 }),
+};
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
+
+const matOf = (house: House, id: string | undefined | null, fallback: string) =>
+  getMaterial(house, id) ?? getMaterial(house, fallback)!;
+
+/** Vilket material varje sida av varje vägg har: rummets väggfärg, eller fasaden om sidan vetter ut */
+function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
+  const out = new Map<string, { left: MaterialDef; right: MaterialDef }>();
+  const facade = matOf(house, house.facadeMat, DEFAULT_MAT.fasad);
+  const inner = matOf(house, null, DEFAULT_MAT.vagg);
+  for (const w of floor.walls) {
+    const n = leftNormal(wallDir(w));
+    const mid = mul(add(w.a, w.b), 0.5);
+    const side = (sgn: number) => {
+      const r = roomAt(rooms, add(mid, mul(n, sgn * (w.thickness / 2 + 60))));
+      if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, DEFAULT_MAT.vagg);
+      return w.kind === 'yttervagg' ? facade : inner;
+    };
+    out.set(w.id, { left: side(1), right: side(-1) });
+  }
+  return out;
+}
+
+export default function View3D() {
+  const floor = useStore(activeFloor);
+  const wallDisplay = useStore((s) => s.wallDisplay);
+  const show = useStore((s) => s.show);
+  const selection = useStore((s) => s.selection);
+  const setWallDisplay = useStore((s) => s.setWallDisplay);
+  const buildMode = anyConstruction(show);
+  const [filterOpen, setFilterOpen] = useState(false);
+
+  const house = useStore((s) => s.house);
+  const cut = wallDisplay === 'nere' ? CUT_HEIGHT : undefined;
+  const elev = useMemo(() => floorElevations(house), [house]);
+  // Som i Sims: våningarna ovanför den aktiva visas inte
+  const visible = useMemo(() => sortedFloors(house).filter((f) => f.level <= floor.level), [house, floor.level]);
+  const top = useMemo(() => sortedFloors(house).at(-1)!, [house]);
+  const roof = useMemo(() => roofModel(house), [house]);
+  const b = useMemo(() => bounds(house.floors), [house]);
+  const baseY = (elev.get(floor.id) ?? 0) * MM;
+  const construction = useMemo(() => (buildMode ? computeConstruction(house) : null), [buildMode, house]);
+
+  // Kameran ställs om när vyn öppnas, när ett annat hus läses in och när man trycker på knappen
+  const [camToken, setCamToken] = useState(0);
+  const resetCamera = () => setCamToken((t) => t + 1);
+  useEffect(resetCamera, [house.name, floor.walls.length > 0]);
+
+  return (
+    <div className="view3d">
+      <Canvas
+        shadows
+        camera={{ position: [12, 10, 14], fov: 45, near: 0.1, far: 500 }}
+        onCreated={(state) => {
+          // Endast för felsökning under utveckling
+          if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = state;
+        }}
+      >
+        <color attach="background" args={['#e9eef2']} />
+        <hemisphereLight args={['#ffffff', '#b9c9a3', 0.9]} />
+        <directionalLight
+          position={[b.center[0] + 15, 25, b.center[1] + 10]}
+          intensity={1.6}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-b.size}
+          shadow-camera-right={b.size}
+          shadow-camera-top={b.size}
+          shadow-camera-bottom={-b.size}
+          shadow-camera-near={1}
+          shadow-camera-far={80}
+          shadow-bias={-0.0005}
+        >
+          <object3D attach="target" position={[b.center[0], 0, b.center[1]]} />
+        </directionalLight>
+
+        <mesh
+          visible={floor.level >= 0 && !show.grund && !show.va && !show.vent}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[b.center[0], -0.01, b.center[1]]}
+          receiveShadow
+          material={mat.ground}
+          onClick={(e) => {
+            e.stopPropagation();
+            useStore.getState().setSelection(null);
+          }}
+        >
+          <planeGeometry args={[200, 200]} />
+        </mesh>
+
+        {construction && (
+          <>
+            <ConstructionView
+              layers={construction}
+              enabled={show}
+              maxZ={(elev.get(floor.id) ?? 0) + floorToFloor(floor)}
+              activeFloorId={floor.id}
+              showRoof={floor.id === top.id}
+            />
+          </>
+        )}
+        {visible.map((f) => (
+          <FloorGroup
+            key={f.id}
+            floor={f}
+            y={(elev.get(f.id) ?? 0) * MM}
+            active={f.id === floor.id}
+            cut={f.id === floor.id ? cut : undefined}
+            fillJoist={f.level < floor.level}
+            stairsBelow={(() => {
+              const fb = floorBelow(house, f);
+              return fb ? (fb.stairs ?? []).map((st) => stairGeometry(st, floorToFloor(fb)).corners) : [];
+            })()}
+            selection={f.id === floor.id ? selection : null}
+            show={show}
+          />
+        ))}
+
+        {roof && show.yttertak && wallDisplay === 'hela' && floor.id === top.id && (
+          <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
+        )}
+
+        <CameraRig token={camToken} center={b.center} size={b.size} baseY={baseY} />
+        <OrbitControls
+          makeDefault
+          maxPolarAngle={Math.PI / 2 - 0.05}
+          minDistance={2}
+          maxDistance={120}
+          enableDamping
+        />
+      </Canvas>
+
+      <div className="view3d-controls">
+        <div className="filter">
+          <button className={filterOpen ? 'active' : ''} onClick={() => setFilterOpen(!filterOpen)} title="Välj vad som ska synas">
+            ☰ Visa: {showSummary(show)} {filterOpen ? '▴' : '▾'}
+          </button>
+          {filterOpen && <FilterList show={show} />}
+        </div>
+        <div className="seg">
+          <button className={wallDisplay === 'hela' ? 'active' : ''} onClick={() => setWallDisplay('hela')}>
+            Hela väggar
+          </button>
+          <button className={wallDisplay === 'nere' ? 'active' : ''} onClick={() => setWallDisplay('nere')}>
+            Väggar nere
+          </button>
+        </div>
+        <button onClick={resetCamera}>⟲ Kamera</button>
+      </div>
+      <div className="view3d-hint">Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera</div>
+    </div>
+  );
+}
+
+/** Kort text om vad som syns – namnet på en snabbval om det stämmer, annars antal */
+function showSummary(show: Show) {
+  const p = SHOW_PRESETS.find((x) => (Object.keys(x.show) as (keyof Show)[]).every((k) => x.show[k] === show[k]));
+  if (p) return p.label;
+  const n = Object.values(show).filter(Boolean).length;
+  return n === 0 ? 'inget' : `${n} delar`;
+}
+
+/** Filterlistan: kryssa i vilka delar av huset som ska synas */
+function FilterList({ show }: { show: Show }) {
+  const { toggleShow, setShow } = useStore.getState();
+  return (
+    <div className="filter-list">
+      <div className="filter-presets">
+        {SHOW_PRESETS.map((p) => (
+          <button key={p.id} onClick={() => setShow(p.show)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {SHOW_GROUPS.map((g) => (
+        <div key={g.title} className="filter-group">
+          <h4>{g.title}</h4>
+          {g.items.map((it) => (
+            <label key={it.label} className={`check${it.soon ? ' disabled' : ''}`}>
+              <input type="checkbox" disabled={it.soon} checked={it.id ? show[it.id] : false} onChange={() => it.id && toggleShow(it.id)} />
+              {it.label}
+              {it.soon && <small> (kommer)</small>}
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placerar kameran snett ovanför huset. Körs när token ändras och när kontrollerna blivit klara. */
+function CameraRig({ token, center, size, baseY }: { token: number; center: [number, number]; size: number; baseY: number }) {
+  const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
+  const camera = useThree((s) => s.camera);
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  useEffect(() => {
+    // Smal ruta → backa längre så att hela huset syns
+    const d = (size * 1.2) / Math.min(1, Math.max(0.4, aspect));
+    const target = new THREE.Vector3(center[0], baseY + 0.8, center[1]);
+    camera.position.set(center[0] + d * 0.75, baseY + d * 0.8, center[1] + d);
+    camera.lookAt(target);
+    if (controls) {
+      controls.target.copy(target);
+      controls.update();
+    }
+  }, [token, controls]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+function FloorGroup({
+  floor,
+  y,
+  active,
+  cut,
+  fillJoist,
+  stairsBelow,
+  selection,
+  show,
+}: {
+  floor: Floor;
+  y: number;
+  active: boolean;
+  cut?: number;
+  fillJoist: boolean;
+  stairsBelow: Point[][];
+  selection: ReturnType<typeof useStore.getState>['selection'];
+  show: Show;
+}) {
+  const house = useStore((s) => s.house);
+  const rooms = useMemo(() => detectRooms(floor), [floor]);
+  const boxes = useMemo(() => {
+    const above = floorAbove(house, floor);
+    // Bjälklaget fylls bara ut där våningen ovanför faktiskt finns – en del med en våning slutar vid sin vägghöjd
+    const upper = fillJoist && above ? buildingFootprint(above).outer : [];
+    const under = (p: Point) =>
+      upper.some((poly) => pointInPolygon(p, poly) || poly.some((q, i) => projectOnSegment(p, q, poly[(i + 1) % poly.length]).dist < 250));
+    const walls = buildWalls(floor, cut, fillJoist ? (w) => (under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0) : 0);
+    const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
+    const all = [...walls, ...stairs].filter((bx) =>
+      bx.part === 'wall'
+        ? bx.kind === 'yttervagg'
+          ? show.yttervagg
+          : show.innervagg
+        : bx.part === 'stair'
+          ? show.trappor
+          : show.oppningar,
+    );
+    if (show.innervagg) return all;
+    // Utan innerväggar tas även ytterväggens insida bort: bara fasadskiktet ligger kvar,
+    // så att regelverket (och senare el och vatten) syns inifrån
+    const skins = new Map<string, { n: Point; shift: number; skin: number; plainSide: 1 | -1 }>();
+    for (const w of floor.walls) {
+      if (w.kind !== 'yttervagg') continue;
+      const n = outwardNormal(w, rooms);
+      if (!n) continue;
+      const skin = Math.max(20, Math.min(45, (w.thickness - studDepth(w)) / 2 - 2));
+      const ln = leftNormal(wallDir(w));
+      skins.set(w.id, { n, shift: w.thickness / 2 - skin / 2, skin, plainSide: n.x * ln.x + n.y * ln.y > 0 ? -1 : 1 });
+    }
+    return all.map((bx) => {
+      const sk = bx.part === 'wall' && bx.wallId ? skins.get(bx.wallId) : undefined;
+      if (!sk) return bx;
+      return {
+        ...bx,
+        key: bx.key + '-skin',
+        plainSide: sk.plainSide,
+        pos: [bx.pos[0] + sk.n.x * sk.shift * MM, bx.pos[1], bx.pos[2] + sk.n.y * sk.shift * MM] as [number, number, number],
+        size: [bx.size[0], bx.size[1], sk.skin * MM] as [number, number, number],
+      };
+    });
+  }, [floor, cut, fillJoist, house, rooms, show.yttervagg, show.innervagg, show.trappor, show.oppningar]);
+  const selRoom = selection?.kind === 'room' ? roomAt(rooms, selection.at) : null;
+  const sides = useMemo(() => wallSideMaterials(house, floor, rooms), [house, floor, rooms]);
+  return (
+    <group position={[0, y, 0]}>
+      {show.golv && rooms.map((r) => (
+        <RoomFloor
+          key={r.key}
+          room={r}
+          selected={selRoom?.key === r.key}
+          holes={stairsBelow}
+          floorId={floor.id}
+          dim={!active}
+          material={r.tag?.floorMat ? getMaterial(house, r.tag.floorMat) : null}
+        />
+      ))}
+      {boxes.map((bx) => (
+        <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
+      ))}
+      {show.mobler && (floor.furniture ?? []).map((fu) => (
+        <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />
+      ))}
+    </group>
+  );
+}
+
+function isSelected(b: Box, sel: ReturnType<typeof useStore.getState>['selection']) {
+  if (!sel) return false;
+  if (sel.kind === 'wall') return b.part === 'wall' && b.wallId === sel.id;
+  if (sel.kind === 'opening') return !!b.openingId && b.openingId === sel.id;
+  if (sel.kind === 'stair') return !!b.stairId && b.stairId === sel.id;
+  return false;
+}
+
+function BoxMesh({
+  b,
+  selected,
+  floorId,
+  sides,
+}: {
+  b: Box;
+  selected: boolean;
+  floorId: string;
+  sides?: { left: MaterialDef; right: MaterialDef };
+}) {
+  const textured = b.part === 'wall' && !!sides;
+  const geometry = useMemo(
+    () => (textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
+    [textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => () => {
+    if (geometry !== boxGeo) geometry.dispose();
+  }, [geometry]);
+  const materials = useMemo(() => {
+    if (b.part === 'glass') return mat.glass;
+    if (b.part === 'door') return selected ? mat.selected : mat.door;
+    if (b.part === 'frame') return selected ? mat.selected : mat.frame;
+    if (b.part === 'stair') return selected ? mat.selected : mat.stair;
+    if (selected) return [mat.selected, mat.selected, mat.top, mat.selected, mat.selected, mat.selected];
+    if (sides) {
+      const L = b.plainSide === 1 ? mat.windbreak : threeMaterial(sides.left);
+      const R = b.plainSide === -1 ? mat.windbreak : threeMaterial(sides.right);
+      // Ändarna syns vid ytterhörnen – ge dem fasaden om väggen vetter ut
+      const E = sides.right.category === 'fasad' ? R : L;
+      // Ordning: +x, -x, +y (ovansida), -y, +z (vänster sida), -z (höger sida)
+      return [E, E, mat.top, E, L, R];
+    }
+    const side = b.kind === 'yttervagg' ? mat.outer : mat.inner;
+    return [side, side, mat.top, side, side, side];
+  }, [b.part, b.kind, b.plainSide, selected, sides]);
+
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (e.delta > 4) return; // det var ett kameradrag, inte ett klick
+    const s = useStore.getState();
+    if (s.floorId !== floorId) s.setFloor(floorId);
+    if (b.stairId) s.setSelection({ kind: 'stair', id: b.stairId });
+    else if (b.openingId) s.setSelection({ kind: 'opening', id: b.openingId });
+    else if (b.wallId) s.setSelection({ kind: 'wall', id: b.wallId });
+  };
+
+  return (
+    <mesh
+      geometry={geometry}
+      material={materials}
+      position={b.pos}
+      rotation={[0, b.rotY, 0]}
+      scale={textured ? 1 : b.size}
+      castShadow={b.part !== 'glass'}
+      receiveShadow
+      onClick={onClick}
+    />
+  );
+}
+
+function RoomFloor({
+  room,
+  selected,
+  holes,
+  floorId,
+  dim,
+  material,
+}: {
+  room: Room;
+  selected: boolean;
+  holes: Point[][];
+  floorId: string;
+  dim: boolean;
+  material: MaterialDef | null;
+}) {
+  const geo = useMemo(() => {
+    const v = (p: Point) => new THREE.Vector2(p.x * MM, -p.y * MM);
+    const shape = new THREE.Shape(room.inner.map(v));
+    // Trapphål från våningen under
+    for (const h of holes) {
+      if (h.every((p) => pointInPolygon(p, room.inner))) shape.holes.push(new THREE.Path(h.map(v)));
+    }
+    return new THREE.ShapeGeometry(shape);
+  }, [room.inner, holes]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const color = selected ? '#bcd2f7' : roomTypeInfo(room.type).color;
+
+  return (
+    <mesh
+      geometry={geo}
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.005, 0]}
+      receiveShadow
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.delta > 4) return;
+        const s = useStore.getState();
+        if (s.floorId !== floorId) s.setFloor(floorId);
+        s.setSelection({ kind: 'room', at: room.label });
+      }}
+    >
+      {material && !selected ? <primitive object={threeMaterial(material, { rotation: room.tag?.floorRot })} attach="material" /> : <meshStandardMaterial color={color} roughness={0.85} />}
+    </mesh>
+  );
+}
+
+function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boolean; floorId: string }) {
+  const parts = useMemo(() => scaledParts(f), [f]);
+  return (
+    <group
+      position={[f.center.x * MM, 0, f.center.y * MM]}
+      rotation={[0, (-f.rotation * Math.PI) / 180, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.delta > 4) return;
+        const s = useStore.getState();
+        if (s.floorId !== floorId) s.setFloor(floorId);
+        s.setSelection({ kind: 'furniture', id: f.id });
+      }}
+    >
+      {parts.map((p, i) => {
+        const h = (p.z1 - p.z0) * MM;
+        if (h <= 0) return null;
+        const m =
+          p.c === 'glass' ? colorMaterial('', true) : selected && p.c === 'main' ? mat.selected : colorMaterial(p.c === 'main' ? f.color : p.c);
+        return (
+          <mesh
+            key={i}
+            geometry={p.s === 'cyl' ? cylGeo : boxGeo}
+            material={m}
+            position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
+            scale={[p.w * MM, h, p.d * MM]}
+            castShadow={p.c !== 'glass'}
+            receiveShadow
+          />
+        );
+      })}
+    </group>
+  );
+}
+
+/** Tak från takmotorn: takytor och gavlar som egna geometrier, UV i meter */
+function RoofMesh({ polys, roofMat, wallMat }: { polys: RoofPoly[]; roofMat: THREE.Material; wallMat: THREE.Material }) {
+  const geos = useMemo(() => {
+    const make = (kind: RoofPoly['kind']) => {
+      const pos: number[] = [];
+      const uv: number[] = [];
+      for (const p of polys.filter((x) => x.kind === kind)) {
+        const V = p.pts.map((q) => new THREE.Vector3(q.x * MM, q.z * MM, q.y * MM));
+        const n = new THREE.Vector3().crossVectors(V[1].clone().sub(V[0]), V[2].clone().sub(V[0])).normalize();
+        const a = new THREE.Vector3(p.along.x, 0, p.along.y);
+        let w = new THREE.Vector3().crossVectors(n, a);
+        if (w.lengthSq() < 1e-6) w = new THREE.Vector3(0, 1, 0);
+        w.normalize();
+        // Väggar (gavlar): u längs planet, v = höjd
+        const uAxis = kind === 'wall' ? new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize() : a;
+        const vAxis = kind === 'wall' ? new THREE.Vector3(0, 1, 0) : w;
+        for (let i = 1; i + 1 < V.length; i++)
+          for (const P of [V[0], V[i], V[i + 1]]) {
+            pos.push(P.x, P.y, P.z);
+            uv.push(P.dot(uAxis), P.dot(vAxis));
+          }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.computeVertexNormals();
+      return g;
+    };
+    return { roof: make('roof'), wall: make('wall') };
+  }, [polys]);
+  useEffect(() => () => {
+    geos.roof.dispose();
+    geos.wall.dispose();
+  }, [geos]);
+  return (
+    <group>
+      <mesh geometry={geos.roof} material={roofMat} castShadow receiveShadow />
+      <mesh geometry={geos.wall} material={wallMat} castShadow receiveShadow />
+    </group>
+  );
+}

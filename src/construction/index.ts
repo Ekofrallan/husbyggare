@@ -1,0 +1,37 @@
+import type { House } from '../model/types';
+import { buildFoundation } from './foundation';
+import { buildFraming } from './framing';
+import { buildJoists, buildRoofLayer } from './joistsRoof';
+import { buildPlumbing } from './plumbing';
+import { buildElectrical } from './electrical';
+import { buildVentilation } from './ventilation';
+import type { LayerId, LayerResult, QtyLine } from './types';
+
+export const LAYER_ORDER: LayerId[] = ['grund', 'stomme', 'bjalklag', 'tak', 'va', 'el', 'vent'];
+
+/** Räknar fram alla byggdelslager ur husmodellen */
+export function computeConstruction(house: House): Record<LayerId, LayerResult> {
+  return {
+    grund: buildFoundation(house),
+    stomme: buildFraming(house),
+    bjalklag: buildJoists(house),
+    tak: buildRoofLayer(house),
+    va: buildPlumbing(house),
+    el: buildElectrical(house),
+    vent: buildVentilation(house),
+  };
+}
+
+const csvCell = (v: string | number) => {
+  const s = typeof v === 'number' ? String(v).replace('.', ',') : v;
+  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** Materiallista som CSV (semikolon + decimalkomma, öppnas direkt i svensk Excel) */
+export function materialCsv(layers: Record<LayerId, LayerResult>, houseName: string): string {
+  const rows: (string | number)[][] = [['Del', 'Grupp', 'Material', 'Mängd', 'Enhet', 'Kommentar']];
+  for (const id of LAYER_ORDER) for (const q of layers[id].qty) rows.push([layers[id].title, q.group, q.item, q.qty, q.unit, q.note ?? '']);
+  return `﻿Materiallista – ${houseName}\nUppskattning – kontrollera med leverantör och konstruktör\n\n` + rows.map((r) => r.map(csvCell).join(';')).join('\n');
+}
+
+export type { QtyLine };

@@ -1,0 +1,241 @@
+// Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
+// så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
+//
+// Koordinater i 3D (meter): x = planens x, z = planens y, y = uppåt.
+import { add, dist, mul } from '../model/geometry';
+import { wallDir, wallLength } from '../model/ops';
+import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
+import { stairGeometry } from '../model/levels';
+
+export const MM = 0.001;
+
+export interface Box {
+  key: string;
+  /** Centrum i meter */
+  pos: [number, number, number];
+  /** Storlek i meter: längs väggen, höjd, tjocklek */
+  size: [number, number, number];
+  /** Rotation runt y-axeln (radianer) */
+  rotY: number;
+  wallId?: string;
+  openingId?: string;
+  stairId?: string;
+  /** Position längs väggen (m), för att texturer ska gå ihop mellan väggbitar */
+  u?: number;
+  part: 'wall' | 'door' | 'glass' | 'frame' | 'stair';
+  /** Bara fasadskiktet visas: den här sidan (1 = vänster om a→b, -1 = höger) är vindskyddet inåt */
+  plainSide?: 1 | -1;
+  kind?: Wall['kind'];
+}
+
+const toWorld = (p: Point, h: number): [number, number, number] => [p.x * MM, h * MM, p.y * MM];
+
+/** Låda i väggens lokala system: s = avstånd längs väggen från a, h = höjd (mm) */
+function wallBox(
+  w: Wall,
+  key: string,
+  s0: number,
+  s1: number,
+  h0: number,
+  h1: number,
+  depth: number,
+  extra: Partial<Box>,
+): Box | null {
+  if (s1 - s0 < 1 || h1 - h0 < 1) return null;
+  const u = wallDir(w);
+  const c = add(w.a, mul(u, (s0 + s1) / 2));
+  return {
+    key,
+    pos: toWorld(c, (h0 + h1) / 2),
+    size: [(s1 - s0) * MM, (h1 - h0) * MM, depth * MM],
+    rotY: -Math.atan2(u.y, u.x),
+    wallId: w.id,
+    kind: w.kind,
+    part: 'wall',
+    u: ((s0 + s1) / 2) * MM,
+    ...extra,
+  };
+}
+
+/**
+ * Väggar som lådor, uppdelade runt dörrar och fönster.
+ * @param cut  Om satt: väggarna skärs av på denna höjd (mm), som "väggar nere" i Sims.
+ */
+export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0): Box[] {
+  const boxes: Box[] = [];
+  for (const w of floor.walls) {
+    const L = wallLength(w);
+    // extraTop fyller ut bjälklaget upp till våningen ovanför
+    const H = Math.min(w.height + (typeof extraTop === 'number' ? extraTop : extraTop(w)), cut ?? Infinity) - (w.kind === 'innervagg' ? 2 : 0);
+    const e = w.thickness / 2; // förläng ändarna så att hörnen fylls
+    const ops = floor.openings
+      .filter((o) => o.wallId === w.id)
+      .sort((a, b) => a.offset - b.offset);
+    let s = -e;
+    let i = 0;
+    const push = (b: Box | null) => b && boxes.push(b);
+    for (const o of ops) {
+      const o0 = o.offset - o.width / 2;
+      const o1 = o.offset + o.width / 2;
+      const top = Math.min(o.sill + o.height, w.height);
+      push(wallBox(w, `${w.id}-s${i}`, s, o0, 0, H, w.thickness, {}));
+      push(wallBox(w, `${w.id}-b${i}`, o0, o1, 0, Math.min(o.sill, H), w.thickness, {}));
+      push(wallBox(w, `${w.id}-t${i}`, o0, o1, top, H, w.thickness, {}));
+      boxes.push(...buildOpening(w, o, H));
+      s = o1;
+      i++;
+    }
+    push(wallBox(w, `${w.id}-s${i}`, s, L + e, 0, H, w.thickness, {}));
+  }
+  return boxes;
+}
+
+function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
+  const o0 = o.offset - o.width / 2;
+  const o1 = o.offset + o.width / 2;
+  const top = Math.min(o.sill + o.height, w.height, maxH);
+  const bottom = Math.min(o.sill, maxH);
+  const out: (Box | null)[] = [];
+  const ex = { openingId: o.id };
+  if (o.kind === 'skjutdorr') {
+    const model = o.model ?? 'glas';
+    const dirSign = o.hingeAtStart ? -1 : 1; // åt vilket håll dörren öppnas
+    const nrm = { x: -wallDir(w).y, y: wallDir(w).x };
+    const shift = (b: Box | null, off: number) => {
+      if (b) {
+        b.pos = [b.pos[0] + nrm.x * off * MM, b.pos[1], b.pos[2] + nrm.y * off * MM];
+        out.push(b);
+      }
+    };
+    if (model === 'glas') {
+      const f = 70;
+      const d = Math.min(140, w.thickness);
+      out.push(wallBox(w, `${o.id}-fl`, o0, o0 + f, 0, top, d, { ...ex, part: 'frame' }));
+      out.push(wallBox(w, `${o.id}-fr`, o1 - f, o1, 0, top, d, { ...ex, part: 'frame' }));
+      out.push(wallBox(w, `${o.id}-ft`, o0, o1, top - f, top, d, { ...ex, part: 'frame' }));
+      out.push(wallBox(w, `${o.id}-fb`, o0, o1, 0, 40, d, { ...ex, part: 'frame' }));
+      // Två glaspartier i var sitt spår, lite överlappande på mitten
+      const mid = (o0 + o1) / 2;
+      for (const [s0, s1, off] of [
+        [o0 + f, mid + 30, 25],
+        [mid - 30, o1 - f, -25],
+      ] as const) {
+        shift(wallBox(w, `${o.id}-g${off}`, s0 + 40, s1 - 40, 80, top - f - 40, 12, { ...ex, part: 'glass' }), off);
+        shift(wallBox(w, `${o.id}-sa${off}`, s0, s0 + 50, 40, top - f, 50, { ...ex, part: 'frame' }), off);
+        shift(wallBox(w, `${o.id}-sb${off}`, s1 - 50, s1, 40, top - f, 50, { ...ex, part: 'frame' }), off);
+        shift(wallBox(w, `${o.id}-sc${off}`, s0, s1, 40, 80, 50, { ...ex, part: 'frame' }), off);
+        shift(wallBox(w, `${o.id}-sd${off}`, s0, s1, top - f - 40, top - f, 50, { ...ex, part: 'frame' }), off);
+      }
+    } else if (model === 'vagghangd') {
+      // Dörrbladet hänger utanpå väggen, halvöppet åt öppningshållet, med en skena ovanför
+      const face = o.swing * (w.thickness / 2 + 25);
+      const L = o1 - o0 + 100;
+      const s0 = o0 - 50 + (dirSign * L) / 2;
+      shift(wallBox(w, `${o.id}-leaf`, s0, s0 + L, 10, top + 40, 40, { ...ex, part: 'door' }), face);
+      shift(wallBox(w, `${o.id}-rail`, o0 - 60 + Math.min(0, dirSign * L), o1 + 60 + Math.max(0, dirSign * L), top + 60, top + 100, 30, { ...ex, part: 'frame' }), o.swing * (w.thickness / 2 + 15));
+    } else {
+      // Pocket: dörrbladet halvvägs inskjutet i väggen
+      const L = o1 - o0;
+      const s0 = o0 + (dirSign * L) / 2;
+      out.push(wallBox(w, `${o.id}-leaf`, s0, s0 + L, 10, top - 10, 40, { ...ex, part: 'door' }));
+    }
+  } else if (o.kind === 'dorr') {
+    out.push(wallBox(w, `${o.id}-leaf`, o0 + 10, o1 - 10, 0, top - 10, 40, { ...ex, part: 'door' }));
+  } else {
+    const f = 60; // karm
+    const d = Math.min(120, w.thickness);
+    out.push(wallBox(w, `${o.id}-glass`, o0 + f, o1 - f, bottom + f, top - f, 12, { ...ex, part: 'glass' }));
+    out.push(wallBox(w, `${o.id}-fl`, o0, o0 + f, bottom, top, d, { ...ex, part: 'frame' }));
+    out.push(wallBox(w, `${o.id}-fr`, o1 - f, o1, bottom, top, d, { ...ex, part: 'frame' }));
+    out.push(wallBox(w, `${o.id}-fb`, o0, o1, bottom, bottom + f, d, { ...ex, part: 'frame' }));
+    out.push(wallBox(w, `${o.id}-ft`, o0, o1, top - f, top, d, { ...ex, part: 'frame' }));
+    out.push(wallBox(w, `${o.id}-fm`, (o0 + o1) / 2 - f / 3, (o0 + o1) / 2 + f / 3, bottom, top, d * 0.6, { ...ex, part: 'frame' }));
+  }
+  return out.filter((b): b is Box => !!b);
+}
+
+export interface RoofSpec {
+  /** Centrum av husets yttermått, meter */
+  center: [number, number];
+  /** Längs nocken (m) inkl. utsprång */
+  length: number;
+  /** Husets bredd vinkelrätt mot nocken (m), yttermått */
+  width: number;
+  /** Takfotens höjd = väggarnas överkant (m) */
+  eaveHeight: number;
+  /** Nockens höjd över väggens överkant (m) */
+  rise: number;
+  pitch: number;
+  overhang: number;
+  /** Nocken går längs planens y-axel (annars x) */
+  alongY: boolean;
+}
+
+/** Enkelt sadeltak över ytterväggarnas omskrivande rektangel */
+export function buildRoof(floor: Floor, baseMm = 0, pitchDeg = 27, overhangMm = 500): RoofSpec | null {
+  const outer = floor.walls.filter((w) => w.kind === 'yttervagg');
+  if (outer.length < 3) return null;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const w of outer)
+    for (const p of [w.a, w.b]) {
+      minX = Math.min(minX, p.x - w.thickness / 2);
+      maxX = Math.max(maxX, p.x + w.thickness / 2);
+      minY = Math.min(minY, p.y - w.thickness / 2);
+      maxY = Math.max(maxY, p.y + w.thickness / 2);
+    }
+  const dx = maxX - minX;
+  const dy = maxY - minY;
+  if (dx < 1000 || dy < 1000) return null;
+  const alongY = dy > dx;
+  const width = (alongY ? dx : dy) * MM;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  return {
+    center: [((minX + maxX) / 2) * MM, ((minY + maxY) / 2) * MM],
+    length: (alongY ? dy : dx) * MM,
+    width,
+    eaveHeight: (baseMm + Math.max(...outer.map((w) => w.height))) * MM,
+    rise: (width / 2) * Math.tan(pitch),
+    pitch,
+    overhang: overhangMm * MM,
+    alongY,
+  };
+}
+
+/** Trappa som massiva steg (ett block per plansteg) */
+export function buildStair(st: Stair, f2f: number): Box[] {
+  const g = stairGeometry(st, f2f);
+  const rotY = -Math.atan2(g.dir.y, g.dir.x);
+  const out: Box[] = [];
+  for (let i = 0; i < g.treads; i++) {
+    const h = (i + 1) * g.rise;
+    const c = add(st.center, mul(g.dir, -st.length / 2 + (i + 0.5) * g.going));
+    out.push({
+      key: `${st.id}-${i}`,
+      pos: toWorld(c, h / 2),
+      size: [g.going * MM, h * MM, st.width * MM],
+      rotY,
+      stairId: st.id,
+      part: 'stair',
+    });
+  }
+  return out;
+}
+
+/** Husets mittpunkt och storlek, för kameran */
+export function bounds(floors: Floor[]) {
+  const pts = floors.flatMap((f) => f.walls.flatMap((w) => [w.a, w.b]));
+  if (!pts.length) return { center: [0, 0] as [number, number], size: 10 };
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  return {
+    center: [((minX + maxX) / 2) * MM, ((minY + maxY) / 2) * MM] as [number, number],
+    size: Math.max(6, dist({ x: minX, y: minY }, { x: maxX, y: maxY }) * MM),
+  };
+}

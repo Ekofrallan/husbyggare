@@ -1,0 +1,224 @@
+// Husmodellen – den enda sanningen. Allt annat (grund, stomme, el …) räknas fram ur den.
+// Alla mått i millimeter. Koordinatsystem: x åt höger, y nedåt (som på skärmen).
+
+export type Id = string;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type WallKind = 'yttervagg' | 'innervagg';
+
+export interface Wall {
+  id: Id;
+  /** Startpunkt (väggens centrumlinje) */
+  a: Point;
+  /** Slutpunkt (väggens centrumlinje) */
+  b: Point;
+  kind: WallKind;
+  thickness: number;
+  height: number;
+  /** Bärande vägg – viktigt för stomme och grund senare */
+  bearing: boolean;
+}
+
+export type OpeningKind = 'dorr' | 'fonster' | 'skjutdorr';
+
+/** Skjutdörrsmodeller – fler kan läggas till senare */
+export type SlideModel = 'glas' | 'vagghangd' | 'pocket';
+
+export interface Opening {
+  id: Id;
+  wallId: Id;
+  kind: OpeningKind;
+  /** Avstånd från väggens startpunkt (a) till öppningens mitt */
+  offset: number;
+  width: number;
+  height: number;
+  /** Bröstningshöjd (golv till underkant). 0 för dörrar. */
+  sill: number;
+  /** Vilken sida av väggen dörren slår upp mot: 1 = vänster om a→b, -1 = höger */
+  swing: 1 | -1;
+  /** Gångjärn i den ände som ligger närmast väggens startpunkt */
+  hingeAtStart: boolean;
+  /**
+   * Skjutdörr: vilken modell. (För skjutdörrar betyder hingeAtStart att dörren skjuts upp mot
+   * väggens startpunkt, och swing vilken sida en vägghängd dörr sitter på.)
+   */
+  model?: SlideModel;
+}
+
+export type RoomType =
+  | 'vardagsrum'
+  | 'kok'
+  | 'sovrum'
+  | 'badrum'
+  | 'wc'
+  | 'tvatt'
+  | 'hall'
+  | 'kladkammare'
+  | 'forrad'
+  | 'teknik'
+  | 'kontor'
+  | 'uterum'
+  | 'ute'
+  | 'ovrigt';
+
+/**
+ * Rum räknas fram automatiskt ur slutna väggar. En RoomTag är en punkt som ger
+ * rummet den ligger i ett namn och en typ.
+ */
+export interface RoomTag {
+  id: Id;
+  at: Point;
+  name: string;
+  type: RoomType;
+  /** Material-id för golvet */
+  floorMat?: string;
+  /** Golvets läggriktning i grader (0 = brädorna går vänster–höger i planen) */
+  floorRot?: number;
+  /** Material-id för väggarnas insida i rummet */
+  wallMat?: string;
+}
+
+export type RoofType = 'sadel' | 'valm' | 'pulpet' | 'platt';
+export type TrussType = 'fackverk' | 'sax' | 'vind';
+
+export interface RoofSettings {
+  type: RoofType;
+  /** Taklutning i grader */
+  pitch: number;
+  /** Takfotsutsprång, mm */
+  overhang: number;
+  truss: TrussType;
+  /** Pulpettak: hög sida åt andra hållet */
+  flip?: boolean;
+  /**
+   * Hur takstolarna byggs där flyglar möts: genomgående (huvudtakets takstolar går igenom, flygeln
+   * får pålagda takstolar) eller öppen (avväxling så att utrymmet under taket hänger ihop).
+   */
+  junction?: 'genomgaende' | 'oppen';
+}
+
+export type VentSystem = 'ftx' | 'f';
+export type FloorHeating = 'golvvarme' | 'element';
+export type HeatSystem = 'luftvatten' | 'bergvarme' | 'fvp' | 'fjarrvarme' | 'el';
+export type ClimateZone = 'syd' | 'vast' | 'stockholm' | 'mellan' | 'norrkust' | 'inrenorr' | 'fjall';
+
+export interface EnergySettings {
+  vent?: VentSystem;
+  heat?: HeatSystem;
+  ort?: ClimateZone;
+}
+
+export interface VaSettings {
+  /** Var vattenrören (rör-i-rör) går på nedersta våningen: i plattan eller i taket */
+  water?: 'platta' | 'tak';
+}
+
+export type MatCategory = 'golv' | 'vagg' | 'fasad' | 'tak';
+
+/** Eget material skapat från en bild */
+export interface CustomMaterial {
+  id: Id;
+  name: string;
+  category: MatCategory;
+  /** Hur stor yta bilden motsvarar (mm, kvadratisk) */
+  tile: number;
+  /** Bilden som data-URL (JPEG, beskuren till kvadrat) */
+  dataUrl: string;
+  /** Medelfärg (för ikoner och snabb visning) */
+  color: string;
+}
+
+/** En möbel. Typen pekar in i möbelkatalogen. */
+export interface Furniture {
+  id: Id;
+  type: string;
+  center: Point;
+  /** Grader. 0 = framsidan pekar nedåt på skärmen (ryggen mot väggen ovanför) */
+  rotation: number;
+  w: number;
+  d: number;
+  h: number;
+  /** Huvudfärg (tyg, lack …) */
+  color: string;
+}
+
+/**
+ * Rak trappa som går UPP från våningen den tillhör till våningen ovanför.
+ * På våningen ovanför blir samma yta ett trapphål.
+ */
+export interface Stair {
+  id: Id;
+  /** Trappans mittpunkt */
+  center: Point;
+  /** Bredd (tvärs gångriktningen) */
+  width: number;
+  /** Längd i planet (längs gångriktningen) */
+  length: number;
+  /** Riktning uppåt i grader: 0 = höger, 90 = nedåt på skärmen, 180 = vänster, 270 = uppåt */
+  rotation: number;
+}
+
+export type ElKind = 'uttag' | 'brytare' | 'lampa';
+
+/** En elpunkt som användaren lagt till eller flyttat */
+export interface ElDevice {
+  id: Id;
+  kind: ElKind;
+  /** Position i planen (mm). Väggapparater ligger precis utanför väggens yta. */
+  at: Point;
+  /** Väggens riktning (för väggapparater) */
+  along?: Point;
+  /** Normal ut från väggytan mot rummet (eller ut från huset för utomhusapparater) */
+  n?: Point;
+  /** Höjd över golvet (mm). Saknas: standard för typen. */
+  z?: number;
+  name?: string;
+  /** Egen grupp i centralen (t.ex. spis) */
+  ded?: string;
+  /** Sitter utomhus */
+  out?: boolean;
+}
+
+export interface ElEdits {
+  added?: ElDevice[];
+  /** Automatiska punkter som tagits bort (eller flyttats – då finns en kopia i added) */
+  removed?: { kind: ElKind; at: Point }[];
+}
+
+export interface Floor {
+  id: Id;
+  name: string;
+  /** Våningsplan: 0 = entréplan, 1 = ovanvåning, -1 = källare */
+  level: number;
+  walls: Wall[];
+  openings: Opening[];
+  roomTags: RoomTag[];
+  /** Trappor upp till nästa våning (saknas i äldre filer) */
+  stairs?: Stair[];
+  furniture?: Furniture[];
+  /** Värme på våningen: golvvärme (standard) eller element/radiatorer */
+  heating?: FloorHeating;
+  /** Egna ändringar av elen: tillagda punkter och borttagna automatiska punkter */
+  el?: ElEdits;
+  /** Brytpunkter: punkter där en rak vägg är delad så att den kan få ett hörn eller en utbyggnad */
+  breaks?: Point[];
+}
+
+export interface House {
+  version: 1;
+  name: string;
+  floors: Floor[];
+  /** Egna material från bilder */
+  materials?: CustomMaterial[];
+  roof?: RoofSettings;
+  /** Val för vatten och avlopp */
+  va?: VaSettings;
+  /** Val för ventilation, uppvärmning och klimatort */
+  energy?: EnergySettings;
+  facadeMat?: string;
+  roofMat?: string;
+}

@@ -1,0 +1,1232 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { roomTypeInfo, WALL_PRESETS } from '../model/defaults';
+import { add, cross, dist, dot, leftNormal, mul, normalize, samePoint, sub } from '../model/geometry';
+import {
+  addOpening,
+  addRectangle,
+  addStair,
+  deleteStair,
+  updateStair,
+  addWalls,
+  collinearChain,
+  deleteOpening,
+  deleteRoomTag,
+  deleteWall,
+  breakWall,
+  isBreak,
+  moveNodes,
+  normalizeFloor,
+  pushWalls,
+  removeBreak,
+  updateOpening,
+  wallDir,
+  wallLength,
+} from '../model/ops';
+import { floorAbove, floorBelow, floorToFloor, stairGeometry } from '../model/levels';
+import { detectRooms, roomAt } from '../model/rooms';
+import { pointInPolygon } from '../model/geometry';
+import { FloorBar } from './FloorBar';
+import { StairSymbol } from './StairSymbol';
+import { FurnitureSymbol } from './FurnitureSymbol';
+import { furnCorners, furnDef, snapToWall } from '../model/furniture';
+import { getMaterial, materialUrl } from '../model/materials';
+import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
+import { wallPolygons } from '../model/wallgeom';
+import type { Floor, Opening, Point, Wall } from '../model/types';
+import { activeFloor, useStore } from '../store';
+import { electricPoints, type ElPoint } from '../construction/electrical';
+import { addElDevice, moveElPoint, removeElPoint, snapElPoint } from '../model/elops';
+import { hitNode, hitOpening, hitWall, openingPlacement, snapOpeningOffset } from './hit';
+import { snap, type SnapResult } from './snap';
+import { formatArea, formatM } from './format';
+
+type Drag =
+  | { kind: 'pan'; sx: number; sy: number; ox: number; oy: number }
+  | { kind: 'node'; from: Point; moved: boolean }
+  | { kind: 'wall'; start: Point; normal: Point; nodes: Point[]; chainIds: string[]; breakNodes: Point[]; moved: boolean }
+  | { kind: 'el'; key: string; start: Point; moved: boolean }
+  | { kind: 'opening'; id: string; moved: boolean }
+  | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
+  | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean };
+
+const BG = '#f6f3ec';
+
+const HINTS: Record<string, string> = {
+  select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort.',
+  wallStart: 'Klicka där väggen ska börja.',
+  wallNext: 'Klicka för nästa hörn · skriv längd i meter + Enter · Esc, högerklick eller dubbelklick avslutar.',
+  rect: 'Klicka i ett hörn och sedan i motsatt hörn – fyra väggar skapas.',
+  rectNext: 'Klicka i motsatt hörn. Esc avbryter.',
+  door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj slagdörr eller skjutdörr uppe i verktygsfältet.',
+  window: 'Klicka på en vägg för att sätta ett fönster.',
+  furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider.',
+  furniturePick: 'Välj en möbel i katalogen till höger.',
+  el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
+  elPlace: 'Klicka för att sätta ut. Uttag och strömbrytare fäster mot närmaste vägg på den sida du pekar. Esc avbryter.',
+  stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
+};
+
+export function PlanEditor() {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const house = useStore((s) => s.house);
+  const floor = useStore(activeFloor);
+  const tool = useStore((s) => s.tool);
+  const selection = useStore((s) => s.selection);
+  const wallKind = useStore((s) => s.wallKind);
+  const view = useStore((s) => s.view);
+  const viewport = useStore((s) => s.viewport);
+  const st = useStore.getState;
+
+  const rooms = useMemo(() => detectRooms(floor), [floor]);
+  // Innerväggar ritas först så att ytterväggarna hamnar ovanpå i anslutningarna
+  const wallsSorted = useMemo(
+    () => floor.walls.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'innervagg' ? -1 : 1)),
+    [floor],
+  );
+  const wallPolys = useMemo(() => wallPolygons(floor), [floor]);
+  // Våningen under (eller ovanför, om vi är i källaren) visas svagt som stöd
+  const ghost = floor.level < 0 ? floorAbove(house, floor) : floorBelow(house, floor);
+  const ghostPolys = useMemo(() => (ghost ? [...wallPolygons(ghost).values()] : []), [ghost]);
+  const below = floorBelow(house, floor);
+  const stairsBelow = below?.stairs ?? [];
+  const f2f = floorToFloor(floor);
+  const hasAbove = !!floorAbove(house, floor);
+  const placeType = useStore((s) => s.placeType);
+  const placeRot = useStore((s) => s.placeRot);
+  // Golvmaterial som SVG-mönster
+  // Ett mönster per kombination av material och läggriktning
+  const floorMats = useMemo(() => {
+    const keys = new Map<string, { m: NonNullable<ReturnType<typeof getMaterial>>; rot: number }>();
+    for (const t of floor.roomTags) {
+      const m = t.floorMat ? getMaterial(house, t.floorMat) : null;
+      if (m) keys.set(patternId(m.id, t.floorRot), { m, rot: t.floorRot ?? 0 });
+    }
+    return [...keys.entries()].map(([id, v]) => ({ id, ...v }));
+  }, [floor.roomTags, house]);
+
+  /** Var en möbel hamnar: fäst mot vägg om möjligt */
+  const placeFurniture = (type: string, p: Point, rotation: number, free: boolean, d: number) => {
+    const def = furnDef(type);
+    const center = { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 };
+    if (free || !def?.wallSnap) return { center, rotation };
+    return snapToWall(floor, p, d, Math.max(250, px(25))) ?? { center, rotation };
+  };
+  const [hover, setHover] = useState<{ raw: Point; snap: SnapResult } | null>(null);
+  const [chain, setChain] = useState<{ start: Point; last: Point } | null>(null);
+  const [rectStart, setRectStart] = useState<Point | null>(null);
+  const [typed, setTyped] = useState('');
+  const [hoverNode, setHoverNode] = useState<Point | null>(null);
+  const [dragJoint, setDragJoint] = useState<Point | null>(null);
+  const [wallGuide, setWallGuide] = useState<{ a: Point; b: Point } | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const placeEl = useStore((s) => s.placeEl);
+  const doorKind = useStore((s) => s.doorKind);
+  const [elDrag, setElDrag] = useState<{ key: string; at: Point; along: Point; n: Point } | null>(null);
+  const elPoints = useMemo(() => (tool === 'el' ? electricPoints(house).filter((p) => p.floorId === floor.id) : []), [tool, house, floor.id]);
+  const space = useRef(false);
+  const fitted = useRef(false);
+
+  // Avbryt pågående ritning när verktyg byts
+  useEffect(() => {
+    setChain(null);
+    setRectStart(null);
+    setTyped('');
+  }, [tool]);
+
+  // Storlek
+  useEffect(() => {
+    const el = svgRef.current!;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return; // dold (3D-läge)
+      st().setViewport(r.width, r.height);
+      if (!fitted.current) {
+        fitted.current = true;
+        st().fitView();
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [st]);
+
+  // Zoom med scroll
+  useEffect(() => {
+    const el = svgRef.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const sx = e.clientX - r.left;
+      const sy = e.clientY - r.top;
+      const v = st().view;
+      const scale = Math.min(1.5, Math.max(0.004, v.scale * Math.exp(-e.deltaY * 0.0015)));
+      const wx = (sx - v.ox) / v.scale;
+      const wy = (sy - v.oy) / v.scale;
+      st().setView({ scale, ox: sx - wx * scale, oy: sy - wy * scale });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [st]);
+
+  const toWorld = (clientX: number, clientY: number): Point => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return { x: (clientX - r.left - view.ox) / view.scale, y: (clientY - r.top - view.oy) / view.scale };
+  };
+  const toScreen = (p: Point) => ({ x: p.x * view.scale + view.ox, y: p.y * view.scale + view.oy });
+  const px = (n: number) => n / view.scale; // skärmpixlar → mm
+
+  const computeSnap = (raw: Point, exclude?: Point | null) =>
+    snap(raw, floor, view.scale, { anchor: tool === 'wall' ? chain?.last : null, exclude, ghost });
+
+  // ---------- Väggritning ----------
+  const endChain = () => {
+    setChain(null);
+    setTyped('');
+  };
+
+  const placeWallTo = (p: Point) => {
+    if (!chain) return;
+    if (dist(p, chain.last) < 50) return;
+    st().apply((f) => addWalls(f, [[chain.last, p]], wallKind));
+    setTyped('');
+    if (samePoint(p, chain.start)) endChain();
+    else setChain({ start: chain.start, last: p });
+  };
+
+  const typedLength = () => {
+    const v = parseFloat(typed.replace(',', '.'));
+    return Number.isFinite(v) && v > 0 ? v * 1000 : null;
+  };
+
+  const commitTyped = () => {
+    const L = typedLength();
+    if (!chain || !L) return;
+    let d = hover ? normalize(sub(hover.snap.p, chain.last)) : { x: 1, y: 0 };
+    if (d.x === 0 && d.y === 0) d = { x: 1, y: 0 };
+    placeWallTo({ x: Math.round(chain.last.x + d.x * L), y: Math.round(chain.last.y + d.y * L) });
+  };
+
+  const deleteSelection = () => {
+    const sel = st().selection;
+    if (!sel) return;
+    if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
+    if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
+    if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
+    if (sel.kind === 'furniture') st().apply((f) => deleteFurniture(f, sel.id));
+    if (sel.kind === 'el') {
+      const p = elPoints.find((x) => x.key === sel.key);
+      if (p) st().apply((f) => removeElPoint(f, p));
+    }
+    if (sel.kind === 'room') {
+      const r = roomAt(rooms, sel.at);
+      if (r?.tag) st().apply((f) => deleteRoomTag(f, r.tag!.id));
+    }
+    st().setSelection(null);
+  };
+
+  // ---------- Tangentbord ----------
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) st().redo();
+      else st().undo();
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      st().redo();
+      return;
+    }
+    if (ctrl) return;
+    if (chain && /^[0-9]$/.test(e.key)) {
+      setTyped((s) => s + e.key);
+      return;
+    }
+    if (chain && (e.key === ',' || e.key === '.' || ['Comma', 'Period', 'NumpadDecimal'].includes(e.code))) {
+      setTyped((s) => (s.includes(',') ? s : (s || '0') + ','));
+      return;
+    }
+    switch (e.key) {
+      case 'Enter':
+        commitTyped();
+        break;
+      case 'Backspace':
+        if (typed) setTyped((s) => s.slice(0, -1));
+        else deleteSelection();
+        break;
+      case 'Delete':
+        deleteSelection();
+        break;
+      case 'q':
+      case 'Q':
+      case 'e':
+      case 'E': {
+        const delta = e.key.toLowerCase() === 'q' ? -90 : 90;
+        const sel = st().selection;
+        if (tool === 'furniture') st().setPlaceRot((((placeRot + delta) % 360) + 360) % 360);
+        else if (sel?.kind === 'furniture') {
+          const fu = floor.furniture?.find((x) => x.id === sel.id);
+          if (fu) st().apply((f) => updateFurniture(f, fu.id, { rotation: (((fu.rotation + delta) % 360) + 360) % 360 }));
+        }
+        break;
+      }
+      case 'm':
+      case 'M':
+        st().setTool('furniture');
+        break;
+      case 'l':
+      case 'L':
+        st().setTool('el');
+        break;
+      case 'Escape':
+        if (st().placeEl) st().setPlaceEl(null);
+        else if (chain) endChain();
+        else if (rectStart) setRectStart(null);
+        else if (st().selection) st().setSelection(null);
+        else st().setTool('select');
+        break;
+      case ' ':
+        space.current = true;
+        break;
+      case 'v':
+      case 'V':
+        st().setTool('select');
+        break;
+      case 'w':
+      case 'W':
+        st().setTool('wall');
+        break;
+      case 'r':
+      case 'R':
+        st().setTool('rect');
+        break;
+      case 'd':
+      case 'D':
+        st().setTool('door');
+        break;
+      case 'f':
+      case 'F':
+        st().setTool('window');
+        break;
+      case 't':
+      case 'T':
+        st().setTool('stair');
+        break;
+      case 'PageUp':
+      case 'PageDown': {
+        const target = house.floors.find((x) => x.level === floor.level + (e.key === 'PageUp' ? 1 : -1));
+        if (target) st().setFloor(target.id);
+        break;
+      }
+    }
+  };
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => keyHandler.current(e);
+    const up = (e: KeyboardEvent) => {
+      if (e.key === ' ') space.current = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  // ---------- Mus ----------
+  const onPointerDown = (e: React.PointerEvent) => {
+    // Släpp fokus från panelens fält så att kortkommandon fungerar direkt
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    svgRef.current!.setPointerCapture(e.pointerId);
+    const raw = toWorld(e.clientX, e.clientY);
+    if (e.button === 1 || (e.button === 0 && space.current)) {
+      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: view.ox, oy: view.oy };
+      return;
+    }
+    if (e.button === 2) {
+      endChain();
+      setRectStart(null);
+      return;
+    }
+    if (e.button !== 0) return;
+    const sn = computeSnap(raw);
+
+    if (tool === 'wall') {
+      if (!chain) setChain({ start: sn.p, last: sn.p });
+      else placeWallTo(sn.p);
+      return;
+    }
+    if (tool === 'rect') {
+      if (!rectStart) setRectStart(sn.p);
+      else {
+        if (Math.abs(sn.p.x - rectStart.x) >= 300 && Math.abs(sn.p.y - rectStart.y) >= 300)
+          st().apply((f) => addRectangle(f, rectStart, sn.p, wallKind));
+        setRectStart(null);
+      }
+      return;
+    }
+    if (tool === 'furniture') {
+      if (!placeType) return;
+      const def = furnDef(placeType)!;
+      const pl = placeFurniture(placeType, raw, placeRot, e.altKey, def.d);
+      let newId: string | null = null;
+      st().apply((f) => {
+        const r = addFurniture(f, placeType, pl.center, pl.rotation);
+        newId = r?.id ?? null;
+        return r ? r.floor : f;
+      });
+      st().setTool('select');
+      if (newId) st().setSelection({ kind: 'furniture', id: newId });
+      return;
+    }
+    if (tool === 'stair') {
+      const p = { x: Math.round(sn.p.x / 50) * 50, y: Math.round(sn.p.y / 50) * 50 };
+      st().apply((f) => addStair(f, p));
+      const added = activeFloorOf(null).stairs?.at(-1);
+      st().setTool('select');
+      if (added) st().setSelection({ kind: 'stair', id: added.id });
+      return;
+    }
+    if (tool === 'door' || tool === 'window') {
+      const kind = tool === 'door' ? doorKind : 'fonster';
+      const pl = openingPlacement(floor, raw, kind, view.scale);
+      if (pl?.valid) st().apply((f) => addOpening(f, pl.wall.id, kind, pl.offset, pl.swing, pl.hingeAtStart));
+      return;
+    }
+
+    if (tool === 'el') {
+      if (placeEl) {
+        const sn = snapElPoint(floor, raw, placeEl, px(25));
+        if (sn) {
+          let id = '';
+          st().apply((f) => {
+            const r = addElDevice(f, { kind: placeEl, ...sn });
+            id = r.id;
+            return r.floor;
+          });
+          st().setSelection({ kind: 'el', key: `user:${id}` });
+        }
+        return;
+      }
+      let hitP: ElPoint | null = null;
+      let bd = px(10);
+      for (const p of elPoints) {
+        const dd = dist(p.at, raw);
+        if (dd < bd) {
+          bd = dd;
+          hitP = p;
+        }
+      }
+      if (hitP) {
+        st().setSelection({ kind: 'el', key: hitP.key });
+        drag.current = { kind: 'el', key: hitP.key, start: raw, moved: false };
+        return;
+      }
+      st().setSelection(null);
+      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: view.ox, oy: view.oy };
+      return;
+    }
+
+    // Markera
+    const node = hitNode(floor, raw, px(8));
+    if (node) {
+      st().beginTransient();
+      drag.current = { kind: 'node', from: node, moved: false };
+      return;
+    }
+    const op = hitOpening(floor, raw, px(3));
+    if (op) {
+      st().setSelection({ kind: 'opening', id: op.id });
+      st().beginTransient();
+      drag.current = { kind: 'opening', id: op.id, moved: false };
+      return;
+    }
+    // Möbler ligger överst – högsta först (t.ex. en lampa på ett bord)
+    const furn = (floor.furniture ?? [])
+      .slice()
+      .reverse()
+      .find((fu) => pointInPolygon(raw, furnCorners(fu)));
+    if (furn) {
+      st().setSelection({ kind: 'furniture', id: furn.id });
+      st().beginTransient();
+      drag.current = { kind: 'furniture', id: furn.id, start: raw, center: furn.center, rotation: furn.rotation, moved: false };
+      return;
+    }
+    const stair = (floor.stairs ?? []).find((s) => pointInPolygon(raw, stairGeometry(s, f2f).corners));
+    if (stair) {
+      st().setSelection({ kind: 'stair', id: stair.id });
+      st().beginTransient();
+      drag.current = { kind: 'stair', id: stair.id, start: raw, center: stair.center, moved: false };
+      return;
+    }
+    const wall = hitWall(floor, raw, px(3));
+    if (wall) {
+      st().setSelection({ kind: 'wall', id: wall.id });
+      const chainWalls = collinearChain(floor, wall);
+      const nodes: Point[] = [];
+      for (const w of chainWalls) for (const p of [w.a, w.b]) if (!nodes.some((n) => samePoint(n, p))) nodes.push(p);
+      st().beginTransient();
+      const breakNodes = nodes.filter((n) => isBreak(floor, n));
+      drag.current = { kind: 'wall', start: raw, normal: leftNormal(wallDir(wall)), nodes, chainIds: chainWalls.map((w) => w.id), breakNodes, moved: false };
+      return;
+    }
+    const room = roomAt(rooms, raw);
+    if (room) {
+      st().setSelection({ kind: 'room', at: room.label });
+      return;
+    }
+    st().setSelection(null);
+    drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: view.ox, oy: view.oy };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const raw = toWorld(e.clientX, e.clientY);
+    const d = drag.current;
+    if (d?.kind === 'pan') {
+      st().setView({ ...view, ox: d.ox + e.clientX - d.sx, oy: d.oy + e.clientY - d.sy });
+      return;
+    }
+    if (d?.kind === 'node') {
+      const base = activeFloorOf(st().transientBase);
+      const sn = snap(raw, base, view.scale, { exclude: d.from, ghost: e.altKey ? null : ghost });
+      d.moved = d.moved || !samePoint(sn.p, d.from);
+      st().transient((f) => moveNodes(f, [{ from: d.from, to: sn.p }]));
+      setHover({ raw, snap: sn });
+      return;
+    }
+    if (d?.kind === 'wall') {
+      const delta = dot(sub(raw, d.start), d.normal);
+      const step = view.scale > 0.6 ? 10 : 50;
+      let dd = Math.round(delta / step) * step;
+      // Snäpp mot en parallell vägg på våningen under (Alt stänger av)
+      let guide: { a: Point; b: Point } | null = null;
+      if (ghost && !e.altKey) {
+        const n0 = d.nodes[0];
+        const u = { x: d.normal.y, y: -d.normal.x };
+        const ext = d.nodes.map((p) => dot(sub(p, n0), u));
+        const lo = Math.min(...ext);
+        const hi = Math.max(...ext);
+        let bestD = px(20);
+        for (const gw of ghost.walls) {
+          if (Math.abs(cross(wallDir(gw), u)) > 1e-3) continue;
+          const g0 = dot(sub(gw.a, n0), u);
+          const g1 = dot(sub(gw.b, n0), u);
+          if (Math.max(g0, g1) < lo - 1 || Math.min(g0, g1) > hi + 1) continue; // ingen överlappning
+          const off = dot(sub(gw.a, n0), d.normal);
+          if (Math.abs(off - delta) < bestD) {
+            bestD = Math.abs(off - delta);
+            dd = Math.round(off);
+            guide = { a: gw.a, b: gw.b };
+          }
+        }
+      }
+      setWallGuide(guide);
+      d.moved = d.moved || dd !== 0;
+      const off = mul(d.normal, dd);
+      st().transient((f) => pushWalls(f, d.chainIds, d.nodes, off, d.breakNodes));
+      return;
+    }
+    if (d?.kind === 'el') {
+      const p = elPoints.find((x) => x.key === d.key);
+      if (!p || (!d.moved && dist(raw, d.start) < px(3))) return;
+      d.moved = true;
+      const sn = snapElPoint(floor, raw, p.kind, px(25), p.out);
+      if (sn) setElDrag({ key: d.key, ...sn });
+      return;
+    }
+    if (d?.kind === 'furniture') {
+      const fu = activeFloorOf(st().transientBase).furniture?.find((x) => x.id === d.id);
+      if (!fu) return;
+      const target = { x: d.center.x + raw.x - d.start.x, y: d.center.y + raw.y - d.start.y };
+      const pl = placeFurniture(fu.type, target, d.rotation, e.altKey, fu.d);
+      d.moved = d.moved || Math.hypot(raw.x - d.start.x, raw.y - d.start.y) > px(3);
+      if (d.moved) st().transient((f) => updateFurniture(f, d.id, pl));
+      return;
+    }
+    if (d?.kind === 'stair') {
+      const dx = Math.round((raw.x - d.start.x) / 50) * 50;
+      const dy = Math.round((raw.y - d.start.y) / 50) * 50;
+      d.moved = d.moved || dx !== 0 || dy !== 0;
+      st().transient((f) => updateStair(f, d.id, { center: { x: d.center.x + dx, y: d.center.y + dy } }));
+      return;
+    }
+    if (d?.kind === 'opening') {
+      const base = activeFloorOf(st().transientBase);
+      const o = base.openings.find((x) => x.id === d.id);
+      const w = o && base.walls.find((x) => x.id === o.wallId);
+      if (o && w) {
+        const along = Math.round(dot(sub(raw, w.a), wallDir(w)) / 10) * 10;
+        const L = wallLength(w);
+        const sn = snapOpeningOffset(base, w, Math.max(o.width / 2, Math.min(L - o.width / 2, along)), o.width, view.scale, o.id);
+        const offset = sn.offset;
+        setDragJoint(sn.jointAt === null ? null : add(w.a, mul(wallDir(w), sn.jointAt)));
+        const blocked = base.openings.some(
+          (x) => x.id !== o.id && x.wallId === w.id && Math.abs(x.offset - offset) < (x.width + o.width) / 2,
+        );
+        if (!blocked) {
+          d.moved = true;
+          st().transient((f) => updateOpening(f, o.id, { offset }));
+        }
+      }
+      return;
+    }
+    setHover({ raw, snap: computeSnap(raw) });
+    setHoverNode(tool === 'select' ? hitNode(floor, raw, px(8)) : null);
+  };
+
+  const onPointerUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    setDragJoint(null);
+    setWallGuide(null);
+    if (d?.kind === 'el') {
+      const p = elPoints.find((x) => x.key === d.key);
+      const dr = elDrag;
+      setElDrag(null);
+      if (d.moved && p && dr) {
+        let id = '';
+        st().apply((f) => {
+          const r = moveElPoint(f, p, { at: dr.at, along: dr.along, n: dr.n });
+          id = r.id;
+          return r.floor;
+        });
+        st().setSelection({ kind: 'el', key: `user:${id}` });
+      }
+      return;
+    }
+    if (!d || d.kind === 'pan') return;
+    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' ? undefined : normalizeFloor);
+    else st().cancelTransient();
+  };
+
+  // ---------- Rendering ----------
+  const selRoom = selection?.kind === 'room' ? roomAt(rooms, selection.at) : null;
+  const selWall = selection?.kind === 'wall' ? floor.walls.find((w) => w.id === selection.id) : undefined;
+  const selOpening = selection?.kind === 'opening' ? floor.openings.find((o) => o.id === selection.id) : undefined;
+  const selStairId = selection?.kind === 'stair' ? selection.id : null;
+  const selFurnId = selection?.kind === 'furniture' ? selection.id : null;
+
+  const gridMinor = 100 * view.scale >= 8 ? 100 : 1000 * view.scale >= 8 ? 1000 : 5000;
+  const gridMajor = gridMinor === 100 ? 1000 : gridMinor * 5;
+
+  const placement =
+    (tool === 'door' || tool === 'window') && hover
+      ? openingPlacement(floor, hover.raw, tool === 'door' ? doorKind : 'fonster', view.scale)
+      : null;
+
+  const hint =
+    tool === 'wall'
+      ? chain
+        ? HINTS.wallNext
+        : HINTS.wallStart
+      : tool === 'rect'
+        ? rectStart
+          ? HINTS.rectNext
+          : HINTS.rect
+        : tool === 'furniture'
+          ? placeType
+            ? HINTS.furniture
+            : HINTS.furniturePick
+          : tool === 'el'
+            ? placeEl
+              ? HINTS.elPlace
+              : HINTS.el
+            : HINTS[tool];
+
+  const previewEnd = hover?.snap.p;
+
+  return (
+    <div className="editor">
+      <FloorBar />
+      <svg
+        ref={svgRef}
+        className={`plan tool-${tool}${hoverNode ? ' over-node' : ''}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => setHover(null)}
+        onDoubleClick={(e) => {
+          if (tool === 'wall') return endChain();
+          if (tool !== 'select') return;
+          // Dubbelklick på en vägg bryter den, på en brytpunkt tar bort den
+          const raw = toWorld(e.clientX, e.clientY);
+          const node = hitNode(floor, raw, px(8));
+          if (node) {
+            if (isBreak(floor, node)) st().apply((f) => removeBreak(f, node));
+            return;
+          }
+          const wall = hitWall(floor, raw, px(3));
+          if (!wall) return;
+          st().apply((f) => breakWall(f, wall.id, raw) ?? f);
+          st().setSelection(null);
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <defs>
+          {floorMats.map(({ id, m, rot }) => (
+            <pattern
+              key={id}
+              id={id}
+              patternUnits="userSpaceOnUse"
+              width={m.tile}
+              height={m.tile}
+              patternTransform={rot ? `rotate(${rot})` : undefined}
+            >
+              <image href={materialUrl(m)} width={m.tile} height={m.tile} preserveAspectRatio="none" />
+            </pattern>
+          ))}
+          <pattern
+            id="gridMinor"
+            width={gridMinor * view.scale}
+            height={gridMinor * view.scale}
+            x={view.ox}
+            y={view.oy}
+            patternUnits="userSpaceOnUse"
+          >
+            <path
+              d={`M ${gridMinor * view.scale} 0 L 0 0 0 ${gridMinor * view.scale}`}
+              fill="none"
+              stroke="#e4dfd4"
+              strokeWidth={1}
+            />
+          </pattern>
+          <pattern
+            id="gridMajor"
+            width={gridMajor * view.scale}
+            height={gridMajor * view.scale}
+            x={view.ox}
+            y={view.oy}
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width={gridMajor * view.scale} height={gridMajor * view.scale} fill="url(#gridMinor)" />
+            <path
+              d={`M ${gridMajor * view.scale} 0 L 0 0 0 ${gridMajor * view.scale}`}
+              fill="none"
+              stroke="#d3ccbe"
+              strokeWidth={1}
+            />
+          </pattern>
+        </defs>
+        <rect width={viewport.w} height={viewport.h} fill={BG} />
+        <rect width={viewport.w} height={viewport.h} fill="url(#gridMajor)" />
+
+        <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
+          {/* Rum */}
+          {rooms.map((r) => (
+            <polygon
+              key={r.key}
+              points={r.inner.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill={r.tag?.floorMat && getMaterial(house, r.tag.floorMat) ? `url(#${patternId(r.tag.floorMat, r.tag.floorRot)})` : roomTypeInfo(r.type).color}
+            />
+          ))}
+
+          {/* Våningen under/ovanför som stöd (ovanpå rummen, under väggarna) */}
+          {ghostPolys.map((poly, i) => (
+            <polygon
+              key={`g-${i}`}
+              points={polyPts(poly)}
+              fill="#7d8794"
+              fillOpacity={0.22}
+              stroke="#7d8794"
+              strokeOpacity={0.6}
+              strokeWidth={px(1)}
+              strokeDasharray={`${px(5)} ${px(3)}`}
+            />
+          ))}
+
+          {/* Väggar: kontur och fyllning */}
+          {/* Först kontur på alla, sedan fyllning ovanpå – då syns bara ytterkonturen, inte skarvarna */}
+          {wallsSorted.map((w) => {
+            const poly = wallPolys.get(w.id);
+            return poly ? (
+              <polygon
+                key={`o-${w.id}`}
+                points={polyPts(poly)}
+                fill="#22272e"
+                stroke="#22272e"
+                strokeWidth={px(2)}
+                strokeLinejoin="round"
+              />
+            ) : null;
+          })}
+          {wallsSorted.map((w) => {
+            const poly = wallPolys.get(w.id);
+            return poly ? (
+              <polygon
+                key={`f-${w.id}`}
+                points={polyPts(poly)}
+                fill={w.kind === 'yttervagg' ? '#59616c' : '#a7adb5'}
+              />
+            ) : null;
+          })}
+
+          {/* Öppningar */}
+          {floor.openings.map((o) => {
+            const w = floor.walls.find((x) => x.id === o.wallId);
+            return w ? (
+              <OpeningSymbol key={o.id} o={o} w={w} px={px} selected={selOpening?.id === o.id} bg={BG} />
+            ) : null;
+          })}
+
+          {/* Trapphål (trappan står på våningen under) */}
+          {stairsBelow.map((s) => (
+            <StairSymbol key={`h-${s.id}`} s={s} f2f={below ? floorToFloor(below) : f2f} px={px} mode="hole" />
+          ))}
+          {/* Trappor upp */}
+          {(floor.stairs ?? []).map((s) => (
+            <StairSymbol key={s.id} s={s} f2f={f2f} px={px} mode={hasAbove ? 'up' : 'noFloor'} selected={selStairId === s.id} />
+          ))}
+          {/* Möbler */}
+          {(floor.furniture ?? []).map((fu) => (
+            <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id} />
+          ))}
+          {tool === 'furniture' && placeType && hover && (() => {
+            const def = furnDef(placeType)!;
+            const pl = placeFurniture(placeType, hover.raw, placeRot, false, def.d);
+            return (
+              <FurnitureSymbol
+                f={{ id: 'preview', type: placeType, center: pl.center, rotation: pl.rotation, w: def.w, d: def.d, h: def.h, color: def.color }}
+                px={px}
+                ghost
+              />
+            );
+          })()}
+          {tool === 'stair' && hover && (
+            <g opacity={0.5}>
+              <StairSymbol
+                s={{ id: 'preview', center: { x: Math.round(hover.snap.p.x / 50) * 50, y: Math.round(hover.snap.p.y / 50) * 50 }, width: 1000, length: 3900, rotation: 0 }}
+                f2f={f2f}
+                px={px}
+                mode="up"
+              />
+            </g>
+          )}
+
+          {/* Markerat rum */}
+          {selRoom && (
+            <polygon
+              points={selRoom.inner.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill="#2f6fde"
+              fillOpacity={0.08}
+              stroke="#2f6fde"
+              strokeWidth={px(3)}
+              strokeDasharray={`${px(8)} ${px(5)}`}
+            />
+          )}
+
+          {/* Markerad vägg */}
+          {selWall && (
+            <line
+              x1={selWall.a.x}
+              y1={selWall.a.y}
+              x2={selWall.b.x}
+              y2={selWall.b.y}
+              stroke="#2f6fde"
+              strokeOpacity={0.45}
+              strokeWidth={selWall.thickness + px(6)}
+            />
+          )}
+
+          {/* Förhandsvisning */}
+          {tool === 'wall' && chain && previewEnd && (
+            <line
+              x1={chain.last.x}
+              y1={chain.last.y}
+              x2={previewEnd.x}
+              y2={previewEnd.y}
+              stroke="#2f6fde"
+              strokeOpacity={0.5}
+              strokeWidth={WALL_PRESETS[wallKind].thickness}
+              strokeLinecap="square"
+            />
+          )}
+          {tool === 'rect' && rectStart && previewEnd && (
+            <rect
+              x={Math.min(rectStart.x, previewEnd.x)}
+              y={Math.min(rectStart.y, previewEnd.y)}
+              width={Math.abs(previewEnd.x - rectStart.x)}
+              height={Math.abs(previewEnd.y - rectStart.y)}
+              fill="#2f6fde"
+              fillOpacity={0.08}
+              stroke="#2f6fde"
+              strokeOpacity={0.5}
+              strokeWidth={WALL_PRESETS[wallKind].thickness}
+            />
+          )}
+          {placement && (
+            <g opacity={0.75}>
+              <OpeningSymbol
+                o={{
+                  id: 'preview',
+                  wallId: placement.wall.id,
+                  kind: tool === 'door' ? doorKind : 'fonster',
+                  offset: placement.offset,
+                  width: placement.width,
+                  height: 0,
+                  sill: 0,
+                  swing: placement.swing,
+                  hingeAtStart: placement.hingeAtStart,
+                }}
+                w={placement.wall}
+                px={px}
+                selected={false}
+                bg={placement.valid ? '#dbe7fb' : '#f7d4d0'}
+                color={placement.valid ? '#2f6fde' : '#c0392b'}
+              />
+            </g>
+          )}
+
+          {/* Väggen på våningen under som den dragna väggen fastnat mot */}
+          {wallGuide && (
+            <line
+              x1={wallGuide.a.x}
+              y1={wallGuide.a.y}
+              x2={wallGuide.b.x}
+              y2={wallGuide.b.y}
+              stroke="#16a085"
+              strokeOpacity={0.8}
+              strokeWidth={px(4)}
+              strokeDasharray={`${px(8)} ${px(5)}`}
+            />
+          )}
+
+          {/* Hjälplinjer */}
+          {(tool === 'wall' || tool === 'rect' || drag.current?.kind === 'node') && hover?.snap.guides.map((g, i) => (
+            <line
+              key={i}
+              x1={g.a.x}
+              y1={g.a.y}
+              x2={g.b.x}
+              y2={g.b.y}
+              stroke="#e0782f"
+              strokeWidth={px(1)}
+              strokeDasharray={`${px(4)} ${px(4)}`}
+            />
+          ))}
+        </g>
+
+        {/* Etiketter i skärmkoordinater */}
+        <WallLabels floor={floor} toScreen={toScreen} scale={view.scale} />
+        {rooms.map((r) => {
+          const s = toScreen(r.label);
+          return (
+            <g key={`l-${r.key}`} className="room-label" transform={`translate(${s.x} ${s.y})`}>
+              <text y={-2} textAnchor="middle" className="room-name">
+                {r.name}
+              </text>
+              <text y={14} textAnchor="middle" className="room-area">
+                {formatArea(r.area)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Mått på förhandsvisning */}
+        {tool === 'wall' && chain && previewEnd && (
+          <MeasureLabel a={chain.last} b={previewEnd} toScreen={toScreen} text={typed ? `${typed} m` : undefined} />
+        )}
+        {tool === 'rect' && rectStart && previewEnd && (
+          <>
+            <MeasureLabel a={rectStart} b={{ x: previewEnd.x, y: rectStart.y }} toScreen={toScreen} />
+            <MeasureLabel a={{ x: previewEnd.x, y: rectStart.y }} b={previewEnd} toScreen={toScreen} />
+          </>
+        )}
+
+        {/* Snäppmarkör */}
+        {hover && tool !== 'select' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
+          <SnapMarker s={toScreen(hover.snap.p)} kind={hover.snap.kind} />
+        )}
+        {tool === 'select' &&
+          (floor.breaks ?? []).map((b, i) => {
+            const s = toScreen(b);
+            return <circle key={`brk${i}`} className="break-pt" cx={s.x} cy={s.y} r={5} />;
+          })}
+        {hoverNode && tool === 'select' && <SnapMarker s={toScreen(hoverNode)} kind="endpoint" />}
+        {tool === 'el' && (
+          <g className="el-layer">
+            {elPoints.map((p) => {
+              const dr = elDrag?.key === p.key ? elDrag : null;
+              return (
+                <ElSymbol
+                  key={p.key}
+                  kind={p.kind}
+                  s={toScreen(dr ? dr.at : p.at)}
+                  n={dr ? dr.n : p.n}
+                  selected={selection?.kind === 'el' && selection.key === p.key}
+                  user={p.source === 'user'}
+                  special={!!p.ded || !!p.out}
+                />
+              );
+            })}
+            {placeEl &&
+              hover &&
+              (() => {
+                const sn = snapElPoint(floor, hover.raw, placeEl, px(25));
+                return sn ? <ElSymbol kind={placeEl} s={toScreen(sn.at)} n={sn.n} ghost /> : null;
+              })()}
+          </g>
+        )}
+        {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
+      </svg>
+
+      {floor.walls.length === 0 && tool === 'select' && (
+        <div className="empty-hint">
+          <h2>Börja rita ert hus</h2>
+          <p>
+            Välj <b>Rum</b> (R) och klicka i två hörn för att rita ett rektangulärt rum, eller <b>Vägg</b> (W) för att
+            rita vägg för vägg.
+          </p>
+          <p>Scrolla för att zooma, dra med mellanknappen (eller håll mellanslag) för att flytta vyn.</p>
+        </div>
+      )}
+
+      <div className="statusbar">
+        <span className="hint">{hint}</span>
+        {typed && <span className="typed">Längd: {typed} m ⏎</span>}
+        <span className="coords">
+          {hover ? `x ${formatM(hover.snap.p.x)}  y ${formatM(hover.snap.p.y)}` : ''} · {floor.name} · {house.name}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Elsymboler i ritningen (skärmkoordinater) */
+function ElSymbol({ kind, s, n, selected, user, special, ghost }: { kind: ElPoint['kind']; s: Point; n: Point; selected?: boolean; user?: boolean; special?: boolean; ghost?: boolean }) {
+  const cls = `el-sym${selected ? ' selected' : ''}${user ? ' user' : ''}${special ? ' special' : ''}${ghost ? ' ghost' : ''}`;
+  // Linjen pekar mot väggen (bort från rummet)
+  const w = { x: -n.x * 9, y: -n.y * 9 };
+  if (kind === 'lampa')
+    return (
+      <g className={cls} transform={`translate(${s.x} ${s.y})`}>
+        <circle r={7} />
+        <line x1={-5} y1={-5} x2={5} y2={5} />
+        <line x1={-5} y1={5} x2={5} y2={-5} />
+      </g>
+    );
+  if (kind === 'brytare')
+    return (
+      <g className={cls} transform={`translate(${s.x} ${s.y})`}>
+        <line x1={0} y1={0} x2={w.x} y2={w.y} />
+        <circle r={4.5} />
+        <line x1={-3} y1={3} x2={7} y2={-7} />
+      </g>
+    );
+  return (
+    <g className={cls} transform={`translate(${s.x} ${s.y})`}>
+      <line x1={0} y1={0} x2={w.x} y2={w.y} />
+      <circle r={5.5} />
+      <line x1={-4} y1={0} x2={4} y2={0} />
+    </g>
+  );
+}
+
+const patternId = (matId: string, rot?: number) => `mat-${matId}-${Math.round(rot ?? 0)}`;
+
+const polyPts = (poly: Point[]) => poly.map((p) => `${p.x},${p.y}`).join(' ');
+
+function activeFloorOf(h: { floors: Floor[] } | null): Floor {
+  const s = useStore.getState();
+  const house = h ?? s.house;
+  return house.floors.find((f) => f.id === s.floorId) ?? house.floors[0];
+}
+
+function OpeningSymbol({
+  o,
+  w,
+  px,
+  selected,
+  bg,
+  color = '#22272e',
+}: {
+  o: Opening;
+  w: Wall;
+  px: (n: number) => number;
+  selected: boolean;
+  bg: string;
+  color?: string;
+}) {
+  const u = wallDir(w);
+  const n = leftNormal(u);
+  const c = add(w.a, mul(u, o.offset));
+  const hw = o.width / 2;
+  const ht = w.thickness / 2;
+  const corner = (su: number, sn: number) => add(c, add(mul(u, su * hw), mul(n, sn * ht)));
+  const gap = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+  const gapPts = gap.map((p) => `${p.x},${p.y}`).join(' ');
+  const stroke = selected ? '#2f6fde' : color;
+  const sw = px(selected ? 2.5 : 1.5);
+
+  if (o.kind === 'fonster') {
+    const l1a = add(c, mul(u, -hw));
+    const l1b = add(c, mul(u, hw));
+    return (
+      <g>
+        <polygon points={gapPts} fill={bg} stroke={stroke} strokeWidth={sw} />
+        <line x1={l1a.x} y1={l1a.y} x2={l1b.x} y2={l1b.y} stroke={stroke} strokeWidth={sw} />
+        <line
+          x1={add(l1a, mul(n, ht / 3)).x}
+          y1={add(l1a, mul(n, ht / 3)).y}
+          x2={add(l1b, mul(n, ht / 3)).x}
+          y2={add(l1b, mul(n, ht / 3)).y}
+          stroke={stroke}
+          strokeWidth={px(1)}
+        />
+      </g>
+    );
+  }
+
+  if (o.kind === 'skjutdorr') {
+    // Skjutdörr: två förskjutna dörrblad i öppningen och en pil åt det håll dörren öppnas
+    const dirSign = o.hingeAtStart ? -1 : 1;
+    const side = o.model === 'vagghangd' ? o.swing * (ht + px(4)) : 0;
+    const pa = (su: number, sn: number) => add(c, add(mul(u, su * hw), mul(n, sn)));
+    const tip = pa(dirSign * 0.75, side + ht * 0.55);
+    const tail = pa(dirSign * 0.15, side + ht * 0.55);
+    const head1 = add(tip, add(mul(u, -dirSign * px(5)), mul(n, px(3))));
+    const head2 = add(tip, add(mul(u, -dirSign * px(5)), mul(n, -px(3))));
+    return (
+      <g>
+        <polygon points={gapPts} fill={bg} stroke="none" />
+        <line x1={corner(-1, -1).x} y1={corner(-1, -1).y} x2={corner(-1, 1).x} y2={corner(-1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        <line x1={corner(1, -1).x} y1={corner(1, -1).y} x2={corner(1, 1).x} y2={corner(1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        {o.model === 'vagghangd' ? (
+          <line x1={pa(-1.05, side).x} y1={pa(-1.05, side).y} x2={pa(1.05, side).x} y2={pa(1.05, side).y} stroke={stroke} strokeWidth={px(selected ? 4 : 3)} />
+        ) : (
+          <>
+            <line x1={pa(-1, ht * 0.2).x} y1={pa(-1, ht * 0.2).y} x2={pa(0.08, ht * 0.2).x} y2={pa(0.08, ht * 0.2).y} stroke={stroke} strokeWidth={sw} />
+            <line x1={pa(-0.08, -ht * 0.2).x} y1={pa(-0.08, -ht * 0.2).y} x2={pa(1, -ht * 0.2).x} y2={pa(1, -ht * 0.2).y} stroke={stroke} strokeWidth={sw} />
+          </>
+        )}
+        <line x1={tail.x} y1={tail.y} x2={tip.x} y2={tip.y} stroke={stroke} strokeWidth={px(1)} />
+        <polyline points={`${head1.x},${head1.y} ${tip.x},${tip.y} ${head2.x},${head2.y}`} fill="none" stroke={stroke} strokeWidth={px(1)} />
+      </g>
+    );
+  }
+
+  // Dörr: dörrblad öppet 90° och en båge
+  const hingeSide = o.hingeAtStart ? -1 : 1;
+  const face = mul(n, o.swing * ht);
+  const H = add(add(c, mul(u, hingeSide * hw)), face);
+  const C = add(add(c, mul(u, -hingeSide * hw)), face);
+  const O = add(H, mul(n, o.swing * o.width));
+  const sweep = cross(sub(O, H), sub(C, H)) > 0 ? 1 : 0;
+  return (
+    <g>
+      <polygon points={gapPts} fill={bg} stroke="none" />
+      <line
+        x1={corner(-1, -1).x}
+        y1={corner(-1, -1).y}
+        x2={corner(-1, 1).x}
+        y2={corner(-1, 1).y}
+        stroke={color}
+        strokeWidth={px(1.5)}
+      />
+      <line
+        x1={corner(1, -1).x}
+        y1={corner(1, -1).y}
+        x2={corner(1, 1).x}
+        y2={corner(1, 1).y}
+        stroke={color}
+        strokeWidth={px(1.5)}
+      />
+      <line x1={H.x} y1={H.y} x2={O.x} y2={O.y} stroke={stroke} strokeWidth={px(selected ? 3 : 2)} />
+      <path
+        d={`M ${O.x} ${O.y} A ${o.width} ${o.width} 0 0 ${sweep} ${C.x} ${C.y}`}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={sw * 0.7}
+        strokeDasharray={`${px(4)} ${px(3)}`}
+      />
+      {selected && <polygon points={gapPts} fill="none" stroke={stroke} strokeWidth={sw} />}
+    </g>
+  );
+}
+
+function WallLabels({
+  floor,
+  toScreen,
+  scale,
+}: {
+  floor: Floor;
+  toScreen: (p: Point) => Point;
+  scale: number;
+}) {
+  if (scale < 0.02) return null;
+  return (
+    <g className="wall-labels">
+      {floor.walls.map((w) => {
+        const L = wallLength(w);
+        if (L * scale < 45) return null;
+        const u = wallDir(w);
+        const n = leftNormal(u);
+        const mid = mul(add(w.a, w.b), 0.5);
+        const pos = toScreen(add(mid, mul(n, -(w.thickness / 2 + 14 / scale))));
+        let ang = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+        if (ang > 90) ang -= 180;
+        if (ang < -90) ang += 180;
+        return (
+          <text
+            key={w.id}
+            transform={`translate(${pos.x} ${pos.y}) rotate(${ang})`}
+            textAnchor="middle"
+            dominantBaseline="middle"
+          >
+            {formatM(L)}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
+function MeasureLabel({
+  a,
+  b,
+  toScreen,
+  text,
+}: {
+  a: Point;
+  b: Point;
+  toScreen: (p: Point) => Point;
+  text?: string;
+}) {
+  const L = dist(a, b);
+  if (L < 1) return null;
+  const sa = toScreen(a);
+  const sb = toScreen(b);
+  const m = { x: (sa.x + sb.x) / 2, y: (sa.y + sb.y) / 2 };
+  const label = text ?? formatM(L);
+  return (
+    <g className="measure" transform={`translate(${m.x} ${m.y - 18})`}>
+      <rect x={-label.length * 4 - 8} y={-11} width={label.length * 8 + 16} height={22} rx={4} />
+      <text textAnchor="middle" dominantBaseline="middle">
+        {label}
+      </text>
+    </g>
+  );
+}
+
+function SnapMarker({ s, kind }: { s: Point; kind: SnapResult['kind'] }) {
+  const color = kind === 'endpoint' ? '#2f6fde' : kind === 'wall' ? '#8e44ad' : kind === 'grid' ? '#888' : kind === 'ghost' ? '#16a085' : '#e0782f';
+  if (kind === 'ghost')
+    return <path d={`M ${s.x} ${s.y - 6} L ${s.x + 6} ${s.y} L ${s.x} ${s.y + 6} L ${s.x - 6} ${s.y} Z`} fill="none" stroke={color} strokeWidth={2} />;
+  if (kind === 'endpoint') return <rect x={s.x - 5} y={s.y - 5} width={10} height={10} fill="none" stroke={color} strokeWidth={2} />;
+  if (kind === 'wall')
+    return (
+      <path
+        d={`M ${s.x - 5} ${s.y - 5} L ${s.x + 5} ${s.y + 5} M ${s.x + 5} ${s.y - 5} L ${s.x - 5} ${s.y + 5}`}
+        stroke={color}
+        strokeWidth={2}
+      />
+    );
+  if (kind === 'grid')
+    return (
+      <path d={`M ${s.x - 5} ${s.y} L ${s.x + 5} ${s.y} M ${s.x} ${s.y - 5} L ${s.x} ${s.y + 5}`} stroke={color} strokeWidth={1.5} />
+    );
+  return <circle cx={s.x} cy={s.y} r={4} fill="none" stroke={color} strokeWidth={2} />;
+}

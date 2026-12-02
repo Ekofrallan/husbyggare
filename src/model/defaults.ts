@@ -1,0 +1,71 @@
+// Regeldata och standardvärden. Ändra här – inte i koden.
+import type { OpeningKind, RoomType, SlideModel, WallKind } from './types';
+
+export const WALL_PRESETS: Record<
+  WallKind,
+  { label: string; thickness: number; height: number; bearing: boolean }
+> = {
+  // Ungefärlig total tjocklek för en modern regelvägg (panel, läkt, vindskydd, regel 195, installationsskikt, gips)
+  yttervagg: { label: 'Yttervägg', thickness: 300, height: 2500, bearing: true },
+  // Regel 70 + gips på båda sidor
+  innervagg: { label: 'Innervägg', thickness: 95, height: 2500, bearing: false },
+};
+
+export const OPENING_PRESETS: Record<
+  OpeningKind,
+  { label: string; width: number; height: number; sill: number }
+> = {
+  dorr: { label: 'Dörr', width: 900, height: 2100, sill: 0 },
+  fonster: { label: 'Fönster', width: 1200, height: 1200, sill: 900 },
+  skjutdorr: { label: 'Skjutdörr', width: 1600, height: 2100, sill: 0 },
+};
+
+export const SLIDE_MODELS: { id: SlideModel; label: string; hint: string }[] = [
+  { id: 'glas', label: 'Glasparti (altandörr)', hint: 'Fast glas + skjutbart glas i karm – vanligt mot altan.' },
+  { id: 'vagghangd', label: 'Vägghängd (ladudörr)', hint: 'Dörrbladet hänger på en skena utanpå väggen.' },
+  { id: 'pocket', label: 'Inbyggd i väggen (pocket)', hint: 'Dörrbladet glider in i väggen – kräver en kassett i stommen.' },
+];
+
+/** Standardmodell för en skjutdörr: glasparti i yttervägg, vägghängd i innervägg */
+export const defaultSlideModel = (wallKind: WallKind): SlideModel => (wallKind === 'yttervagg' ? 'glas' : 'vagghangd');
+
+export const ROOM_TYPES: { id: RoomType; label: string; color: string }[] = [
+  { id: 'vardagsrum', label: 'Vardagsrum', color: '#f3e3c3' },
+  { id: 'kok', label: 'Kök', color: '#f6d6b8' },
+  { id: 'sovrum', label: 'Sovrum', color: '#d9e6f2' },
+  { id: 'badrum', label: 'Badrum', color: '#cfe9e6' },
+  { id: 'wc', label: 'WC', color: '#d7ece9' },
+  { id: 'tvatt', label: 'Tvätt', color: '#dde8dc' },
+  { id: 'hall', label: 'Hall', color: '#ece6dc' },
+  { id: 'kladkammare', label: 'Klädkammare', color: '#e6dfee' },
+  { id: 'forrad', label: 'Förråd', color: '#e4e1da' },
+  { id: 'teknik', label: 'Teknikrum', color: '#e0e0e0' },
+  { id: 'kontor', label: 'Kontor', color: '#e3ecd6' },
+  { id: 'uterum', label: 'Uterum (ouppvärmt)', color: '#e2eedb' },
+  { id: 'ute', label: 'Innergård / ute', color: '#c4d4ad' },
+  { id: 'ovrigt', label: 'Rum', color: '#efece6' },
+];
+
+export const roomTypeInfo = (t: RoomType) => ROOM_TYPES.find((r) => r.id === t) ?? ROOM_TYPES[ROOM_TYPES.length - 1];
+
+/** Bjälklagets tjocklek mellan våningar (golv + balkar + undertak), mm */
+export const JOIST = 300;
+/** Vägghöjd för en våning utan väggar, mm */
+export const DEFAULT_WALL_HEIGHT = 2500;
+
+// 16 steg à 175 mm och stegdjup 260 mm vid 2,8 m golv-till-golv → 2h + d = 610 mm
+export const STAIR_PRESET = { width: 1000, length: 3900 };
+/** Tumregler för trappor (kontrollera mot BBR avsnitt 8:23 innan bygge) */
+export const STAIR_RULES = {
+  /** Önskad steghöjd, mm */
+  targetRise: 180,
+  /** Högsta rimliga steghöjd inom bostad, mm */
+  maxRise: 190,
+  /** 2 × steghöjd + stegdjup bör ligga inom detta (mm) */
+  stepRule: [600, 630] as [number, number],
+};
+
+/** Rutnät för snäpp, mm */
+export const GRID = 100;
+/** Kortaste tillåtna vägg, mm */
+export const MIN_WALL = 50;

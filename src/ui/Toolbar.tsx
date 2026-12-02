@@ -1,0 +1,139 @@
+import { useRef, useState } from 'react';
+import { ExportDialog } from './ExportDialog';
+import { readHouseFile, saveHouseToFile } from '../io/file';
+import { WALL_PRESETS } from '../model/defaults';
+import type { WallKind } from '../model/types';
+import { useStore, type Tool, type ViewMode } from '../store';
+
+const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
+  { id: 'select', label: 'Markera', key: 'V', icon: '↖' },
+  { id: 'rect', label: 'Rum', key: 'R', icon: '▭' },
+  { id: 'wall', label: 'Vägg', key: 'W', icon: '╱' },
+  { id: 'door', label: 'Dörr', key: 'D', icon: '◜' },
+  { id: 'window', label: 'Fönster', key: 'F', icon: '▤' },
+  { id: 'stair', label: 'Trappa', key: 'T', icon: '☰' },
+  { id: 'furniture', label: 'Möbler', key: 'M', icon: '⊡' },
+  { id: 'el', label: 'El', key: 'L', icon: 'ϟ' },
+];
+
+const VIEW_MODES: { id: ViewMode; label: string }[] = [
+  { id: '2d', label: '2D' },
+  { id: 'split', label: '2D + 3D' },
+  { id: '3d', label: '3D' },
+];
+
+export function Toolbar() {
+  const tool = useStore((s) => s.tool);
+  const wallKind = useStore((s) => s.wallKind);
+  const doorKind = useStore((s) => s.doorKind);
+  const canUndo = useStore((s) => s.past.length > 0);
+  const canRedo = useStore((s) => s.future.length > 0);
+  const viewMode = useStore((s) => s.viewMode);
+  const s = useStore.getState;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  return (
+    <header className="toolbar">
+      <div className="brand">Husbyggare</div>
+
+      <div className="group seg">
+        {VIEW_MODES.map((m) => (
+          <button
+            key={m.id}
+            className={viewMode === m.id ? 'active' : ''}
+            onClick={() => {
+              s().setViewMode(m.id);
+              // Låt 2D-vyn hinna ändra storlek innan den centreras
+              setTimeout(() => s().fitView(), 50);
+            }}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="group">
+        {TOOLS.map((t) => (
+          <button
+            key={t.id}
+            className={tool === t.id ? 'active' : ''}
+            onClick={() => s().setTool(t.id)}
+            title={`${t.label} (${t.key})`}
+          >
+            <span className="icon">{t.icon}</span>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tool === 'door' && (
+        <div className="group">
+          <button className={doorKind === 'dorr' ? 'active' : ''} onClick={() => s().setDoorKind('dorr')}>
+            Slagdörr
+          </button>
+          <button className={doorKind === 'skjutdorr' ? 'active' : ''} onClick={() => s().setDoorKind('skjutdorr')}>
+            Skjutdörr
+          </button>
+        </div>
+      )}
+
+      {(tool === 'wall' || tool === 'rect') && (
+        <div className="group">
+          {(Object.keys(WALL_PRESETS) as WallKind[]).map((k) => (
+            <button key={k} className={wallKind === k ? 'active' : ''} onClick={() => s().setWallKind(k)}>
+              {WALL_PRESETS[k].label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="group">
+        <button disabled={!canUndo} onClick={() => s().undo()} title="Ångra (Ctrl+Z)">
+          ↶ Ångra
+        </button>
+        <button disabled={!canRedo} onClick={() => s().redo()} title="Gör om (Ctrl+Y)">
+          ↷ Gör om
+        </button>
+        <button onClick={() => s().fitView()} title="Visa hela huset">
+          ⤢ Visa allt
+        </button>
+      </div>
+
+      <div className="spacer" />
+
+      <div className="group">
+        <button
+          onClick={() => {
+            if (confirm('Börja om med ett tomt hus? (Du kan ångra med Ctrl+Z)')) s().newHouse();
+          }}
+        >
+          Nytt
+        </button>
+        <button onClick={() => fileRef.current?.click()}>Öppna…</button>
+        <button onClick={() => saveHouseToFile(s().house)}>Spara fil</button>
+        <button className="primary" onClick={() => setExportOpen(true)}>
+          Ritningar…
+        </button>
+        {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              s().load(await readHouseFile(f));
+              setTimeout(() => s().fitView(), 0);
+            } catch (err) {
+              alert((err as Error).message);
+            }
+          }}
+        />
+      </div>
+    </header>
+  );
+}

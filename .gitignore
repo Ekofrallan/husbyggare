@@ -1,0 +1,12 @@
+node_modules
+dist
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Egna husfiler (sparade ritningar) – läggs inte i repot
+*.hus.json
+public/_debug_*
+
+# Lokala inställningar
+.claude/settings.local.json
+.env

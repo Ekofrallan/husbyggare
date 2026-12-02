@@ -1,0 +1,199 @@
+// Sätter ihop ritningar på ritningsblad (A3/A4 liggande) med titelruta, skalstock och norrpil.
+import { formatArea } from '../editor/format';
+import { detectRooms } from '../model/rooms';
+import { sortedFloors } from '../model/levels';
+import type { House } from '../model/types';
+import { buildElevation, SIDES } from './elevations';
+import { buildPlanDrawing } from './plan';
+import { LW, type Drawing, type Prim } from './primitives';
+
+export type Paper = 'A3' | 'A4';
+export const PAPER: Record<Paper, { w: number; h: number }> = { A3: { w: 420, h: 297 }, A4: { w: 297, h: 210 } };
+const SCALES = [50, 100, 200, 500];
+
+export interface SheetView {
+  drawing: Drawing;
+  scale: number;
+  /** Var ritningens övre vänstra hörn hamnar på papperet (mm) */
+  x: number;
+  y: number;
+}
+
+export interface Sheet {
+  w: number;
+  h: number;
+  paper: Paper;
+  title: string;
+  views: SheetView[];
+  /** Element i pappers-mm (titelruta m.m.) */
+  overlay: Prim[];
+}
+
+export interface SheetOptions {
+  paper: Paper;
+  /** Fast skala, eller null för automatisk */
+  scale: number | null;
+  date: string;
+  /** Rita ut möbler på planritningarna */
+  furniture: boolean;
+}
+
+const M = 10; // marginal
+const TB = 26; // titelrutans höjd
+
+export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
+  const floors = sortedFloors(house);
+  const { w, h } = PAPER[opt.paper];
+  const area = { x: M, y: M, w: w - 2 * M, h: h - 2 * M - TB - 4 };
+  const roomsBy = new Map(floors.map((f) => [f.id, detectRooms(f)]));
+  const areaOf = (id: string) => roomsBy.get(id)!.filter((r) => r.type !== 'ute').reduce((s, r) => s + r.area, 0);
+  const houseArea = floors.reduce((s, f) => s + areaOf(f.id), 0);
+  const sheets: Sheet[] = [];
+
+  // --- Planritningar, ett blad per våning (samma skala på alla) ---
+  const fits = (d: Drawing, s: number, aw: number, ah: number) =>
+    (d.bbox.maxX - d.bbox.minX) / s <= aw && (d.bbox.maxY - d.bbox.minY) / s <= ah;
+  const drawFloors = floors.filter((f) => f.walls.length > 0);
+  const plansAt = (s: number) => drawFloors.map((f) => buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture }));
+  let planScale = opt.scale ?? SCALES[SCALES.length - 1];
+  let plans = plansAt(planScale);
+  if (!opt.scale) {
+    for (const s of SCALES) {
+      const ds = plansAt(s);
+      if (ds.every((d) => fits(d, s, area.w - 30, area.h - 10))) {
+        planScale = s;
+        plans = ds;
+        break;
+      }
+    }
+  }
+  drawFloors.forEach((floor, i) => {
+    const plan = plans[i];
+    const pw = (plan.bbox.maxX - plan.bbox.minX) / planScale;
+    const ph = (plan.bbox.maxY - plan.bbox.minY) / planScale;
+    const extra = [`Golvarea ${floor.name.toLowerCase()}: ${formatArea(areaOf(floor.id))}`];
+    if (floors.length > 1) extra.push(`Golvarea hela huset: ${formatArea(houseArea)}`);
+    sheets.push({
+      w,
+      h,
+      paper: opt.paper,
+      title: floor.name,
+      views: [{ drawing: plan, scale: planScale, x: area.x + (area.w - pw) / 2, y: area.y + (area.h - ph) / 2 }],
+      overlay: [
+        ...titleBlock(w, h, house.name, `Planritning – ${floor.name}`, planScale, opt, extra),
+        ...northArrow(area.x + area.w - 12, area.y + 14),
+        ...scaleBar(area.x + 2, area.y + area.h - 4, planScale),
+      ],
+    });
+  });
+
+  // --- Blad 2: fasader (2 × 2) ---
+  const cellW = area.w / 2;
+  const cellH = area.h / 2;
+  let elScale = opt.scale ?? SCALES[SCALES.length - 1];
+  let elevs = SIDES.map((s) => buildElevation(house, s.id, elScale));
+  if (!opt.scale) {
+    for (const s of SCALES) {
+      const ds = SIDES.map((sd) => buildElevation(house, sd.id, s));
+      if (ds.every((d) => fits(d, s, cellW - 8, cellH - 12))) {
+        elScale = s;
+        elevs = ds;
+        break;
+      }
+    }
+  }
+  const views: SheetView[] = [];
+  const elOverlay: Prim[] = [...titleBlock(w, h, house.name, 'Fasader', elScale, opt, ['Planens uppåt antas vara norr'])];
+  elevs.forEach((d, i) => {
+    const cx = area.x + (i % 2) * cellW;
+    const cy = area.y + Math.floor(i / 2) * cellH;
+    const dw = (d.bbox.maxX - d.bbox.minX) / elScale;
+    const dh = (d.bbox.maxY - d.bbox.minY) / elScale;
+    views.push({ drawing: d, scale: elScale, x: cx + (cellW - dw) / 2, y: cy + (cellH - 8 - dh) / 2 });
+    elOverlay.push({ t: 'text', p: { x: cx + cellW / 2, y: cy + cellH - 3 }, text: SIDES[i].label, size: 3.5, bold: true, anchor: 'middle', layer: 'TEXT' });
+  });
+  sheets.push({ w, h, paper: opt.paper, title: 'Fasader', views, overlay: elOverlay });
+
+  return sheets;
+}
+
+function titleBlock(w: number, h: number, houseName: string, title: string, scale: number, opt: SheetOptions, extra: string[]): Prim[] {
+  const x0 = M;
+  const x1 = w - M;
+  const y0 = h - M - TB;
+  const y1 = h - M;
+  const out: Prim[] = [];
+  const rect = (a: number, b: number, c: number, d: number, width: number): Prim => ({
+    t: 'poly',
+    pts: [
+      { x: a, y: b },
+      { x: c, y: b },
+      { x: c, y: d },
+      { x: a, y: d },
+    ],
+    closed: true,
+    stroke: '#000',
+    width,
+    layer: 'TEXT',
+  });
+  // Ram runt hela bladet
+  out.push(rect(M, M, w - M, h - M, LW.medium));
+  out.push(rect(x0, y0, x1, y1, LW.medium));
+  const c1 = x0 + (x1 - x0) * 0.3;
+  const c2 = x0 + (x1 - x0) * 0.55;
+  const c3 = x0 + (x1 - x0) * 0.72;
+  for (const c of [c1, c2, c3]) out.push({ t: 'line', a: { x: c, y: y0 }, b: { x: c, y: y1 }, width: LW.thin, layer: 'TEXT' });
+  const txt = (x: number, y: number, text: string, size: number, bold = false): Extract<Prim, { t: 'text' }> => ({ t: 'text', p: { x, y }, text, size, bold, layer: 'TEXT' });
+  const small = (x: number, y: number, text: string) => ({ ...txt(x, y, text, 2), color: '#555' });
+
+  out.push(small(x0 + 3, y0 + 5, 'PROJEKT'));
+  out.push(txt(x0 + 3, y0 + 14, houseName, 6, true));
+  extra.forEach((e, i) => out.push(txt(x0 + 3, y0 + 20 + i * 4, e, 2.5)));
+
+  out.push(small(c1 + 3, y0 + 5, 'RITNING'));
+  out.push(txt(c1 + 3, y0 + 13, title, 4.5, true));
+  out.push(txt(c1 + 3, y0 + 21, `Skala 1:${scale} (${opt.paper})`, 3));
+
+  out.push(small(c2 + 3, y0 + 5, 'DATUM'));
+  out.push(txt(c2 + 3, y0 + 12, opt.date, 3.2));
+  out.push(txt(c2 + 3, y0 + 20, 'Mått i millimeter', 2.5));
+
+  out.push({ ...txt(c3 + 3, y0 + 8, 'SKISS – EJ BYGGHANDLING', 3.5, true), color: '#b03a2e' });
+  out.push(txt(c3 + 3, y0 + 14, 'Egen skiss framtagen i Husbyggare.', 2.3));
+  out.push(txt(c3 + 3, y0 + 18.5, 'Ska granskas och bearbetas av arkitekt', 2.3));
+  out.push(txt(c3 + 3, y0 + 23, 'och konstruktör innan bygglov/byggstart.', 2.3));
+  return out;
+}
+
+function northArrow(x: number, y: number): Prim[] {
+  return [
+    { t: 'poly', pts: [{ x, y: y - 8 }, { x: x + 3.5, y: y + 4 }, { x, y: y + 1.5 }, { x: x - 3.5, y: y + 4 }], closed: true, fill: '#000', layer: 'TEXT' },
+    { t: 'text', p: { x, y: y - 10 }, text: 'N', size: 4, bold: true, anchor: 'middle', layer: 'TEXT' },
+    { t: 'text', p: { x, y: y + 8.5 }, text: '(antaget)', size: 2, anchor: 'middle', color: '#555', layer: 'TEXT' },
+  ];
+}
+
+function scaleBar(x: number, y: number, scale: number): Prim[] {
+  const stepM = scale <= 100 ? 1 : scale <= 200 ? 2 : 5;
+  const seg = (stepM * 1000) / scale; // mm på papper
+  const out: Prim[] = [];
+  for (let i = 0; i < 5; i++) {
+    out.push({
+      t: 'poly',
+      pts: [
+        { x: x + i * seg, y: y - 1.5 },
+        { x: x + (i + 1) * seg, y: y - 1.5 },
+        { x: x + (i + 1) * seg, y },
+        { x: x + i * seg, y },
+      ],
+      closed: true,
+      fill: i % 2 ? '#fff' : '#000',
+      stroke: '#000',
+      width: LW.hair,
+      layer: 'TEXT',
+    });
+    out.push({ t: 'text', p: { x: x + i * seg, y: y - 2.5 }, text: String(i * stepM), size: 2, anchor: 'middle', layer: 'TEXT' });
+  }
+  out.push({ t: 'text', p: { x: x + 5 * seg, y: y - 2.5 }, text: `${5 * stepM} m`, size: 2, anchor: 'middle', layer: 'TEXT' });
+  return out;
+}

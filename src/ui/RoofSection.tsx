@@ -1,0 +1,138 @@
+import { useMemo } from 'react';
+import { crookedWalls, straightenWalls } from '../model/ops';
+import { junctionMode, ROOF_TYPES, roofModel, roofSettings, TRUSS_TYPES } from '../model/roof';
+import type { RoofSettings, RoofType, TrussType } from '../model/types';
+import { useStore } from '../store';
+import { NumberField } from './fields';
+
+/** Taktyp, takstolstyp, lutning och utsprång */
+export function RoofSection() {
+  const house = useStore((s) => s.house);
+  const { applyHouse } = useStore.getState();
+  const r = roofSettings(house);
+  const set = (patch: Partial<RoofSettings>) => applyHouse((h) => ({ ...h, roof: { ...roofSettings(h), ...patch } }));
+  const trussAllowed = r.type === 'sadel' || r.type === 'valm';
+  const truss = TRUSS_TYPES.find((t) => t.id === r.truss)!;
+  return (
+    <>
+      <div className="field">
+        <span>Taktyp</span>
+        <div className="roof-types">
+          {ROOF_TYPES.map((t) => (
+            <button
+              key={t.id}
+              className={r.type === t.id ? 'active' : ''}
+              onClick={() => set({ type: t.id as RoofType, pitch: r.type === t.id ? r.pitch : t.pitch })}
+              title={t.label}
+            >
+              <RoofIcon type={t.id} />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {trussAllowed && (
+        <label className="field">
+          <span>Takstolar</span>
+          <select
+            value={r.truss}
+            onChange={(e) => {
+              e.target.blur();
+              const truss = e.target.value as TrussType;
+              // Inredningsbar vind behöver brant tak
+              set({ truss, pitch: truss === 'vind' && r.pitch < 38 ? 38 : r.pitch });
+            }}
+          >
+            {TRUSS_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {trussAllowed && <p className="note">{truss.hint}</p>}
+      {trussAllowed && r.truss !== 'fackverk' && (
+        <label className="field">
+          <span>Där flyglar möts (L/U/O-hus)</span>
+          <select
+            value={junctionMode(r)}
+            onChange={(e) => {
+              e.target.blur();
+              set({ junction: e.target.value as 'genomgaende' | 'oppen' });
+            }}
+          >
+            <option value="genomgaende">Genomgående takstolar (enklast)</option>
+            <option value="oppen">{r.truss === 'sax' ? 'Öppen vinkel – klippta takstolar' : 'Öppen vinkel – avväxling'}</option>
+          </select>
+        </label>
+      )}
+      {trussAllowed && r.truss !== 'fackverk' && (
+        <p className="note">
+          {junctionMode(r) === 'oppen'
+            ? r.truss === 'sax'
+              ? 'Takstolarna i båda flyglarna klipps längs ränndalen, så att det höga lutande innertaket fortsätter in där flyglarna möts.'
+              : 'Huvudtakets takstolar kapas där flygeln ansluter och bärs av dubbla takstolar, nockbalk och ränndalssparrar – utrymmet under taket hänger ihop.'
+            : 'Huvudtakets takstolar går igenom hela vägen och flygelns tak läggs på med pålagda takstolar. Flygelns innertak slutar mot en vägg vid huvudflygeln.'}
+        </p>
+      )}
+      <div className="row two">
+        <NumberField label="Lutning" value={r.pitch} unit="°" min={1} onCommit={(v) => set({ pitch: Math.min(60, Math.max(1, v)) })} />
+        <NumberField label="Takfotsutsprång" value={r.overhang} unit="mm" onCommit={(v) => set({ overhang: Math.min(1500, v) })} />
+      </div>
+      {r.type === 'pulpet' && (
+        <button onClick={() => set({ flip: !r.flip })} style={{ marginBottom: 10 }}>
+          ⇄ Byt hög sida
+        </button>
+      )}
+      <RoofCheck />
+      <p className="note">
+        Hus med L-, U- eller O-form får tak per flygel som möts i kilrännor. För en innergård: markera rummet i mitten
+        som typen "Innergård / ute".
+      </p>
+    </>
+  );
+}
+
+function RoofIcon({ type }: { type: RoofType }) {
+  const paths: Record<RoofType, string> = {
+    sadel: 'M3 18 L16 6 L29 18 M7 18 V26 H25 V18',
+    valm: 'M3 18 L11 8 H21 L29 18 M7 18 V26 H25 V18',
+    pulpet: 'M3 18 L29 8 M7 17 V26 H25 V10',
+    platt: 'M3 12 H29 M7 12 V26 H25 V12',
+  };
+  return (
+    <svg viewBox="0 0 32 30" width={30} height={26}>
+      <path d={paths[type]} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Visar hur taket har tolkats och erbjuder att räta upp nästan raka väggar */
+function RoofCheck() {
+  const house = useStore((s) => s.house);
+  const model = useMemo(() => roofModel(house), [house]);
+  const crooked = useMemo(() => house.floors.reduce((n, f) => n + crookedWalls(f).length, 0), [house]);
+  if (!model) return null;
+  const perFloor = new Map<string, number>();
+  for (const w of model.wings) perFloor.set(w.floorName, (perFloor.get(w.floorName) ?? 0) + 1);
+  const text = [...perFloor.entries()].map(([f, n]) => `${n} ${n === 1 ? 'flygel' : 'flyglar'} på ${f.toLowerCase()}`).join(', ');
+  return (
+    <div className={model.simplified ? 'warn' : 'tip'} style={{ marginBottom: 10 }}>
+      <b>Takkontroll:</b> taket består av {text}.
+      {model.simplified && ' Husets form kunde inte delas upp – minst en yttervägg är sned, så taket blev en enkel rektangel.'}
+      {crooked > 0 && (
+        <>
+          <br />
+          {crooked} {crooked === 1 ? 'vägg är nästan men inte helt rak' : 'väggar är nästan men inte helt raka'} (högst 3° snett).
+          <button
+            style={{ marginTop: 6 }}
+            onClick={() => useStore.getState().applyHouse((h) => ({ ...h, floors: h.floors.map(straightenWalls) }))}
+          >
+            Räta upp väggarna
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

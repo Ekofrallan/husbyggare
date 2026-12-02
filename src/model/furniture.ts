@@ -1,0 +1,303 @@
+// Möbelkatalog. Varje möbel byggs av enkla lådor och cylindrar som används både för
+// 2D-symbolen (sedd uppifrån) och 3D-modellen. Mått i mm, lokala koordinater:
+// x längs bredden (−w/2…w/2), y längs djupet där −d/2 är ryggen (mot väggen) och +d/2 framsidan.
+import { add, cross, leftNormal, mul, projectOnSegment, sub } from './geometry';
+import { wallDir } from './ops';
+import type { Floor, Furniture, Point } from './types';
+
+export type FurnCat = 'vardagsrum' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'ovrigt';
+
+export const FURN_CAT_LABEL: Record<FurnCat, string> = {
+  vardagsrum: 'Vardagsrum',
+  kok: 'Kök & matplats',
+  sovrum: 'Sovrum',
+  bad: 'Badrum & tvätt',
+  kontor: 'Kontor',
+  ovrigt: 'Övrigt',
+};
+
+export interface Part {
+  s: 'box' | 'cyl';
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  z0: number;
+  z1: number;
+  /** 'main' = möbelns valda färg, 'glass' = glas, annars en färgkod */
+  c: string;
+  /** false = ritas inte i 2D */
+  plan?: boolean;
+}
+
+export interface FurnDef {
+  type: string;
+  name: string;
+  cat: FurnCat;
+  w: number;
+  d: number;
+  h: number;
+  color: string;
+  parts: Part[];
+  /** Extra linjer i 2D-symbolen (lokala mm) */
+  lines?: [number, number, number, number][];
+  /** Fäst ryggen mot närmaste vägg vid placering */
+  wallSnap: boolean;
+}
+
+const box = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'box', x, y, w, d, z0, z1, c, plan });
+const cyl = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'cyl', x, y, w, d, z0, z1, c, plan });
+
+const DARK = '#3a3a3a';
+const WHITE = '#f6f5f2';
+const STEEL = '#c3c7cb';
+const COUNTER = '#4a4a47';
+const WOOD = '#9a7550';
+
+function legs(w: number, d: number, inset: number, h: number, size = 45, c = DARK): Part[] {
+  const x = w / 2 - inset;
+  const y = d / 2 - inset;
+  return [cyl(-x, -y, size, size, 0, h, c, false), cyl(x, -y, size, size, 0, h, c, false), cyl(-x, y, size, size, 0, h, c, false), cyl(x, y, size, size, 0, h, c, false)];
+}
+
+function sofa(w: number): Part[] {
+  const n = w > 1600 ? 3 : w > 1000 ? 2 : 1;
+  const seatW = w - 400;
+  const cush: Part[] = [];
+  for (let i = 0; i < n; i++) cush.push(box(-seatW / 2 + seatW / n / 2 + (i * seatW) / n, 110, seatW / n - 12, 620, 430, 520));
+  return [
+    box(0, 0, w, 900, 0, 120, DARK, false),
+    box(0, 100, seatW, 700, 120, 430),
+    box(0, -350, w, 200, 120, 800),
+    box(-w / 2 + 100, 0, 200, 900, 120, 620),
+    box(w / 2 - 100, 0, 200, 900, 120, 620),
+    ...cush,
+  ];
+}
+
+function bed(W: number): FurnDef {
+  const w = W + 60;
+  const parts: Part[] = [
+    box(0, 25, w, 2050, 0, 320, WOOD),
+    box(0, 40, W, 1990, 320, 540, '#f4f2ec'),
+    box(0, -1025, w, 50, 0, 1000, WOOD),
+    box(0, 300, W + 20, 1400, 540, 580),
+  ];
+  if (W >= 1200) parts.push(box(-W / 4, -820, W / 2 - 80, 420, 540, 640, '#ffffff'), box(W / 4, -820, W / 2 - 80, 420, 540, 640, '#ffffff'));
+  else parts.push(box(0, -820, W - 160, 420, 540, 640, '#ffffff'));
+  return { type: `sang${W / 10}`, name: `Säng ${W / 10} cm`, cat: 'sovrum', w, d: 2100, h: 1000, color: '#9fb3c8', parts, wallSnap: true };
+}
+
+function cabinet(w: number, extra: Part[] = []): Part[] {
+  return [box(0, 40, w, 520, 0, 100, '#555', false), box(0, 25, w, 550, 100, 870), box(0, 0, w, 600, 870, 900, COUNTER), ...extra];
+}
+
+export const FURNITURE: FurnDef[] = [
+  // Vardagsrum
+  { type: 'soffa3', name: 'Soffa 3-sits', cat: 'vardagsrum', w: 2200, d: 900, h: 800, color: '#6b7a8f', parts: sofa(2200), wallSnap: true },
+  { type: 'soffa2', name: 'Soffa 2-sits', cat: 'vardagsrum', w: 1600, d: 900, h: 800, color: '#8a7b6b', parts: sofa(1600), wallSnap: true },
+  {
+    type: 'fatolj',
+    name: 'Fåtölj',
+    cat: 'vardagsrum',
+    w: 850,
+    d: 850,
+    h: 800,
+    color: '#b5835a',
+    parts: [box(0, 0, 850, 850, 0, 120, DARK, false), box(0, 90, 650, 620, 120, 430), box(0, -325, 850, 200, 120, 800), box(-325, 0, 200, 850, 120, 600), box(325, 0, 200, 850, 120, 600), box(0, 110, 610, 560, 430, 520)],
+    wallSnap: false,
+  },
+  { type: 'soffbord', name: 'Soffbord', cat: 'vardagsrum', w: 1200, d: 600, h: 450, color: '#a07a52', parts: [box(0, 0, 1200, 600, 410, 450), ...legs(1200, 600, 60, 410)], wallSnap: false },
+  {
+    type: 'tvbank',
+    name: 'TV-bänk med TV',
+    cat: 'vardagsrum',
+    w: 1800,
+    d: 450,
+    h: 500,
+    color: '#f0eee9',
+    parts: [box(0, 0, 1800, 450, 60, 500), box(0, 0, 1760, 420, 0, 60, DARK, false), box(0, -60, 1300, 50, 520, 1270, '#151515', false), box(0, -40, 300, 200, 500, 520, '#151515', false)],
+    wallSnap: true,
+  },
+  { type: 'bokhylla', name: 'Bokhylla', cat: 'vardagsrum', w: 900, d: 350, h: 2000, color: '#f2f0ea', parts: [box(0, 0, 900, 350, 0, 2000)], lines: [[-450, 175, 450, 175]], wallSnap: true },
+  // Kök
+  { type: 'kokbank', name: 'Köksbänk (bänkskåp)', cat: 'kok', w: 1200, d: 600, h: 900, color: WHITE, parts: cabinet(1200), wallSnap: true },
+  { type: 'overskap', name: 'Överskåp', cat: 'kok', w: 1200, d: 350, h: 700, color: WHITE, parts: [box(0, 0, 1200, 350, 1450, 2150, 'main', true)], lines: [[-600, 175, 600, -175]], wallSnap: true },
+  {
+    type: 'diskbank',
+    name: 'Diskbänk',
+    cat: 'kok',
+    w: 800,
+    d: 600,
+    h: 900,
+    color: WHITE,
+    parts: cabinet(800, [box(0, 40, 520, 400, 860, 902, STEEL), cyl(0, -230, 40, 40, 900, 1150, STEEL)]),
+    wallSnap: true,
+  },
+  {
+    type: 'spis',
+    name: 'Spis med häll',
+    cat: 'kok',
+    w: 600,
+    d: 600,
+    h: 900,
+    color: '#ececec',
+    parts: [box(0, 0, 600, 600, 0, 900), box(0, 0, 600, 600, 900, 910, '#1d1d1d'), cyl(-140, -130, 190, 190, 910, 914, '#555'), cyl(140, -130, 160, 160, 910, 914, '#555'), cyl(-140, 140, 160, 160, 910, 914, '#555'), cyl(140, 140, 190, 190, 910, 914, '#555')],
+    wallSnap: true,
+  },
+  { type: 'kyl', name: 'Kyl/frys', cat: 'kok', w: 600, d: 650, h: 1850, color: '#f0f0f0', parts: [box(0, 0, 600, 650, 0, 1850)], lines: [[-300, 325, 300, -325]], wallSnap: true },
+  { type: 'diskmaskin', name: 'Diskmaskin', cat: 'kok', w: 600, d: 600, h: 900, color: '#d9dcdf', parts: cabinet(600), lines: [[-300, 300, 300, -300]], wallSnap: true },
+  { type: 'matbord', name: 'Matbord', cat: 'kok', w: 1800, d: 900, h: 740, color: '#b38b5d', parts: [box(0, 0, 1800, 900, 700, 740), ...legs(1800, 900, 70, 700, 60)], wallSnap: false },
+  {
+    type: 'matbordrunt',
+    name: 'Runt matbord',
+    cat: 'kok',
+    w: 1100,
+    d: 1100,
+    h: 740,
+    color: '#f0eee9',
+    parts: [cyl(0, 0, 1100, 1100, 700, 740), cyl(0, 0, 110, 110, 30, 700, DARK, false), cyl(0, 0, 520, 520, 0, 30, DARK, false)],
+    wallSnap: false,
+  },
+  { type: 'stol', name: 'Stol', cat: 'kok', w: 450, d: 500, h: 900, color: '#c49a6c', parts: [box(0, 30, 450, 440, 430, 470), box(0, -225, 450, 50, 470, 900), ...legs(450, 500, 30, 430, 30)], wallSnap: false },
+  // Sovrum
+  bed(900),
+  bed(1200),
+  bed(1600),
+  bed(1800),
+  { type: 'garderob', name: 'Garderob', cat: 'sovrum', w: 1000, d: 600, h: 2200, color: '#f4f2ee', parts: [box(0, 0, 1000, 600, 0, 2200)], lines: [[-500, 300, 500, -300]], wallSnap: true },
+  { type: 'byra', name: 'Byrå', cat: 'sovrum', w: 800, d: 450, h: 800, color: '#f4f2ee', parts: [box(0, 0, 800, 450, 60, 800), ...legs(800, 450, 40, 60, 40)], wallSnap: true },
+  { type: 'nattduksbord', name: 'Nattduksbord', cat: 'sovrum', w: 450, d: 400, h: 500, color: '#f4f2ee', parts: [box(0, 0, 450, 400, 0, 500)], wallSnap: true },
+  // Bad & tvätt
+  {
+    type: 'wc',
+    name: 'WC',
+    cat: 'bad',
+    w: 380,
+    d: 650,
+    h: 800,
+    color: '#fafafa',
+    parts: [box(0, -250, 380, 150, 380, 800), cyl(0, 70, 360, 480, 0, 400), cyl(0, 80, 260, 340, 400, 405, '#e3e9ee')],
+    wallSnap: true,
+  },
+  {
+    type: 'handfat',
+    name: 'Handfat',
+    cat: 'bad',
+    w: 600,
+    d: 450,
+    h: 850,
+    color: '#fafafa',
+    parts: [box(0, 25, 600, 400, 760, 860), cyl(0, 45, 420, 250, 860, 864, '#dfe6ec'), cyl(0, -165, 40, 40, 860, 1000, STEEL, false), box(0, -150, 600, 150, 0, 760, '#e8e6e1', false)],
+    wallSnap: true,
+  },
+  {
+    type: 'dusch',
+    name: 'Dusch 90×90',
+    cat: 'bad',
+    w: 900,
+    d: 900,
+    h: 2000,
+    color: '#f2f2f2',
+    parts: [box(0, 0, 900, 900, 0, 30), box(0, 445, 900, 10, 30, 2000, 'glass', false), box(445, 0, 10, 900, 30, 2000, 'glass', false), cyl(0, 0, 100, 100, 30, 33, '#888')],
+    lines: [
+      [-450, -450, 450, 450],
+      [450, -450, -450, 450],
+    ],
+    wallSnap: true,
+  },
+  {
+    type: 'badkar',
+    name: 'Badkar',
+    cat: 'bad',
+    w: 1700,
+    d: 750,
+    h: 550,
+    color: '#fafafa',
+    parts: [box(0, 0, 1700, 750, 0, 550), cyl(60, 0, 1450, 560, 550, 553, '#e3eaef')],
+    wallSnap: true,
+  },
+  { type: 'tvattmaskin', name: 'Tvättmaskin', cat: 'bad', w: 600, d: 600, h: 850, color: '#f4f4f4', parts: [box(0, 0, 600, 600, 0, 850), cyl(0, 0, 380, 380, 850, 852, '#d6dade')], wallSnap: true },
+  { type: 'torktumlare', name: 'Torktumlare', cat: 'bad', w: 600, d: 600, h: 850, color: '#f4f4f4', parts: [box(0, 0, 600, 600, 0, 850), box(0, 0, 420, 420, 850, 852, '#d6dade')], wallSnap: true },
+  // Kontor
+  { type: 'skrivbord', name: 'Skrivbord', cat: 'kontor', w: 1400, d: 700, h: 740, color: '#f0eee9', parts: [box(0, 0, 1400, 700, 710, 740), ...legs(1400, 700, 40, 710, 40)], wallSnap: true },
+  {
+    type: 'kontorsstol',
+    name: 'Kontorsstol',
+    cat: 'kontor',
+    w: 600,
+    d: 600,
+    h: 1050,
+    color: '#3d4450',
+    parts: [cyl(0, 0, 600, 600, 0, 60, DARK, false), cyl(0, 0, 60, 60, 60, 450, DARK, false), cyl(0, 30, 500, 480, 450, 520), box(0, -230, 460, 60, 540, 1050)],
+    wallSnap: false,
+  },
+  // Övrigt
+  { type: 'vaxt', name: 'Krukväxt', cat: 'ovrigt', w: 450, d: 450, h: 1200, color: '#4f7a3a', parts: [cyl(0, 0, 340, 340, 0, 380, '#b0623a'), cyl(0, 0, 520, 520, 380, 1200)], wallSnap: false },
+  { type: 'matta', name: 'Matta', cat: 'ovrigt', w: 2000, d: 1400, h: 10, color: '#c9b79c', parts: [box(0, 0, 2000, 1400, 0, 10)], wallSnap: false },
+];
+
+export const furnDef = (type: string) => FURNITURE.find((f) => f.type === type);
+
+/** Möbelns delar skalade till dess aktuella mått */
+export function scaledParts(f: Furniture): Part[] {
+  const def = furnDef(f.type);
+  if (!def) return [];
+  const sx = f.w / def.w;
+  const sy = f.d / def.d;
+  const sz = f.h / def.h;
+  return def.parts.map((p) => ({ ...p, x: p.x * sx, y: p.y * sy, w: p.w * sx, d: p.d * sy, z0: p.z0 * sz, z1: p.z1 * sz }));
+}
+
+export function scaledLines(f: Furniture): [Point, Point][] {
+  const def = furnDef(f.type);
+  if (!def?.lines) return [];
+  const sx = f.w / def.w;
+  const sy = f.d / def.d;
+  return def.lines.map(([a, b, c, d]) => [toPlan(f, { x: a * sx, y: b * sy }), toPlan(f, { x: c * sx, y: d * sy })]);
+}
+
+/** Lokala axlar: x längs bredden, y mot framsidan */
+export function furnAxes(rotation: number) {
+  const r = (rotation * Math.PI) / 180;
+  const ax = { x: Math.round(Math.cos(r) * 1e9) / 1e9, y: Math.round(Math.sin(r) * 1e9) / 1e9 };
+  return { ax, ay: { x: -ax.y, y: ax.x } };
+}
+
+export function toPlan(f: Pick<Furniture, 'center' | 'rotation'>, p: Point): Point {
+  const { ax, ay } = furnAxes(f.rotation);
+  return add(f.center, add(mul(ax, p.x), mul(ay, p.y)));
+}
+
+export function furnCorners(f: Pick<Furniture, 'center' | 'rotation' | 'w' | 'd'>): Point[] {
+  return [
+    { x: -f.w / 2, y: -f.d / 2 },
+    { x: f.w / 2, y: -f.d / 2 },
+    { x: f.w / 2, y: f.d / 2 },
+    { x: -f.w / 2, y: f.d / 2 },
+  ].map((p) => toPlan(f, p));
+}
+
+/**
+ * Fäst möbeln mot närmaste vägg: ryggen mot väggen och framsidan ut i rummet.
+ * Returnerar ny mittpunkt och rotation, eller null om ingen vägg är nära.
+ */
+export function snapToWall(floor: Floor, p: Point, d: number, tol: number): { center: Point; rotation: number } | null {
+  let best: { center: Point; rotation: number; dist: number } | null = null;
+  for (const w of floor.walls) {
+    const pr = projectOnSegment(p, w.a, w.b);
+    if (pr.t <= 0 || pr.t >= 1) continue;
+    const gap = pr.dist - w.thickness / 2 - d / 2;
+    if (gap > tol || pr.dist < 1) continue;
+    if (best && pr.dist >= best.dist) continue;
+    const u = wallDir(w);
+    const n0 = leftNormal(u);
+    const side = cross(u, sub(p, w.a)) >= 0 ? 1 : -1;
+    const n = mul(n0, side);
+    // Framsidan (lokal +y) ska peka längs n: +y = x-axeln vriden 90°
+    const rotation = ((Math.round((Math.atan2(n.y, n.x) * 180) / Math.PI - 90) % 360) + 360) % 360;
+    const center = add(pr.point, mul(n, w.thickness / 2 + d / 2));
+    best = { center: { x: Math.round(center.x), y: Math.round(center.y) }, rotation, dist: pr.dist };
+  }
+  return best ? { center: best.center, rotation: best.rotation } : null;
+}

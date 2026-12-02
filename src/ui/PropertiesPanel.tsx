@@ -1,0 +1,555 @@
+import { useMemo } from 'react';
+import { ElPanel } from './ElPanel';
+import { anyConstruction } from '../view3d/visibility';
+import { formatArea, formatM } from '../editor/format';
+import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
+import { floorAbove, floorElevations, floorHeight, floorToFloor, stairGeometry } from '../model/levels';
+import {
+  deleteOpening,
+  deleteStair,
+  deleteWall,
+  breakWallMiddle,
+  updateStair,
+  newId,
+  setWallLength,
+  updateOpening,
+  updateWall,
+  upsertRoomTag,
+  wallLength,
+} from '../model/ops';
+import { detectRooms, roomAt, type Room } from '../model/rooms';
+import type { Floor, Opening, RoomType, Stair, Wall, WallKind } from '../model/types';
+import { activeFloor, useStore } from '../store';
+import { NumberField, TextField } from './fields';
+import { FurnitureCatalog } from './FurnitureCatalog';
+import { BuildPanel } from './BuildPanel';
+import { RoofSection } from './RoofSection';
+import { MaterialPicker } from './MaterialPicker';
+import { furnDef } from '../model/furniture';
+import { DEFAULT_MAT } from '../model/materials';
+import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
+import type { Furniture } from '../model/types';
+
+export function PropertiesPanel() {
+  const floor = useStore(activeFloor);
+  const selection = useStore((s) => s.selection);
+  const rooms = useMemo(() => detectRooms(floor), [floor]);
+  const tool = useStore((s) => s.tool);
+  // Syns någon del av stommen och inget är markerat: visa hur huset byggs
+  const buildMode = useStore((s) => anyConstruction(s.show));
+  if (tool === 'el')
+    return (
+      <aside className="panel">
+        <ElPanel />
+      </aside>
+    );
+  if (buildMode && !selection)
+    return (
+      <aside className="panel">
+        <BuildPanel />
+      </aside>
+    );
+  if (tool === 'furniture')
+    return (
+      <aside className="panel">
+        <FurnitureCatalog />
+      </aside>
+    );
+
+  let content: React.ReactNode;
+  if (selection?.kind === 'wall') {
+    const w = floor.walls.find((x) => x.id === selection.id);
+    content = w ? <WallProps w={w} /> : null;
+  } else if (selection?.kind === 'opening') {
+    const o = floor.openings.find((x) => x.id === selection.id);
+    content = o ? <OpeningProps o={o} floor={floor} /> : null;
+  } else if (selection?.kind === 'furniture') {
+    const fu = (floor.furniture ?? []).find((x) => x.id === selection.id);
+    content = fu ? <FurnitureProps f={fu} /> : null;
+  } else if (selection?.kind === 'stair') {
+    const st = (floor.stairs ?? []).find((x) => x.id === selection.id);
+    content = st ? <StairProps s={st} floor={floor} /> : null;
+  } else if (selection?.kind === 'room') {
+    const r = roomAt(rooms, selection.at);
+    content = r ? <RoomProps r={r} /> : null;
+  }
+  return <aside className="panel">{content ?? <Overview floor={floor} rooms={rooms} />}</aside>;
+}
+
+function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
+  const { apply, setSelection } = useStore.getState();
+  const house = useStore((x) => x.house);
+  const g = stairGeometry(s, floorToFloor(floor));
+  const set = (patch: Partial<Stair>) => apply((f) => updateStair(f, s.id, patch));
+  const [lo, hi] = STAIR_RULES.stepRule;
+  const riseOk = g.rise <= STAIR_RULES.maxRise;
+  const ruleOk = g.stepRule >= lo && g.stepRule <= hi;
+  const hasAbove = !!floorAbove(house, floor);
+  return (
+    <section>
+      <h3>Trappa</h3>
+      {!hasAbove && <p className="warn">Det finns ingen våning ovanför. Lägg till en med "＋ Våning ovan".</p>}
+      <NumberField label="Bredd" value={s.width} unit="mm" min={600} onCommit={(v) => set({ width: v })} />
+      <NumberField label="Längd i planet" value={s.length} unit="mm" min={1000} onCommit={(v) => set({ length: v })} />
+      <div className="row">
+        <button onClick={() => set({ rotation: (s.rotation + 90) % 360 })}>↻ Vrid 90°</button>
+        <button onClick={() => set({ rotation: (s.rotation + 180) % 360 })}>⇅ Vänd riktning</button>
+      </div>
+      <dl className="facts">
+        <dt>Höjd att gå upp</dt>
+        <dd>{Math.round(floorToFloor(floor))} mm</dd>
+        <dt>Antal steg</dt>
+        <dd>{g.rises} st</dd>
+        <dt>Steghöjd</dt>
+        <dd className={riseOk ? '' : 'bad'}>{Math.round(g.rise)} mm</dd>
+        <dt>Stegdjup</dt>
+        <dd>{Math.round(g.going)} mm</dd>
+        <dt>2 × steghöjd + stegdjup</dt>
+        <dd className={ruleOk ? 'good' : 'bad'}>{Math.round(g.stepRule)} mm</dd>
+      </dl>
+      <p className="note">
+        Tumregel för en bekväm trappa: 2 × steghöjd + stegdjup ≈ {lo}–{hi} mm och steghöjd högst ca {STAIR_RULES.maxRise} mm.
+        {!ruleOk && (g.stepRule < lo ? ' Trappan är brant – gör den längre.' : ' Trappan är flack – den kan göras kortare.')}{' '}
+        Kontrollera alltid mot BBR.
+      </p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteStair(f, s.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort trappa
+      </button>
+    </section>
+  );
+}
+
+function WallProps({ w }: { w: Wall }) {
+  const { apply, setSelection } = useStore.getState();
+  return (
+    <section>
+      <h3>Vägg</h3>
+      <label className="field">
+        <span>Typ</span>
+        <select
+          value={w.kind}
+          onChange={(e) => {
+            e.target.blur();
+            const kind = e.target.value as WallKind;
+            const p = WALL_PRESETS[kind];
+            apply((f) => updateWall(f, w.id, { kind, thickness: p.thickness, bearing: p.bearing }));
+          }}
+        >
+          {Object.entries(WALL_PRESETS).map(([k, p]) => (
+            <option key={k} value={k}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <NumberField
+        label="Längd (centrumlinje)"
+        value={wallLength(w) / 1000}
+        unit="m"
+        decimals={2}
+        onCommit={(v) => apply((f) => setWallLength(f, w.id, v * 1000))}
+      />
+      <NumberField
+        label="Tjocklek"
+        value={w.thickness}
+        unit="mm"
+        min={50}
+        onCommit={(v) => apply((f) => updateWall(f, w.id, { thickness: v }))}
+      />
+      <NumberField
+        label="Höjd"
+        value={w.height}
+        unit="mm"
+        min={500}
+        onCommit={(v) => apply((f) => updateWall(f, w.id, { height: v }))}
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={w.bearing}
+          onChange={(e) => apply((f) => updateWall(f, w.id, { bearing: e.target.checked }))}
+        />
+        Bärande vägg
+      </label>
+      <p className="note">
+        Längden ändras genom att väggens slutpunkt flyttas. Dra väggen i ritningen för att flytta hela väggen.
+      </p>
+      <button
+        style={{ marginBottom: 6 }}
+        onClick={() => {
+          apply((f) => breakWallMiddle(f, w.id) ?? f);
+          setSelection(null);
+        }}
+      >
+        Bryt väggen på mitten
+      </button>
+      <p className="note">
+        En bruten vägg får en punkt i mitten. Dra i punkten för att göra ett hörn, eller dra i ena delen för att bygga ut
+        den – nya väggar läggs in automatiskt. Du kan också dubbelklicka var som helst på en vägg för att bryta den där.
+        Dubbelklicka på punkten för att ta bort brytningen.
+      </p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteWall(f, w.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort vägg
+      </button>
+    </section>
+  );
+}
+
+function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
+  const { apply, setSelection } = useStore.getState();
+  const w = floor.walls.find((x) => x.id === o.wallId);
+  const set = (patch: Partial<Opening>) => apply((f) => updateOpening(f, o.id, patch));
+  return (
+    <section>
+      <h3>{OPENING_PRESETS[o.kind].label}</h3>
+      <NumberField label="Bredd" value={o.width} unit="mm" min={300} onCommit={(v) => set({ width: v })} />
+      <NumberField label="Höjd" value={o.height} unit="mm" min={300} onCommit={(v) => set({ height: v })} />
+      {o.kind === 'fonster' && (
+        <NumberField label="Bröstningshöjd" value={o.sill} unit="mm" onCommit={(v) => set({ sill: v })} />
+      )}
+      {w && (
+        <NumberField
+          label="Avstånd från väggens start till mitt"
+          value={o.offset}
+          unit="mm"
+          onCommit={(v) => set({ offset: v })}
+        />
+      )}
+      {o.kind === 'skjutdorr' && (
+        <>
+          <label className="field">
+            <span>Modell</span>
+            <select
+              value={o.model ?? 'glas'}
+              onChange={(e) => {
+                e.target.blur();
+                set({ model: e.target.value as Opening['model'] });
+              }}
+            >
+              {SLIDE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="note">{SLIDE_MODELS.find((m) => m.id === (o.model ?? 'glas'))?.hint}</p>
+          <div className="row">
+            <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt öppningshåll</button>
+            {o.model === 'vagghangd' && <button onClick={() => set({ swing: (o.swing * -1) as 1 | -1 })}>Vänd sida</button>}
+          </div>
+        </>
+      )}
+      {o.kind === 'dorr' && (
+        <div className="row">
+          <button onClick={() => set({ swing: (o.swing * -1) as 1 | -1 })}>Vänd sida</button>
+          <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt gångjärn</button>
+        </div>
+      )}
+      <p className="note">Dra {o.kind === 'fonster' ? 'fönstret' : 'dörren'} i ritningen för att flytta längs väggen.</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteOpening(f, o.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort
+      </button>
+    </section>
+  );
+}
+
+function RoomProps({ r }: { r: Room }) {
+  const { apply, setSelection } = useStore.getState();
+  const save = (name: string, type: RoomType) => {
+    const tag = { ...r.tag, id: r.tag?.id ?? newId('r'), at: r.label, name, type };
+    apply((f) => upsertRoomTag(f, tag));
+    setSelection({ kind: 'room', at: r.label });
+  };
+  // Riktningen på rummets längsta vägg (insida), 0–179°
+  const longest = (() => {
+    let best = 0;
+    let ang = 0;
+    r.inner.forEach((p, i) => {
+      const q = r.inner[(i + 1) % r.inner.length];
+      const L = Math.hypot(q.x - p.x, q.y - p.y);
+      if (L > best) {
+        best = L;
+        ang = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      }
+    });
+    return ((Math.round(ang) % 180) + 180) % 180;
+  })();
+  const rot = r.tag?.floorRot ?? 0;
+  const setMat = (patch: { floorMat?: string; wallMat?: string; floorRot?: number }) => {
+    const tag = { ...r.tag, id: r.tag?.id ?? newId('r'), at: r.label, name: r.name, type: r.type, ...patch };
+    apply((f) => upsertRoomTag(f, tag));
+    setSelection({ kind: 'room', at: r.label });
+  };
+  return (
+    <section>
+      <h3>Rum</h3>
+      <TextField label="Namn" value={r.name} onCommit={(v) => save(v, r.type)} />
+      <label className="field">
+        <span>Typ</span>
+        <select
+          value={r.type}
+          onChange={(e) => {
+            e.target.blur();
+            const type = e.target.value as RoomType;
+            // Byt även namn om det fortfarande är typens standardnamn
+            const keepName = r.name !== roomTypeInfo(r.type).label;
+            save(keepName ? r.name : roomTypeInfo(type).label, type);
+          }}
+        >
+          {ROOM_TYPES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <MaterialPicker
+        label="Golv"
+        category="golv"
+        value={r.tag?.floorMat}
+        allowNone="Rumstypens färg"
+        onChange={(id) => setMat({ floorMat: id ?? undefined })}
+      />
+      {r.tag?.floorMat && (
+        <div className="field">
+          <span>Läggriktning</span>
+          <div className="row wrap">
+            <button className={rot === 0 ? 'active' : ''} onClick={() => setMat({ floorRot: 0 })} title="Brädorna går vänster–höger">
+              ↔
+            </button>
+            <button className={rot === 90 ? 'active' : ''} onClick={() => setMat({ floorRot: 90 })} title="Brädorna går uppåt–nedåt">
+              ↕
+            </button>
+            <button className={rot === 45 ? 'active' : ''} onClick={() => setMat({ floorRot: 45 })} title="Diagonalt">
+              ⤡ 45°
+            </button>
+            <button className={rot === longest ? 'active' : ''} onClick={() => setMat({ floorRot: longest })}>
+              Längs längsta väggen
+            </button>
+          </div>
+          <NumberField label="Vinkel" value={rot} unit="°" onCommit={(v) => setMat({ floorRot: ((Math.round(v) % 180) + 180) % 180 })} />
+        </div>
+      )}
+      <MaterialPicker
+        label="Väggar (insida)"
+        category="vagg"
+        value={r.tag?.wallMat ?? DEFAULT_MAT.vagg}
+        onChange={(id) => setMat({ wallMat: id ?? undefined })}
+      />
+      <dl className="facts">
+        <dt>Golvarea</dt>
+        <dd>{formatArea(r.area)}</dd>
+        <dt>Omkrets (insida)</dt>
+        <dd>{formatM(r.perimeter)}</dd>
+      </dl>
+      <p className="note">Rummet hittas automatiskt utifrån väggarna. Arean mäts på väggarnas insida.</p>
+    </section>
+  );
+}
+
+function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
+  const house = useStore((s) => s.house);
+  const { applyHouse, setSelection } = useStore.getState();
+  const total = rooms.filter((r) => r.type !== 'ute').reduce((s, r) => s + r.area, 0);
+  const houseTotal = useMemo(
+    () => house.floors.reduce((s, f) => s + detectRooms(f).filter((r) => r.type !== 'ute').reduce((a, r) => a + r.area, 0), 0),
+    [house],
+  );
+  const wallsBy = (k: WallKind) => floor.walls.filter((w) => w.kind === k).reduce((s, w) => s + wallLength(w), 0);
+  const doors = floor.openings.filter((o) => o.kind !== 'fonster').length;
+  const windows = floor.openings.filter((o) => o.kind === 'fonster').length;
+  return (
+    <section>
+      <TextField label="Husets namn" value={house.name} onCommit={(name) => applyHouse((h) => ({ ...h, name }))} />
+      <FloorSection floor={floor} />
+      <h3>Utsida</h3>
+      <MaterialPicker
+        label="Fasad"
+        category="fasad"
+        value={house.facadeMat ?? DEFAULT_MAT.fasad}
+        onChange={(id) => applyHouse((h) => ({ ...h, facadeMat: id ?? undefined }))}
+      />
+      <MaterialPicker
+        label="Tak"
+        category="tak"
+        value={house.roofMat ?? DEFAULT_MAT.tak}
+        onChange={(id) => applyHouse((h) => ({ ...h, roofMat: id ?? undefined }))}
+      />
+      <h3>Tak</h3>
+      <RoofSection />
+      <h3>Rum – {floor.name}</h3>
+      {rooms.length === 0 ? (
+        <p className="note">Inga slutna rum än.</p>
+      ) : (
+        <ul className="room-list">
+          {rooms
+            .slice()
+            .sort((a, b) => b.area - a.area)
+            .map((r) => (
+              <li key={r.key} onClick={() => setSelection({ kind: 'room', at: r.label })}>
+                <i style={{ background: roomTypeInfo(r.type).color }} />
+                <span>{r.name}</span>
+                <b>{formatArea(r.area)}</b>
+              </li>
+            ))}
+          <li className="total">
+            <span>Summa {floor.name.toLowerCase()}</span>
+            <b>{formatArea(total)}</b>
+          </li>
+          {house.floors.length > 1 && (
+            <li className="total">
+              <span>Hela huset</span>
+              <b>{formatArea(houseTotal)}</b>
+            </li>
+          )}
+        </ul>
+      )}
+      <h3>Sammanställning</h3>
+      <dl className="facts">
+        <dt>Yttervägg</dt>
+        <dd>{formatM(wallsBy('yttervagg'))}</dd>
+        <dt>Innervägg</dt>
+        <dd>{formatM(wallsBy('innervagg'))}</dd>
+        <dt>Dörrar</dt>
+        <dd>{doors} st</dd>
+        <dt>Fönster</dt>
+        <dd>{windows} st</dd>
+      </dl>
+      <h3>Kortkommandon</h3>
+      <dl className="keys">
+        <dt>V</dt>
+        <dd>Markera</dd>
+        <dt>R</dt>
+        <dd>Rum (rektangel)</dd>
+        <dt>W</dt>
+        <dd>Vägg</dd>
+        <dt>D / F</dt>
+        <dd>Dörr / fönster</dd>
+        <dt>T</dt>
+        <dd>Trappa</dd>
+        <dt>M</dt>
+        <dd>Möbler</dd>
+        <dt>Q / E</dt>
+        <dd>Vrid möbel</dd>
+        <dt>PgUp / PgDn</dt>
+        <dd>Byt våning</dd>
+        <dt>Ctrl+Z / Y</dt>
+        <dd>Ångra / gör om</dd>
+        <dt>Delete</dt>
+        <dd>Ta bort markerat</dd>
+      </dl>
+    </section>
+  );
+}
+
+function FloorSection({ floor }: { floor: Floor }) {
+  const house = useStore((s) => s.house);
+  const { applyHouse, apply, deleteFloor } = useStore.getState();
+  const elev = floorElevations(house).get(floor.id) ?? 0;
+  const lvl = (mm: number) => `${mm >= 0 ? '+' : '−'}${(Math.abs(mm) / 1000).toFixed(2).replace('.', ',')} m`;
+  return (
+    <>
+      <h3>Våning</h3>
+      <TextField
+        label="Namn"
+        value={floor.name}
+        onCommit={(name) => applyHouse((h) => ({ ...h, floors: h.floors.map((f) => (f.id === floor.id ? { ...f, name } : f)) }))}
+      />
+      <NumberField
+        label="Vägghöjd (alla väggar på våningen)"
+        value={floorHeight(floor)}
+        unit="mm"
+        min={1000}
+        onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => ({ ...w, height: v })) }))}
+      />
+      <dl className="facts">
+        <dt>Golvnivå</dt>
+        <dd>{lvl(elev)}</dd>
+        <dt>Golv till golv</dt>
+        <dd>{floorToFloor(floor)} mm</dd>
+      </dl>
+      {house.floors.length > 1 && (
+        <button
+          className="danger"
+          onClick={() => {
+            if (confirm(`Ta bort ${floor.name} med allt på den? (Går att ångra med Ctrl+Z)`)) deleteFloor(floor.id);
+          }}
+        >
+          Ta bort {floor.name.toLowerCase()}
+        </button>
+      )}
+    </>
+  );
+}
+
+const COLORS = ['#f6f5f2', '#d9d4ca', '#9a9a96', '#3a3a3a', '#6b7a8f', '#8fa7b8', '#7d9b7a', '#c9b79c', '#b5835a', '#a07a52', '#8a3b2e', '#d8b44a'];
+
+function FurnitureProps({ f }: { f: Furniture }) {
+  const { apply, setSelection } = useStore.getState();
+  const def = furnDef(f.type);
+  const set = (patch: Partial<Furniture>) => apply((fl) => updateFurniture(fl, f.id, patch));
+  return (
+    <section>
+      <h3>{def?.name ?? 'Möbel'}</h3>
+      <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
+      <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
+      <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />
+      <div className="field">
+        <span>Färg</span>
+        <div className="colors">
+          {COLORS.map((c) => (
+            <button key={c} className={`color${f.color === c ? ' active' : ''}`} style={{ background: c }} onClick={() => set({ color: c })} />
+          ))}
+          <input type="color" value={f.color} onChange={(e) => set({ color: e.target.value })} title="Valfri färg" />
+        </div>
+      </div>
+      <div className="row">
+        <button onClick={() => set({ rotation: (f.rotation + 270) % 360 })}>↺ Vrid</button>
+        <button onClick={() => set({ rotation: (f.rotation + 90) % 360 })}>↻ Vrid</button>
+        <button
+          onClick={() => {
+            let id: string | null = null;
+            apply((fl) => {
+              const r = addFurniture(fl, f.type, { x: f.center.x + 300, y: f.center.y + 300 }, f.rotation);
+              if (!r) return fl;
+              id = r.id;
+              return updateFurniture(r.floor, r.id, { w: f.w, d: f.d, h: f.h, color: f.color });
+            });
+            if (id) setSelection({ kind: 'furniture', id });
+          }}
+        >
+          ⧉ Kopiera
+        </button>
+      </div>
+      <p className="note">Dra möbeln i ritningen för att flytta den – den fäster mot väggar. Håll Alt för att ställa den fritt.</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((fl) => deleteFurniture(fl, f.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort möbel
+      </button>
+    </section>
+  );
+}

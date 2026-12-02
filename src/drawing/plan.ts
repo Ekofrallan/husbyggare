@@ -1,0 +1,238 @@
+// Planritning: väggar, öppningar, rumstexter och måttkedjor på utsidan.
+import { formatArea } from '../editor/format';
+import { add, dot, leftNormal, mul } from '../model/geometry';
+import { wallDir } from '../model/ops';
+import type { Room } from '../model/rooms';
+import type { Floor, House, Opening, Point, Wall } from '../model/types';
+import { floorAbove, floorBelow, floorToFloor, stairGeometry } from '../model/levels';
+import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
+import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
+import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+
+export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
+  const prims: Prim[] = [];
+  const polys = wallPolygons(floor);
+  const P = (paperMm: number) => paperMm * scale; // pappers-mm → modell-mm
+
+  // Väggar: kontur först, fyllning sedan (döljer skarvar mellan väggar)
+  const sorted = floor.walls.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'innervagg' ? -1 : 1));
+  for (const w of sorted) {
+    const poly = polys.get(w.id);
+    if (poly) prims.push({ t: 'poly', pts: poly, closed: true, fill: '#000', stroke: '#000', width: LW.wall, layer: layerOf(w), join: 'round' });
+  }
+  for (const w of sorted) {
+    const poly = polys.get(w.id);
+    if (!poly) continue;
+    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : '#c4c4c4';
+    // Tunn kant i samma färg täcker hårfina skarvar mellan väggbitar i PDF-läsare
+    prims.push({ t: 'poly', pts: poly, closed: true, fill, stroke: fill, width: 0.12, layer: layerOf(w), join: 'round', cad: false });
+  }
+
+  // Öppningar
+  for (const o of floor.openings) {
+    const w = floor.walls.find((x) => x.id === o.wallId);
+    if (w) prims.push(...openingPrims(o, w, P));
+  }
+
+  // Trappor upp och trapphål från våningen under
+  if (house) prims.push(...stairPrims(house, floor, P));
+
+  if (opts.furniture !== false) prims.push(...furniturePrims(floor));
+
+  // Rumstexter
+  for (const r of rooms) {
+    prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y - P(0.6) }, text: r.name, size: 3, anchor: 'middle', bold: true, layer: 'TEXT' });
+    prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y + P(3.4) }, text: formatArea(r.area), size: 2.5, anchor: 'middle', layer: 'TEXT' });
+  }
+
+  prims.push(...dimensionPrims(floor, rooms, polys, P));
+  return { prims, bbox: bboxOf(prims, scale) };
+}
+
+const layerOf = (w: Wall) => (w.kind === 'yttervagg' ? 'VAGG_YTTER' : 'VAGG_INNER');
+
+function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
+  const out: Prim[] = [];
+  const u = wallDir(w);
+  const n = leftNormal(u);
+  const c = add(w.a, mul(u, o.offset));
+  const hw = o.width / 2;
+  const ht = w.thickness / 2;
+  const at = (su: number, sn: number) => add(c, add(mul(u, su * hw), mul(n, sn * ht)));
+  // Vit lucka över väggen (lite bredare än väggen så att konturen försvinner)
+  const g = ht + P(0.4);
+  const gap = [add(c, add(mul(u, -hw), mul(n, -g))), add(c, add(mul(u, hw), mul(n, -g))), add(c, add(mul(u, hw), mul(n, g))), add(c, add(mul(u, -hw), mul(n, g)))];
+  out.push({ t: 'poly', pts: gap, closed: true, fill: '#fff', layer: 'OPPNING' });
+  // Smygar
+  out.push({ t: 'line', a: at(-1, -1), b: at(-1, 1), width: LW.medium, layer: 'OPPNING' });
+  out.push({ t: 'line', a: at(1, -1), b: at(1, 1), width: LW.medium, layer: 'OPPNING' });
+
+  if (o.kind === 'fonster') {
+    out.push({ t: 'line', a: at(-1, -1), b: at(1, -1), width: LW.thin, layer: 'OPPNING' });
+    out.push({ t: 'line', a: at(-1, 1), b: at(1, 1), width: LW.thin, layer: 'OPPNING' });
+    out.push({ t: 'line', a: at(-1, 0.15), b: at(1, 0.15), width: LW.thin, layer: 'OPPNING' });
+    out.push({ t: 'line', a: at(-1, -0.15), b: at(1, -0.15), width: LW.thin, layer: 'OPPNING' });
+  } else if (o.kind === 'skjutdorr') {
+    // Två förskjutna dörrblad och en pil åt öppningshållet
+    const dirSign = o.hingeAtStart ? -1 : 1;
+    if (o.model === 'vagghangd') {
+      const off = o.swing * 1.25;
+      out.push({ t: 'line', a: at(-1.05, off), b: at(1.05, off), width: LW.wall, layer: 'OPPNING' });
+    } else {
+      out.push({ t: 'line', a: at(-1, 0.2), b: at(0.08, 0.2), width: LW.medium, layer: 'OPPNING' });
+      out.push({ t: 'line', a: at(-0.08, -0.2), b: at(1, -0.2), width: LW.medium, layer: 'OPPNING' });
+    }
+    out.push({ t: 'line', a: at(dirSign * 0.15, 0.6), b: at(dirSign * 0.75, 0.6), width: LW.hair, layer: 'OPPNING' });
+  } else {
+    const hingeSide = o.hingeAtStart ? -1 : 1;
+    const H = at(hingeSide, o.swing);
+    const C = at(-hingeSide, o.swing);
+    const O = add(H, mul(n, o.swing * o.width));
+    out.push({ t: 'line', a: H, b: O, width: LW.medium, layer: 'OPPNING' });
+    out.push({ t: 'arc', c: H, r: o.width, from: O, to: C, width: LW.hair, layer: 'OPPNING' });
+  }
+  return out;
+}
+
+/** Måttkedjor på husets fyra sidor: en kedja med hörn och öppningar, och ett totalmått */
+function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>, P: (n: number) => number): Prim[] {
+  const out: Prim[] = [];
+  const all = [...polys.values()].flat();
+  if (!all.length) return out;
+  const minX = Math.min(...all.map((p) => p.x));
+  const maxX = Math.max(...all.map((p) => p.x));
+  const minY = Math.min(...all.map((p) => p.y));
+  const maxY = Math.max(...all.map((p) => p.y));
+
+  const sides: { normal: Point; horizontal: boolean; base: number; dir: number; lo: number; hi: number }[] = [
+    { normal: { x: 0, y: -1 }, horizontal: true, base: minY, dir: -1, lo: minX, hi: maxX },
+    { normal: { x: 0, y: 1 }, horizontal: true, base: maxY, dir: 1, lo: minX, hi: maxX },
+    { normal: { x: -1, y: 0 }, horizontal: false, base: minX, dir: -1, lo: minY, hi: maxY },
+    { normal: { x: 1, y: 0 }, horizontal: false, base: maxX, dir: 1, lo: minY, hi: maxY },
+  ];
+
+  for (const s of sides) {
+    const coord = (p: Point) => (s.horizontal ? p.x : p.y);
+    const marks: number[] = [s.lo, s.hi];
+    for (const w of floor.walls) {
+      if (w.kind !== 'yttervagg') continue;
+      const out_ = outwardNormal(w, rooms);
+      if (!out_ || dot(out_, s.normal) < 0.7) continue;
+      const poly = polys.get(w.id);
+      if (!poly) continue;
+      const [f0, f1] = outerFace(poly, w, out_);
+      marks.push(coord(f0), coord(f1));
+      const u = wallDir(w);
+      for (const o of floor.openings.filter((x) => x.wallId === w.id)) {
+        const c = add(w.a, mul(u, o.offset));
+        marks.push(coord(add(c, mul(u, -o.width / 2))), coord(add(c, mul(u, o.width / 2))));
+      }
+    }
+    const xs = dedupe(marks.filter((m) => m >= s.lo - 1 && m <= s.hi + 1));
+    const line1 = s.base + s.dir * P(9);
+    const line2 = s.base + s.dir * P(17);
+    if (xs.length > 2) out.push(...dimChain(xs, line1, s.horizontal, s.base, s.dir, P));
+    out.push(...dimChain([s.lo, s.hi], line2, s.horizontal, s.base, s.dir, P));
+  }
+  return out;
+}
+
+function dedupe(v: number[]) {
+  const s = v.slice().sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const x of s) if (!out.length || x - out[out.length - 1] > 1) out.push(x);
+  return out;
+}
+
+/** En måttlinje med snedstreck vid varje mått och värden i mm */
+function dimChain(xs: number[], line: number, horizontal: boolean, base: number, dir: number, P: (n: number) => number): Prim[] {
+  const out: Prim[] = [];
+  const pt = (along: number, across: number): Point => (horizontal ? { x: along, y: across } : { x: across, y: along });
+  out.push({ t: 'line', a: pt(xs[0] - P(2), line), b: pt(xs[xs.length - 1] + P(2), line), width: LW.hair, layer: 'MATT' });
+  for (const x of xs) {
+    // Hjälplinje från nära huset ut förbi måttlinjen
+    out.push({ t: 'line', a: pt(x, base + dir * P(2)), b: pt(x, line + dir * P(1.5)), width: LW.hair, layer: 'MATT' });
+    // Snedstreck 45°
+    const d = P(1.1);
+    out.push({ t: 'line', a: pt(x - d, line + d * (horizontal ? 1 : -1)), b: pt(x + d, line - d * (horizontal ? 1 : -1)), width: LW.medium, layer: 'MATT' });
+  }
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const mid = (xs[i] + xs[i + 1]) / 2;
+    const len = Math.round(xs[i + 1] - xs[i]);
+    // Texten ligger på utsidan av linjen
+    const textAt = line - P(0.9);
+    out.push({
+      t: 'text',
+      p: horizontal ? { x: mid, y: textAt } : { x: textAt, y: mid },
+      text: String(len),
+      size: 2,
+      anchor: 'middle',
+      rotate: horizontal ? 0 : -90,
+      layer: 'MATT',
+    });
+  }
+  return out;
+}
+
+function stairPrims(house: House, floor: Floor, P: (n: number) => number): Prim[] {
+  const out: Prim[] = [];
+  const below = floorBelow(house, floor);
+  for (const s of below?.stairs ?? []) {
+    const g = stairGeometry(s, floorToFloor(below!));
+    out.push({ t: 'poly', pts: g.corners, closed: true, fill: '#fff', stroke: '#000', width: LW.thin, dash: true, layer: 'OPPNING' });
+    out.push({ t: 'line', a: g.corners[0], b: g.corners[2], width: LW.hair, dash: true, layer: 'OPPNING' });
+    out.push({ t: 'line', a: g.corners[1], b: g.corners[3], width: LW.hair, dash: true, layer: 'OPPNING' });
+    const at = add(g.bottom, mul(g.dir, Math.min(600, s.length * 0.2)));
+    out.push({ t: 'text', p: { x: at.x, y: at.y + P(0.8) }, text: 'NED', size: 2.2, anchor: 'middle', bold: true, layer: 'TEXT' });
+  }
+  if (!floorAbove(house, floor)) return out;
+  for (const s of floor.stairs ?? []) {
+    const g = stairGeometry(s, floorToFloor(floor));
+    out.push({ t: 'poly', pts: g.corners, closed: true, fill: '#fff', stroke: '#000', width: LW.medium, layer: 'OPPNING' });
+    for (const [a, b] of g.lines) out.push({ t: 'line', a, b, width: LW.thin, layer: 'OPPNING' });
+    out.push({ t: 'line', a: g.bottom, b: g.top, width: LW.thin, layer: 'OPPNING' });
+    const head = add(g.top, mul(g.dir, -Math.min(g.going, 300)));
+    const hw = Math.min(s.width * 0.15, 150);
+    out.push({ t: 'poly', pts: [g.top, add(head, mul(g.perp, hw)), add(head, mul(g.perp, -hw))], closed: true, fill: '#000', layer: 'OPPNING' });
+    const at = add(g.bottom, mul(g.dir, Math.min(600, s.length * 0.2)));
+    out.push({ t: 'text', p: { x: at.x + P(1.5), y: at.y + P(0.8) }, text: 'UPP', size: 2.2, anchor: 'start', bold: true, layer: 'TEXT' });
+    out.push({
+      t: 'text',
+      p: add(g.top, mul(g.perp, s.width / 2 + P(2.5))),
+      text: `${g.rises} st ${Math.round(g.rise)}/${Math.round(g.going)}`,
+      size: 1.8,
+      anchor: 'middle',
+      layer: 'TEXT',
+    });
+  }
+  return out;
+}
+
+/** Möbler som tunna konturer (som i en möblerad planritning) */
+function furniturePrims(floor: Floor): Prim[] {
+  const out: Prim[] = [];
+  for (const f of floor.furniture ?? []) {
+    out.push({ t: 'poly', pts: furnCorners(f), closed: true, fill: '#fff', stroke: '#555', width: LW.hair, layer: 'MOBLER' });
+    for (const p of scaledParts(f)) {
+      if (p.plan === false) continue;
+      let pts: Point[];
+      if (p.s === 'cyl') {
+        pts = [];
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          pts.push(toPlan(f, { x: p.x + (Math.cos(a) * p.w) / 2, y: p.y + (Math.sin(a) * p.d) / 2 }));
+        }
+      } else {
+        pts = [
+          { x: p.x - p.w / 2, y: p.y - p.d / 2 },
+          { x: p.x + p.w / 2, y: p.y - p.d / 2 },
+          { x: p.x + p.w / 2, y: p.y + p.d / 2 },
+          { x: p.x - p.w / 2, y: p.y + p.d / 2 },
+        ].map((q) => toPlan(f, q));
+      }
+      out.push({ t: 'poly', pts, closed: true, stroke: '#555', width: LW.hair, layer: 'MOBLER' });
+    }
+    for (const [a, b] of scaledLines(f)) out.push({ t: 'line', a, b, width: LW.hair, color: '#555', layer: 'MOBLER' });
+  }
+  return out;
+}

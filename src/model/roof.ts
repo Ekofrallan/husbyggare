@@ -1,0 +1,469 @@
+// Tak för hus av alla former. Husets fotavtryck delas upp i rektangulära "flyglar" som
+// överlappar där de möts (L = 2, U = 3, O = 4). Varje flygel får eget tak; där taken
+// skär varandra bildas kilrännor precis som på ett riktigt hus.
+import { floorElevations, floorHeight, sortedFloors } from './levels';
+import { pointInPolygon } from './geometry';
+import { buildingFootprint } from './rooms';
+import type { House, Point, RoofSettings, RoofType, TrussType } from './types';
+
+export const ROOF_TYPES: { id: RoofType; label: string; pitch: number }[] = [
+  { id: 'sadel', label: 'Sadeltak', pitch: 27 },
+  { id: 'valm', label: 'Valmat tak', pitch: 22 },
+  { id: 'pulpet', label: 'Pulpettak', pitch: 8 },
+  { id: 'platt', label: 'Platt tak', pitch: 2 },
+];
+
+export const TRUSS_TYPES: { id: TrussType; label: string; hint: string }[] = [
+  { id: 'fackverk', label: 'Fackverk (kall vind)', hint: 'Standard. Platt innertak, isolering på vindsbjälklaget.' },
+  { id: 'sax', label: 'Saxtakstol (högt i tak)', hint: 'Lutande innertak – rymligt och ljust, t.ex. i vardagsrum.' },
+  { id: 'vind', label: 'Inredningsbar vind', hint: 'Ger plats för rum på vinden. Kräver brant tak, ca 38° eller mer.' },
+];
+
+export const DEFAULT_ROOF: RoofSettings = { type: 'sadel', pitch: 27, overhang: 500, truss: 'fackverk' };
+export const roofSettings = (h: House): RoofSettings => ({ ...DEFAULT_ROOF, ...h.roof });
+
+/** Hur vinklar byggs: standard är genomgående takstolar, utom för inredningsbar vind */
+export const junctionMode = (s: RoofSettings) => s.junction ?? (s.truss === 'fackverk' ? 'genomgaende' : 'oppen');
+
+export interface Rect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export interface Wing {
+  rect: Rect;
+  /** Nocken går längs x (annars y) */
+  alongX: boolean;
+  /** Änden (mot minus / plus längs nocken) går in i en annan flygels tak – ingen gavel eller utsprång där */
+  cut: [boolean, boolean];
+  /** Takfotens höjd för just den här flygeln (mm) */
+  eave: number;
+  /** Våningen flygeln sitter på */
+  floorName: string;
+  /** Vilken flygel änden går in i (vid kilrännorna) */
+  joinedTo: [Wing | null, Wing | null];
+  /**
+   * Lägre del som ligger mot en vägg på våningen ovanför: pulpettak som lutar bort från fasaden.
+   * Värdet är sidan (längs flygelns tvärsaxel, -1/1) där taket är högt och möter fasaden.
+   */
+  lean?: 1 | -1;
+  /** Egen taklutning (grader) – pulpettak mot fasad hålls under fönstren på våningen ovanför */
+  pitch?: number;
+}
+
+/**
+ * Flyglar som möter en tvärgående flygel kortas av vid dess nock. Då bildas kilrännor där taken
+ * möts – i stället för att gaveln sticker upp genom det andra taket.
+ */
+function joinWings(wings: Wing[]): Wing[] {
+  const out = wings.map((w) => ({ ...w, rect: { ...w.rect }, cut: [...w.cut] as [boolean, boolean], joinedTo: [null, null] as [Wing | null, Wing | null] }));
+  const width = (w: Wing) => (w.alongX ? w.rect.maxY - w.rect.minY : w.rect.maxX - w.rect.minX);
+
+  /** Korta av flygel X så att dess ände slutar vid flygel Y:s nock. Returnerar true om det gick. */
+  const tryCut = (X: Wing, Y: Wing): boolean => {
+    const r = X.rect;
+    const a = Y.rect;
+    if (X.alongX) {
+      // X går i x-led, Y i y-led. Y måste täcka hela X:s bredd (y).
+      if (a.minY > r.minY + 1 || a.maxY < r.maxY - 1) return false;
+      const mid = (a.minX + a.maxX) / 2;
+      if (Math.abs(a.minX - r.minX) < 1 && mid < r.maxX) {
+        r.minX = mid;
+        X.cut[0] = true;
+        X.joinedTo[0] = Y;
+        return true;
+      }
+      if (Math.abs(a.maxX - r.maxX) < 1 && mid > r.minX) {
+        r.maxX = mid;
+        X.cut[1] = true;
+        X.joinedTo[1] = Y;
+        return true;
+      }
+    } else {
+      if (a.minX > r.minX + 1 || a.maxX < r.maxX - 1) return false;
+      const mid = (a.minY + a.maxY) / 2;
+      if (Math.abs(a.minY - r.minY) < 1 && mid < r.maxY) {
+        r.minY = mid;
+        X.cut[0] = true;
+        X.joinedTo[0] = Y;
+        return true;
+      }
+      if (Math.abs(a.maxY - r.maxY) < 1 && mid > r.minY) {
+        r.maxY = mid;
+        X.cut[1] = true;
+        X.joinedTo[1] = Y;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let j = 1; j < out.length; j++)
+    for (let i = 0; i < j; i++) {
+      const A = out[i];
+      const B = out[j];
+      if (A.alongX === B.alongX) continue;
+      // Den smalare flygeln (lägre nock) går in i den bredare – som på riktiga hus
+      if (width(B) <= width(A)) tryCut(B, A) || tryCut(A, B);
+      else tryCut(A, B) || tryCut(B, A);
+    }
+  return out;
+}
+
+/** Punkt i 3D (mm): x/y som i planen, z = höjd */
+export interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface RoofPoly {
+  pts: P3[];
+  kind: 'roof' | 'wall';
+  /** Riktning längs takfoten (för texturens u-axel) */
+  along: Point;
+}
+
+export interface RoofModel {
+  settings: RoofSettings;
+  wings: Wing[];
+  /** Väggarnas överkant = takfotens höjd (mm) */
+  eave: number;
+  polys: RoofPoly[];
+  ridge: number;
+  /** Huset har sneda väggar – taket förenklat till en rektangel */
+  simplified: boolean;
+}
+
+const EPS = 1;
+
+/** Hur nära (mm) två koordinater får vara för att räknas som samma linje */
+const SNAP = 40;
+
+/**
+ * Slå ihop koordinater som ligger nästan på samma linje. Då blir ett hus där ett hörn hamnat
+ * några millimeter snett ändå rätvinkligt för takmotorn.
+ */
+function clusterCoords(values: number[]): (v: number) => number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const v of sorted) {
+    const g = groups.at(-1);
+    if (g && v - g[g.length - 1] <= SNAP) g.push(v);
+    else groups.push([v]);
+  }
+  const reps = groups.map((g) => ({ lo: g[0], hi: g[g.length - 1], v: Math.round(g.reduce((a, b) => a + b, 0) / g.length) }));
+  return (v: number) => reps.find((r) => v >= r.lo - 0.5 && v <= r.hi + 0.5)?.v ?? v;
+}
+
+/** Dela upp en rätvinklig form i överlappande rektanglar (flyglar) */
+export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[]; simplified: boolean } {
+  const pts = [...outerIn.flat(), ...holesIn.flat()];
+  const cx = clusterCoords(pts.map((p) => p.x));
+  const cy = clusterCoords(pts.map((p) => p.y));
+  const fix = (poly: Point[]) => poly.map((p) => ({ x: cx(p.x), y: cy(p.y) }));
+  const outer = outerIn.map(fix);
+  const holes = holesIn.map(fix);
+  const all = outer.flat();
+  const rectilinear = outer.every((poly) =>
+    poly.every((p, i) => {
+      const q = poly[(i + 1) % poly.length];
+      return Math.abs(p.x - q.x) < EPS || Math.abs(p.y - q.y) < EPS;
+    }),
+  );
+  const bb = {
+    minX: Math.min(...all.map((p) => p.x)),
+    maxX: Math.max(...all.map((p) => p.x)),
+    minY: Math.min(...all.map((p) => p.y)),
+    maxY: Math.max(...all.map((p) => p.y)),
+  };
+  if (!rectilinear) return { rects: [bb], simplified: true };
+
+  const uniq = (v: number[]) => [...new Set(v.map((x) => Math.round(x)))].sort((a, b) => a - b);
+  const xs = uniq([...all, ...holes.flat()].map((p) => p.x));
+  const ys = uniq([...all, ...holes.flat()].map((p) => p.y));
+  const nx = xs.length - 1;
+  const ny = ys.length - 1;
+  const inside: boolean[][] = [];
+  for (let i = 0; i < nx; i++) {
+    inside.push([]);
+    for (let j = 0; j < ny; j++) {
+      const c = { x: (xs[i] + xs[i + 1]) / 2, y: (ys[j] + ys[j + 1]) / 2 };
+      inside[i].push(outer.some((p) => pointInPolygon(c, p)) && !holes.some((h) => pointInPolygon(c, h)));
+    }
+  }
+  const full = (i0: number, i1: number, j0: number, j1: number) => {
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!inside[i][j]) return false;
+    return true;
+  };
+  // Alla maximala rektanglar av celler
+  const cands: [number, number, number, number][] = [];
+  for (let i0 = 0; i0 < nx; i0++)
+    for (let j0 = 0; j0 < ny; j0++) {
+      if (!inside[i0][j0]) continue;
+      for (let i1 = i0; i1 < nx; i1++)
+        for (let j1 = j0; j1 < ny; j1++) {
+          if (!full(i0, i1, j0, j1)) break;
+          const growI = (i0 > 0 && full(i0 - 1, i0 - 1, j0, j1)) || (i1 + 1 < nx && full(i1 + 1, i1 + 1, j0, j1));
+          const growJ = (j0 > 0 && full(i0, i1, j0 - 1, j0 - 1)) || (j1 + 1 < ny && full(i0, i1, j1 + 1, j1 + 1));
+          if (!growI && !growJ) cands.push([i0, i1, j0, j1]);
+        }
+    }
+  // Girig täckning: ta den rektangel som täcker flest otäckta celler
+  const covered = inside.map((col) => col.map(() => false));
+  const left = () => inside.some((col, i) => col.some((v, j) => v && !covered[i][j]));
+  const rects: Rect[] = [];
+  const areaOf = ([i0, i1, j0, j1]: number[]) => (xs[i1 + 1] - xs[i0]) * (ys[j1 + 1] - ys[j0]);
+  while (left() && rects.length < 12) {
+    let best: [number, number, number, number] | null = null;
+    let bestGain = -1;
+    for (const c of cands) {
+      let gain = 0;
+      for (let i = c[0]; i <= c[1]; i++) for (let j = c[2]; j <= c[3]; j++) if (!covered[i][j]) gain += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+      if (gain > bestGain || (gain === bestGain && best && areaOf(c) > areaOf(best))) {
+        bestGain = gain;
+        best = c;
+      }
+    }
+    if (!best || bestGain <= 0) break;
+    // Vilka celler rektangeln faktiskt tillför – är det bara en smal remsa (t.ex. en väggtjocklek) blir det inget eget tak
+    let gx0 = Infinity, gx1 = -Infinity, gy0 = Infinity, gy1 = -Infinity;
+    for (let i = best[0]; i <= best[1]; i++)
+      for (let j = best[2]; j <= best[3]; j++)
+        if (!covered[i][j]) {
+          gx0 = Math.min(gx0, xs[i]);
+          gx1 = Math.max(gx1, xs[i + 1]);
+          gy0 = Math.min(gy0, ys[j]);
+          gy1 = Math.max(gy1, ys[j + 1]);
+        }
+    for (let i = best[0]; i <= best[1]; i++) for (let j = best[2]; j <= best[3]; j++) covered[i][j] = true;
+    if (rects.length && Math.min(gx1 - gx0, gy1 - gy0) < 800) continue;
+    rects.push({ minX: xs[best[0]], maxX: xs[best[1] + 1], minY: ys[best[2]], maxY: ys[best[3] + 1] });
+  }
+  // Ignorera smala remsor (t.ex. där två våningars väggar ligger några cm isär)
+  return { rects: rects.filter((r) => Math.min(r.maxX - r.minX, r.maxY - r.minY) >= 800), simplified: false };
+}
+
+/**
+ * Tak på varje våning där det inte finns någon våning ovanför – t.ex. en flygel med en våning
+ * bredvid en del med två våningar får eget, lägre tak.
+ */
+export function roofModel(house: House): RoofModel | null {
+  const s = roofSettings(house);
+  const elev = floorElevations(house);
+  const floors = sortedFloors(house).filter((f) => f.level >= 0 && f.walls.filter((w) => w.kind === 'yttervagg').length >= 3);
+  if (!floors.length) return null;
+  const prints = floors.map((f) => buildingFootprint(f));
+  const wings: Wing[] = [];
+  const polys: RoofPoly[] = [];
+  let simplified = false;
+  floors.forEach((f, i) => {
+    if (!prints[i].outer.length) return;
+    const higher = prints.slice(i + 1).flatMap((p) => p.outer);
+    const r = wingsFor(prints[i].outer, [...prints[i].holes, ...higher]);
+    // En förenklad (rektangulär) lägre våning skulle täcka över den högre – hoppa över den
+    if (r.simplified && higher.length) {
+      simplified = true;
+      return;
+    }
+    simplified ||= r.simplified;
+    const eave = (elev.get(f.id) ?? 0) + floorHeight(f);
+    const base: Wing[] = r.rects.map((rect) => ({ rect, alongX: rect.maxX - rect.minX >= rect.maxY - rect.minY, cut: [false, false] as [boolean, boolean], eave, floorName: f.name, joinedTo: [null, null] as [Wing | null, Wing | null] }));
+    // Delar som ligger an mot en vägg på våningen ovanför ska aldrig luta in mot den fasaden
+    if (higher.length && s.type !== 'platt') {
+      const upperElev = elev.get(floors[i + 1].id) ?? eave;
+      for (const w of base) {
+        const t = touchingSides(w, higher);
+        const r = w.rect;
+        const lx = r.maxX - r.minX;
+        const ly = r.maxY - r.minY;
+        // Den sida som ligger an mot fasaden längst blir pulpettakets högsida – taket vrids efter den
+        const sides = [
+          { horiz: true, sign: -1 as const, touch: t.minY, len: lx },
+          { horiz: true, sign: 1 as const, touch: t.maxY, len: lx },
+          { horiz: false, sign: -1 as const, touch: t.minX, len: ly },
+          { horiz: false, sign: 1 as const, touch: t.maxX, len: ly },
+        ]
+          .filter((sd) => sd.touch >= 0.5 * sd.len)
+          .sort((a, b) => b.touch - a.touch);
+        if (sides.length) {
+          const sd = sides[0];
+          w.alongX = sd.horiz;
+          w.lean = sd.sign;
+          const W = sd.horiz ? ly : lx;
+          // Högsidan hamnar högst ca 800 mm över golvet ovanför – under fönsterbröstningen
+          const maxPitch = (Math.atan(Math.max(0, upperElev + 800 - eave) / W) * 180) / Math.PI;
+          w.pitch = Math.max(5, Math.min(s.pitch, Math.floor(maxPitch)));
+        }
+        // En ände som går mot fasaden får varken utsprång, gavel eller valm
+        const W = w.alongX ? ly : lx;
+        const e0 = w.alongX ? t.minX : t.minY;
+        const e1 = w.alongX ? t.maxX : t.maxY;
+        w.cut = [w.cut[0] || e0 >= 0.5 * W, w.cut[1] || e1 >= 0.5 * W];
+      }
+    }
+    const ws = [...joinWings(base.filter((w) => !w.lean)), ...base.filter((w) => w.lean)];
+    wings.push(...ws);
+    polys.push(...ws.flatMap((w) => wingPolys(w, eave, s)));
+  });
+  if (!wings.length) return null;
+  const eave = Math.max(...wings.map((w) => w.eave));
+  const ridge = Math.max(eave, ...polys.flatMap((p) => p.pts.map((q) => q.z)));
+  return { settings: s, wings, eave, polys, ridge, simplified };
+}
+
+/**
+ * Hur mycket av flygelns sidor som ligger mot fasader på våningarna ovanför (mm).
+ */
+function touchingSides(w: Wing, higher: Point[][]) {
+  const r = w.rect;
+  const TOL = 150;
+  const overlap = (horiz: boolean, at: number, lo: number, hi: number) => {
+    let sum = 0;
+    for (const poly of higher)
+      poly.forEach((p, k) => {
+        const q = poly[(k + 1) % poly.length];
+        if (horiz ? Math.abs(p.y - q.y) > 1 || Math.abs(p.y - at) > TOL : Math.abs(p.x - q.x) > 1 || Math.abs(p.x - at) > TOL) return;
+        const a0 = horiz ? Math.min(p.x, q.x) : Math.min(p.y, q.y);
+        const a1 = horiz ? Math.max(p.x, q.x) : Math.max(p.y, q.y);
+        sum += Math.max(0, Math.min(hi, a1) - Math.max(lo, a0));
+      });
+    return sum;
+  };
+  const sMinY = overlap(true, r.minY, r.minX, r.maxX);
+  const sMaxY = overlap(true, r.maxY, r.minX, r.maxX);
+  const sMinX = overlap(false, r.minX, r.minY, r.maxY);
+  const sMaxX = overlap(false, r.maxX, r.minY, r.maxY);
+  return { minY: sMinY, maxY: sMaxY, minX: sMinX, maxX: sMaxX };
+}
+
+/** Lokalt system för en flygel: a = längs nocken, c = tvärs */
+export function wingFrame(w: Wing) {
+  const r = w.rect;
+  const cx = (r.minX + r.maxX) / 2;
+  const cy = (r.minY + r.maxY) / 2;
+  const a = w.alongX ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  const c = w.alongX ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  const L = w.alongX ? r.maxX - r.minX : r.maxY - r.minY;
+  const W = w.alongX ? r.maxY - r.minY : r.maxX - r.minX;
+  const P = (al: number, ac: number, z: number): P3 => ({ x: cx + a.x * al + c.x * ac, y: cy + a.y * al + c.y * ac, z });
+  return { a, c, L, W, P };
+}
+
+function wingPolys(w: Wing, H: number, s: RoofSettings): RoofPoly[] {
+  const { a, L, W, P } = wingFrame(w);
+  const t = Math.tan(((w.pitch ?? s.pitch) * Math.PI) / 180);
+  const o = s.type === 'platt' ? Math.min(s.overhang, 300) : s.overhang;
+  const half = W / 2;
+  const He = H - o * t;
+  const roof = (...pts: P3[]): RoofPoly => ({ pts, kind: 'roof', along: a });
+  const wall = (...pts: P3[]): RoofPoly => ({ pts, kind: 'wall', along: a });
+  const L2 = L / 2;
+  // Utsprång vid ändarna – inget där flygeln går in i en annan flygels tak
+  const e0 = -L2 - (w.cut[0] ? 0 : o);
+  const e1 = L2 + (w.cut[1] ? 0 : o);
+
+  if (w.lean) {
+    // Pulpettak mot fasaden: högsidan dikt an mot väggen ovanför, inget utsprång där
+    const sg = w.lean;
+    const hi = H + W * t;
+    const lowE = H - o * t;
+    const out = [
+      roof(P(e0, -sg * (half + o), lowE), P(e1, -sg * (half + o), lowE), P(e1, sg * half, hi), P(e0, sg * half, hi)),
+    ];
+    if (!w.cut[1]) out.push(wall(P(L2, -sg * half, H), P(L2, sg * half, H), P(L2, sg * half, hi)));
+    if (!w.cut[0]) out.push(wall(P(-L2, sg * half, H), P(-L2, -sg * half, H), P(-L2, sg * half, hi)));
+    return out;
+  }
+
+  switch (s.type) {
+    case 'sadel': {
+      const top = H + half * t;
+      const out = [
+        roof(P(e0, half + o, He), P(e1, half + o, He), P(e1, 0, top), P(e0, 0, top)),
+        roof(P(e1, -half - o, He), P(e0, -half - o, He), P(e0, 0, top), P(e1, 0, top)),
+      ];
+      if (!w.cut[1]) out.push(wall(P(L2, -half, H), P(L2, half, H), P(L2, 0, top)));
+      if (!w.cut[0]) out.push(wall(P(-L2, half, H), P(-L2, -half, H), P(-L2, 0, top)));
+      return out;
+    }
+    case 'valm': {
+      const top = H + half * t;
+      // Valmade ändar bara där flygeln slutar fritt
+      const r0 = w.cut[0] ? e0 : -Math.max(0, L2 - half);
+      const r1 = w.cut[1] ? e1 : Math.max(0, L2 - half);
+      const E = (sa: number, sc: number) => P(sa < 0 ? e0 : e1, sc * (half + o), He);
+      const R1 = P(Math.min(r0, r1), 0, top);
+      const R2 = P(Math.max(r0, r1), 0, top);
+      const out = [roof(E(-1, 1), E(1, 1), R2, R1), roof(E(1, -1), E(-1, -1), R1, R2)];
+      if (!w.cut[1]) out.push(roof(E(1, 1), E(1, -1), R2));
+      if (!w.cut[0]) out.push(roof(E(-1, -1), E(-1, 1), R1));
+      return out;
+    }
+    case 'pulpet': {
+      const sgn = s.flip ? -1 : 1;
+      const hi = H + W * t;
+      const lowE = H - o * t;
+      const hiE = hi + o * t;
+      return [
+        roof(P(e0, -sgn * (half + o), lowE), P(e1, -sgn * (half + o), lowE), P(e1, sgn * (half + o), hiE), P(e0, sgn * (half + o), hiE)),
+        wall(P(-L2, sgn * half, H), P(L2, sgn * half, H), P(L2, sgn * half, hi), P(-L2, sgn * half, hi)),
+        wall(P(L2, -sgn * half, H), P(L2, sgn * half, H), P(L2, sgn * half, hi)),
+        wall(P(-L2, sgn * half, H), P(-L2, -sgn * half, H), P(-L2, sgn * half, hi)),
+      ];
+    }
+    case 'platt': {
+      const z = H + 350;
+      const E = (sa: number, sc: number, zz: number) => P(sa * (L2 + o), sc * (half + o), zz);
+      return [
+        roof(E(-1, -1, z), E(1, -1, z), E(1, 1, z), E(-1, 1, z)),
+        // Takkant (fasadmaterial) runt om
+        wall(E(-1, 1, H), E(1, 1, H), E(1, 1, z), E(-1, 1, z)),
+        wall(E(1, -1, H), E(-1, -1, H), E(-1, -1, z), E(1, -1, z)),
+        wall(E(1, 1, H), E(1, -1, H), E(1, -1, z), E(1, 1, z)),
+        wall(E(-1, -1, H), E(-1, 1, H), E(-1, 1, z), E(-1, -1, z)),
+      ];
+    }
+  }
+}
+
+/** Ytan av en plan polygon i 3D (mm²) */
+export function polyArea3(pts: P3[]): number {
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    nx += (p.y - q.y) * (p.z + q.z);
+    ny += (p.z - q.z) * (p.x + q.x);
+    nz += (p.x - q.x) * (p.y + q.y);
+  }
+  return Math.hypot(nx, ny, nz) / 2;
+}
+
+/**
+ * Takytans höjd (mm) i en punkt i planen: den första (lägsta) takytan ovanför höjden above –
+ * dit en kanal eller ett rör som går rakt upp därifrån når. null om inget tak finns där.
+ */
+export function roofZAt(model: RoofModel | null, p: Point, above = -Infinity): number | null {
+  if (!model) return null;
+  let best: number | null = null;
+  for (const poly of model.polys) {
+    if (poly.kind !== 'roof' || poly.pts.length < 3) continue;
+    if (!pointInPolygon(p, poly.pts.map((q) => ({ x: q.x, y: q.y })))) continue;
+    const [a, b, c] = poly.pts;
+    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    if (Math.abs(nz) < 1e-6) continue;
+    const z = a.z - (nx * (p.x - a.x) + ny * (p.y - a.y)) / nz;
+    if (z < above) continue;
+    if (best === null || z < best) best = z;
+  }
+  return best;
+}

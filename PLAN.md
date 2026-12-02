@@ -1,0 +1,160 @@
+# Husbyggare – plan
+
+Ett verktyg för att rita ett hus tillsammans (med "Sims-känsla" på sikt) och sedan se hur det
+faktiskt skulle byggas: grund, stomme, tak, VA/avlopp, el, ventilation, materiallista och kostnad.
+Resultatet lämnas till en arkitekt för granskning.
+
+> Verktyget är till för att förstå, planera och uppskatta. Det ersätter inte konstruktör,
+> behörig elinstallatör, VVS-företag eller arkitekt.
+
+## Grundprincip
+
+**Det man ritar är den enda sanningen.** Husmodellen (våningar, väggar, öppningar, rum, tak)
+sparas. Allt annat – plattan, reglarna, rören, elen, ventilationen – räknas fram av
+*regelmotorer* som läser modellen och producerar komponenter + varningar. Flyttar man en vägg
+räknas allt om.
+
+Regelvärden (c/c-avstånd, fall, luftflöden, uttag per rum …) ligger i datatabeller, inte i koden.
+
+## Teknik
+
+- Webbapp: TypeScript + React + Vite
+- 2D-planritning: SVG
+- 3D: Three.js via React Three Fiber (fas 2)
+- Lagring: JSON-fil per hus (+ autospar i webbläsaren)
+- Kan senare paketeras som Windows-program (Tauri/Electron) utan omskrivning
+
+## Avgränsning för första versionen
+
+Ett plan, platta på mark, regelstomme i trä, sadeltak. Svenska regler (BBR, EKS, Säker Vatten,
+SS 436 40 00, SS 437 01 02) som utgångspunkt.
+
+## Faser
+
+1. **Grund & 2D-editor** – husmodell, rita väggar med snäpp och mått, dörrar/fönster,
+   automatiska rum med yta, ångra/gör om, spara/öppna.
+2. **3D-vy** – extruderade väggar, öppningar, tak, gå runt, lagerväxlare.
+3. **Ritningsexport till arkitekten** – PDF/DXF i skala med måttsättning, fasader, enkel sektion.
+4. **Material & möbler** – tapeter/golv/fasad från egna bilder, möbelbibliotek i rätt mått.
+5. **Byggtekniska lager**
+   - Grund: kantelement, EPS, radonskydd, armering, betongvolym, dränering, ingjutna genomföringar
+   - Stomme: syll, reglar c/c 600, hammarband, avväxlingar, bärande väggar, väggens skikt
+   - Tak: takstolar, råspont, papp, läkt, taktäckning, takavvattning
+   - VA/avlopp: spillvatten med fall, luftning, rensning, rör-i-rör, fördelarskåp, våtrum
+   - El: uttag/brytare/armaturer, central, grupper, jordfelsbrytare, tomrör
+   - Ventilation: FTX/frånluft, flöden (≥ 0,35 l/s·m²), kanaldragning
+   - Klimatskal/energi: U-värden, ungefärligt primärenergital, uppvärmning
+6. **Resultat** – materiallista, kostnadskalkyl, byggordning/tidslinje, varningar,
+   checklista för bygglov/startbesked/kontrollplan.
+
+## Status
+
+### Fas 1 – klart (2026-12-02)
+- [x] Husmodell (väggar, dörrar, fönster, rumsetiketter) med normalisering (T-anslutningar, korsningar, sammanslagning)
+- [x] 2D-editor: Rum (rektangel), Vägg (kedja, vinkellås 45°, linjering, exakt längd i meter), Dörr, Fönster
+- [x] Snäpp mot hörn, väggar och rutnät
+- [x] Automatiska rum med golvarea (insida vägg), namn och typ
+- [x] Markera, dra hörn/väggar/öppningar, egenskapspanel, ta bort
+- [x] Ångra/gör om, autospar i webbläsaren, spara/öppna fil (.hus.json)
+
+### Kända förbättringar
+- [ ] Snygga hörn vid sneda väggar (geringsfogar i stället för fyrkantiga ändar)
+- [ ] Måttkedjor på ytterkant (som en arkitektritning) i stället för centrumlinjemått
+- [ ] Flera våningar (modellen stöder det, UI saknas)
+
+### Fas 2 – klart (2026-12-02)
+- [x] 3D-vy (Three.js) med väggar uppdelade runt dörrar och fönster, golv i rumsfärg, sadeltak med gavlar
+- [x] Lägen: 2D / 2D + 3D / 3D, "Hela väggar" / "Väggar nere", tak av/på, återställ kamera
+- [x] Markera väggar, öppningar och rum genom att klicka i 3D (synkat med 2D)
+- [x] Snäpp kant-i-kant mellan dörrar och fönster
+
+### Kända förbättringar (3D)
+- [ ] Taket är ett sadeltak över husets omskrivande rektangel – fungerar bäst för rektangulära hus
+- [ ] Taktyp, taklutning och utsprång ska gå att ställa in
+- [ ] Gå-runt-läge (förstapersonsvy)
+
+### Fas 3 – klart (2026-12-02)
+- [x] Riktiga väggkonturer med geringade hörn och T-anslutningar (används i 2D och på ritningar)
+- [x] Planritning: poché-väggar, dörr-/fönstersymboler, rumsnamn + area, måttkedjor på alla fyra sidor
+- [x] Fasader mot söder/öster/norr/väster med fönster, dörrar, tak och höjdmarkeringar
+- [x] Ritningsblad A3/A4 med titelruta, skala (auto/1:50/1:100/1:200), skalstock, norrpil och "Skiss – ej bygghandling"
+- [x] Export: PDF (vektor, två blad) och DXF (plan 1:1 i mm, lager per typ)
+- [x] Förhandsvisning i appen (knappen "Ritningar…")
+
+### Kända förbättringar (ritningar)
+- [ ] Sektion genom huset
+- [ ] Invändiga mått (rumsmått)
+- [ ] Välja var norr är
+- [ ] Fasader för hus som inte är rektangulära (taket följer fortfarande omskrivande rektangel)
+
+### Våningar och trappor – klart (2026-12-02)
+- [x] Flera våningar: ovanvåningar och källare (nivå −1), ytterväggar kopieras från närmaste våning
+- [x] Våningsväljare i 2D (PgUp/PgDn), våningen under visas som streckad stödbild
+- [x] Väggar, hörn och nya väggar snäpper mot våningen under (Alt = fritt)
+- [x] Vägghöjd per våning, golvnivåer räknas ut (bjälklag 300 mm)
+- [x] Rak trappa: placera, flytta, vrid; antal steg, steghöjd, stegdjup och tumregeln 2h + d kontrolleras
+- [x] Trapphål på våningen ovanför (2D, 3D och ritning)
+- [x] 3D: våningarna staplas, våningar ovanför den aktiva döljs (som i Sims), tak på översta
+- [x] Ritningar: ett planblad per våning, fasader med alla våningar (källare streckad under mark), DXF med alla våningar
+
+### Kända förbättringar (våningar)
+- [ ] Källarens byggteknik (betongväggar, fuktskydd, dränering, schakt) – hör till fas 5
+- [ ] L- och U-trappor, spiraltrappor
+- [ ] Rumsetiketten kan hamna ovanpå trappan
+- [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
+
+### Fas 4 – klart (2026-12-02)
+- [x] Materialbibliotek (37 st) som ritas fram i webbläsaren: golv, väggfärger/kakel/tapet, fasadpanel/tegel/puts, takpannor/plåt
+- [x] Golv- och väggmaterial per rum, fasad och tak för hela huset
+- [x] Golvets läggriktning per rum (↔, ↕, 45°, längs längsta väggen eller valfri vinkel)
+- [x] Egna material från bild: beskärs till kvadrat, kan göras sömlösa, storlek i cm, sparas i husfilen
+- [x] Texturer i rätt skala i 3D (och golvmönster i 2D)
+- [x] Möbelkatalog med 32 möbler (vardagsrum, kök, sovrum, bad/tvätt, kontor, övrigt), byggda av enkla former
+- [x] Placera, fäst mot vägg, flytta, vrid (Q/E), ändra mått och färg, kopiera
+- [x] Möbler i 3D och som tunna konturer på planritningen (kan stängas av)
+
+### Kända förbättringar (fas 4)
+- [ ] Måla en enskild vägg (i dag gäller väggmaterialet hela rummet)
+- [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna
+- [ ] Egna material sparas i webbläsarens lagring – många stora bilder kan fylla den; spara fil regelbundet
+- [ ] Hörnskåp och sammanhängande köksbänkar
+
+### Fas 5a – konstruktion klar (2026-12-02)
+- [x] Ramverk för bygglager (src/construction): byggdelar, mängder, råd och arbetsordning per lager
+- [x] Grund: platta på mark (makadam, EPS 300, kantelement, kantbalk, förstärkning under bärande väggar, dränering) och källargrund
+- [x] Stomme: syll, hammarband, reglar c/c 600, avväxlingar, kortlingar, bröstningsregel; väggskikt som mängder
+- [x] Bjälklag: följer våningens verkliga form (även L/U), kantbalk runt om, spännvidd kontrolleras mot bärande väggar, varning vid utkragning
+- [x] Takstolar (fackverk c/c 1200), råspont, papp, läkt, pannor/plåt, takavvattning, vindsisolering
+- [x] 3D-läge "Byggdelar" med lager av/på, byggpanel med arbetsordning och materiallista (CSV för Excel)
+
+### Kända förbättringar (5a)
+- [ ] Bjälkar åt olika håll i olika delar av ett L-format hus
+
+### Tak för alla husformer – klart (2026-12-02)
+- [x] Husets form delas i överlappande flyglar (L = 2, U = 3, O = 4); flyglar som möter en tvärgående flygel kortas vid dess nock → kilrännor
+- [x] Taktyper: sadeltak, valmat tak, pulpettak, platt tak – lutning och takfotsutsprång valbara
+- [x] Takstolstyper: fackverk (kall vind), saxtakstol (lutande innertak), inredningsbar vind (knäväggar, hanbjälke, yta ≥ 1,9 m)
+- [x] Rumstypen "Innergård / ute" ger hål i tak, grund och bjälklag och räknas inte som golvyta
+- [x] Tak i 3D, på fasadritningar och i byggdelsläget (takstolar, valmsparrar, mängder, råd om lutning/material)
+- [x] Tak på varje våning som inte har någon våning ovanför (t.ex. 1,5-planshus, garage i vinkel)
+- [x] Lägre del mot en fasad på våningen ovanför får pulpettak som lutar bort från fasaden (lutning sänks så högsidan hamnar under fönstren); ände mot fasad utan utsprång
+- [x] Tolerans för nästan raka väggar (± 40 mm), takkontroll i panelen och knappen "Räta upp väggarna" (≤ 3° snett)
+- [x] Bryta väggar: dubbelklick (eller knapp) ger en brytpunkt – dra punkten för ett hörn, dra en del för en utbyggnad med nya väggar
+- [x] Filterlista i 3D: välj fritt vilka delar som syns (ytterväggar, innerväggar – av = även ytterväggens insida bort så stommen syns inifrån, fönster/dörrar, golv, trappor, möbler, yttertak, grund, regelverk, bjälklag, takstolar) + snabbval Färdigt hus/Stomme/Allt. Plats för VA, El och Ventilation (5b–5d) som egna element
+- [x] Vinklar mellan flyglar: kall vind får pålagda takstolar (ränndalssats); saxtakstol/inredningsbar vind avväxlas med bärande dubbla takstolar, avkortade takstolar, ränndalssparrar, nockbalk och kortsparrar
+- [x] Valbart hur vinklar byggs: genomgående takstolar + pålagda (standard för fackverk) eller öppen vinkel (standard för sax: klippta takstolar längs ränndalen; vind: avväxling)
+- [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak
+
+### Kvar i fas 5
+- [x] 5b VA och avlopp: tappställen ur porslinet (WC, handfat, dusch, badkar, tvätt-/diskmaskin, diskbänk), golvbrunnar i badrum/tvätt, spillvatten med fall 1:100 under plattan och i bjälklaget, stam + luftning, rensbrunn, rör-i-rör KV/VV från fördelarskåp med VVB (placeras på ledig vägg, helst teknikrum), servisledning, stuprör + dagvattenledning runt huset, tätskikt, materiallista och varningar. Eget element i filterlistan
+- [x] Val: vattenrör på bottenvåningen i plattan (standard för platta på mark) eller i taket (standard för källare) – i taket går de i bjälklaget under ovanvåningen, annars i installationsskiktet
+- [x] 5c El: elcentral på ledig vägg (hall/teknik), mätarskåp + serviskabel, takuttag per rum, strömbrytare vid dörrens handtagssida, vägguttag efter tumregel (≈1 per 4 m²) förbi dörrar och höga möbler, uttag för kök/bad/tvätt/spis (3-fas), brandvarnare per våning, utebelysning + utomhusuttag vid ytterdörrar, kablar i VP-rör i bjälklag/installationsskikt, gruppuppskattning, materiallista. Eget element i filterlistan
+- [x] El-verktyget (L) i ritningen: flytta, ta bort och lägg till uttag, strömbrytare och taklampor (även automatiska); dubbeldörrar räknas som en öppning; Återställ per våning. VA-råd om skyddsrör och håltagning
+- [x] Tak: smala remsor (väggtjocklek) får inget eget tak; pulpettak mot fasad vrids mot den sida som ligger an längst; varning när pulpetlutningen blir för flack för pannor
+- [x] Stomme: öppningar dikt an varandra (kopplade fönster) får gemensam avväxling utan regel emellan
+- [x] Skjutdörrar (Dörr-verktyget → Skjutdörr) med modellerna glasparti, vägghängd och pocket – i 2D, 3D, fasad och plan; fler modeller kan läggas till i SLIDE_MODELS
+- [x] 5d Ventilation och energi: flöden enligt BBR (≥0,35 l/s·m², frånluft kök/bad/wc/tvätt + kök i öppen planlösning, tilluft torra rum), FTX eller F, aggregat på ledig vägg (teknik/tvätt), kanaler i sänkt tak/på vind (färgkodade), don, uteluft/avluft, köksfläkt, värmepump (luft/vatten, berg, FVP, fjärrvärme, el) och golvvärmemängder, energiberäkning (U-värden, Um, uppvärmning, köpt energi, primärenergital mot BBR) per klimatort. Eget element i filterlistan
+- [x] Värme per våning: golvvärme (slingor i plattan/spårskivor) eller element under fönstren – påverkar mängder och värmepumpens verkningsgrad
+- [x] Golvvärme: fördelare per våning (bottenvåningen med shunt intill värmekällan, helst teknikrum); rum delas i rektangulära zoner ≤ 20 m² med snäckslinga (motflöde, fram och retur vid samma kant); fram-/returledningar i ordnade spår från fördelaren, dragningen väljs så att ledningarna inte korsar varandra; slingorna visas bara för vald våning
+- [x] Rumstypen Uterum (ouppvärmt): ingen värme/ventilation, utanför Atemp och klimatskal
+- [x] Genom taket: avluft, köksfläkt och VA-luftning slutar vid första takytan ovanför (takhuv). Ledningar till övre våningar går via schakt under våningen och håller sig inom våningens yta – aldrig utanför huset
