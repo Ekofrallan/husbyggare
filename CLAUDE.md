@@ -5,6 +5,7 @@ tak/takstolar, VA, el, ventilation/energi. Användaren programmerar inte – Cla
 All text i appen och i kommentarer är på **svenska**.
 
 - **Plan och status:** `PLAN.md` (faser, vad som är klart, kända förbättringar). Uppdatera den när något blir klart.
+- **Att göra och idéer:** `ATT-GORA.md`. När användaren nämner en idé eller något att göra senare: lägg till den där (och committa). När något därifrån blir klart: bocka av och flytta till PLAN.md.
 - **Stack:** Vite + React 19 + TypeScript, zustand (`src/store.ts`), Three.js via @react-three/fiber/drei, jspdf + svg2pdf.
 - **Starta:** `Starta Husbyggare.cmd` eller `node node_modules/vite/bin/vite.js --port 5173`. Förhandsvisning: `.claude/launch.json`.
 - **Kontroll:** `node node_modules/typescript/bin/tsc -b` och `npm run build` ska gå igenom.

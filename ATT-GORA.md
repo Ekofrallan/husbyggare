@@ -1,0 +1,60 @@
+# Att göra och idéer
+
+Här samlar vi tankar och idéer som dyker upp, så att ingen behöver minnas dem.
+Nya idéer läggs till under **Idéer att ta tag i**. När något är klart bockas det av och
+flyttas in i `PLAN.md`.
+
+## Idéer att ta tag i
+
+### Möbler
+- [ ] **Möbler som brukar sitta ihop snäpper mot varandra**
+  - Garderober i rad: dikt an med samma djup och fronterna i linje.
+  - Köksbänkar: bänkskåp, diskbänk, spis och diskmaskin i en rad med en gemensam bänkskiva.
+  - Överskåp hamnar rakt ovanför bänkskåpen.
+  - Köksrad som svänger runt ett hörn, med hörnskåp.
+  - Kyl och frys (högskåp) i änden av bänkraden.
+  - Tvättmaskin och torktumlare bredvid varandra, eller staplade.
+  - Nattduksbord på var sida om sängen.
+  - Stolar fördelas jämnt runt matbordet.
+  - Kontorsstol vid skrivbordet.
+  - Soffbord framför soffan och matta under soffgruppen.
+  - Bokhyllor i rad.
+  - Badrum: kommod med handfat mot väggen, och WC med rätt fritt utrymme runt sig (tillgänglighet).
+- [ ] **Stanna kvar i möbelmenyn efter att en möbel placerats**, så att man kan ställa ut flera i rad utan att välja om.
+
+### Gränssnitt
+- [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
+  - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).
+  - Visa verktygets underval (väggtyp, dörrtyp, grundtyp) på ett ställe.
+  - Dela upp den långa högerpanelen i flikar: hus, våning, tak, bygg.
+  - Mindre knappar med tydliga ikoner.
+
+### Noterat under arbetet
+- [ ] Väggar som byggs upp under ett förlängt tak ("Ett långt tak") saknas i stommens materiallista.
+- [ ] Egna material (bilder) borde sparas på servern i stället för i webbläsaren, där utrymmet tar slut.
+- [ ] Varna när två personer har samma hus öppet samtidigt (i dag frågar appen först när man sparar).
+
+## Kvarvarande faser
+
+### Fas 6 – Resultat
+- [ ] Samlad materiallista för hela huset, som går att exportera.
+- [ ] Kostnadskalkyl: à-priser per material och arbete, totalsumma och osäkerhetsmarginal.
+- [ ] Byggordning och tidslinje: vad som görs i vilken ordning och ungefär hur lång tid det tar.
+- [ ] Samlade varningar från alla lager på ett ställe.
+- [ ] Checklista för bygglov, startbesked och kontrollplan.
+
+## Mindre förbättringar som noterats tidigare
+- [ ] Snygga hörn vid sneda väggar (geringsfogar).
+- [ ] Måttkedjor på ytterkanten, som på en arkitektritning.
+- [ ] Sektion genom huset på ritningarna.
+- [ ] Invändiga mått (rumsmått) på ritningarna.
+- [ ] Välja var norr är.
+- [ ] Gå-runt-läge (förstapersonsvy) i 3D.
+- [ ] Spiraltrappor.
+- [ ] Rumsetiketten kan hamna ovanpå trappan.
+- [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
+- [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
+- [ ] Bjälkar åt olika håll i olika delar av ett L-format hus.
+- [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
+- [ ] Måla en enskild vägg (i dag gäller väggmaterialet hela rummet).
+- [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna.
