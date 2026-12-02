@@ -29,7 +29,7 @@ import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
 import { FurnitureSymbol } from './FurnitureSymbol';
-import { furnCorners, furnDef, snapToWall } from '../model/furniture';
+import { furnCorners, furnDef, snapToWall, toPlan } from '../model/furniture';
 import { getMaterial, materialUrl } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import { wallPolygons } from '../model/wallgeom';
@@ -48,7 +48,13 @@ type Drag =
   | { kind: 'el'; key: string; start: Point; moved: boolean }
   | { kind: 'opening'; id: string; moved: boolean }
   | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
-  | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean };
+  | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
+  | { kind: 'furnRotate'; id: string; center: Point; moved: boolean };
+
+/** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
+function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
+  return toPlan(f, { x: 0, y: -f.d / 2 - gap });
+}
 
 const BG = '#f6f3ec';
 
@@ -60,7 +66,7 @@ const HINTS: Record<string, string> = {
   rectNext: 'Klicka i motsatt hörn. Esc avbryter.',
   door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj slagdörr eller skjutdörr uppe i verktygsfältet.',
   window: 'Klicka på en vägg för att sätta ett fönster.',
-  furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider.',
+  furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider 90°, Shift+Q/E 15°.',
   furniturePick: 'Välj en möbel i katalogen till höger.',
   el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
   elPlace: 'Klicka för att sätta ut. Uttag och strömbrytare fäster mot närmaste vägg på den sida du pekar. Esc avbryter.',
@@ -265,7 +271,9 @@ export function PlanEditor() {
       case 'Q':
       case 'e':
       case 'E': {
-        const delta = e.key.toLowerCase() === 'q' ? -90 : 90;
+        // Shift = finare steg (15°)
+        const step = e.shiftKey ? 15 : 90;
+        const delta = e.key.toLowerCase() === 'q' ? -step : step;
         const sel = st().selection;
         if (tool === 'furniture') st().setPlaceRot((((placeRot + delta) % 360) + 360) % 360);
         else if (sel?.kind === 'furniture') {
@@ -431,6 +439,17 @@ export function PlanEditor() {
       return;
     }
 
+    // Vridhandtag på markerad möbel
+    const sel0 = st().selection;
+    if (sel0?.kind === 'furniture') {
+      const fu = floor.furniture?.find((x) => x.id === sel0.id);
+      if (fu && dist(raw, furnHandle(fu, px(22))) < px(9)) {
+        st().beginTransient();
+        drag.current = { kind: 'furnRotate', id: fu.id, center: fu.center, moved: false };
+        return;
+      }
+    }
+
     // Markera
     const node = hitNode(floor, raw, px(8));
     if (node) {
@@ -538,6 +557,14 @@ export function PlanEditor() {
       if (sn) setElDrag({ key: d.key, ...sn });
       return;
     }
+    if (d?.kind === 'furnRotate') {
+      const a = (Math.atan2(raw.y - d.center.y, raw.x - d.center.x) * 180) / Math.PI + 90;
+      // Fäst i 15°-steg, håll Shift för fri vinkel
+      const r = e.shiftKey ? Math.round(a) : Math.round(a / 15) * 15;
+      d.moved = true;
+      st().transient((f) => updateFurniture(f, d.id, { rotation: ((r % 360) + 360) % 360 }));
+      return;
+    }
     if (d?.kind === 'furniture') {
       const fu = activeFloorOf(st().transientBase).furniture?.find((x) => x.id === d.id);
       if (!fu) return;
@@ -599,7 +626,7 @@ export function PlanEditor() {
       return;
     }
     if (!d || d.kind === 'pan') return;
-    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -784,6 +811,21 @@ export function PlanEditor() {
           {(floor.furniture ?? []).map((fu) => (
             <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id} />
           ))}
+          {/* Vridhandtag för markerad möbel */}
+          {tool === 'select' && selFurnId && (() => {
+            const fu = floor.furniture?.find((x) => x.id === selFurnId);
+            if (!fu) return null;
+            const edge = toPlan(fu, { x: 0, y: -fu.d / 2 });
+            const h = furnHandle(fu, px(22));
+            return (
+              <g style={{ cursor: 'grab' }}>
+                <line x1={edge.x} y1={edge.y} x2={h.x} y2={h.y} stroke="#2f6fde" strokeWidth={px(1.5)} />
+                <circle cx={h.x} cy={h.y} r={px(6)} fill="#fff" stroke="#2f6fde" strokeWidth={px(2)}>
+                  <title>Dra för att vrida (15°-steg, Shift = fritt)</title>
+                </circle>
+              </g>
+            );
+          })()}
           {tool === 'furniture' && placeType && hover && (() => {
             const def = furnDef(placeType)!;
             const pl = placeFurniture(placeType, hover.raw, placeRot, false, def.d);

@@ -513,6 +513,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />
+      <NumberField label="Vinkel" value={f.rotation} unit="°" min={-360} onCommit={(v) => set({ rotation: ((Math.round(v) % 360) + 360) % 360 })} />
       <div className="field">
         <span>Färg</span>
         <div className="colors">
@@ -540,7 +541,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
           ⧉ Kopiera
         </button>
       </div>
-      <p className="note">Dra möbeln i ritningen för att flytta den – den fäster mot väggar. Håll Alt för att ställa den fritt.</p>
+      <p className="note">Dra möbeln i ritningen för att flytta den – den fäster mot väggar. Håll Alt för att ställa den fritt. Vrid med det blå handtaget (15°-steg, Shift = fritt) eller Q/E (Shift+Q/E = 15°).</p>
       <button
         className="danger"
         onClick={() => {

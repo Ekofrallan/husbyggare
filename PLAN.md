@@ -112,6 +112,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Möbelkatalog med 32 möbler (vardagsrum, kök, sovrum, bad/tvätt, kontor, övrigt), byggda av enkla former
 - [x] Placera, fäst mot vägg, flytta, vrid (Q/E), ändra mått och färg, kopiera
 - [x] Möbler i 3D och som tunna konturer på planritningen (kan stängas av)
+- [x] Vrida möbler fritt: blått vridhandtag i ritningen (15°-steg, Shift = fritt), vinkelfält i panelen, Q/E = 90°, Shift+Q/E = 15°
 
 ### Kända förbättringar (fas 4)
 - [ ] Måla en enskild vägg (i dag gäller väggmaterialet hela rummet)
