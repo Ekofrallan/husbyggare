@@ -1,0 +1,209 @@
+// Spara och öppna hus på servern (när appen körs via server/server.mjs).
+// Utan server faller Spara tillbaka på att ladda ner en fil.
+import { create } from 'zustand';
+import { isHouse, useStore } from '../store';
+import type { House } from '../model/types';
+import { saveHouseToFile } from './file';
+
+export interface ServerHouse {
+  id: string;
+  name: string;
+  rev: number;
+  savedAt: string;
+  floors: number;
+}
+
+interface Link {
+  id: string;
+  rev: number;
+  savedAt: string;
+  /** Kontrollsumma för huset som det såg ut när det sparades/öppnades */
+  hash: string;
+}
+
+interface RemoteState {
+  /** null = vet inte än, false = ingen server (t.ex. utvecklingsläge utan server) */
+  available: boolean | null;
+  link: Link | null;
+  busy: boolean;
+}
+
+const LINK_KEY = 'husbyggare.server.v1';
+
+function loadLink(): Link | null {
+  try {
+    const l = JSON.parse(localStorage.getItem(LINK_KEY) ?? 'null');
+    return l && typeof l.id === 'string' ? l : null;
+  } catch {
+    return null;
+  }
+}
+
+export const useRemote = create<RemoteState>(() => ({ available: null, link: loadLink(), busy: false }));
+
+function setLink(link: Link | null) {
+  useRemote.setState({ link });
+  if (link) localStorage.setItem(LINK_KEY, JSON.stringify(link));
+  else localStorage.removeItem(LINK_KEY);
+}
+
+/** Enkel kontrollsumma (FNV-1a) – räcker för att se om huset ändrats sedan det sparades */
+export function houseHash(h: House): string {
+  const s = JSON.stringify(h);
+  let x = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    x ^= s.charCodeAt(i);
+    x = Math.imul(x, 0x01000193);
+  }
+  return (x >>> 0).toString(16) + ':' + s.length;
+}
+
+/** Osparade ändringar? Ett tomt hus som aldrig sparats räknas inte. */
+export const isDirty = (h: House, link: Link | null) =>
+  link ? houseHash(h) !== link.hash : h.floors.some((f) => f.walls.length > 0 || (f.furniture?.length ?? 0) > 0);
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
+  const r = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = (await r.json().catch(() => ({}))) as T;
+  return { status: r.status, data };
+}
+
+export const formatTime = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return today
+    ? 'i dag ' + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
+
+/** Hämta ett hus från servern och öppna det */
+export async function openFromServer(id: string) {
+  const { status, data } = await call<{ id: string; rev: number; savedAt: string; house: House; error?: string }>('GET', `/api/houses/${id}`);
+  if (status !== 200 || !isHouse(data.house)) throw new Error(data.error ?? 'Kunde inte öppna huset.');
+  useStore.getState().load(data.house);
+  setLink({ id: data.id, rev: data.rev, savedAt: data.savedAt, hash: houseHash(data.house) });
+  setTimeout(() => useStore.getState().fitView(), 0);
+}
+
+export async function listHouses(): Promise<ServerHouse[]> {
+  const { status, data } = await call<ServerHouse[]>('GET', '/api/houses');
+  if (status !== 200) throw new Error('Kunde inte hämta husen från servern.');
+  return data;
+}
+
+export async function deleteFromServer(id: string) {
+  const { status } = await call('DELETE', `/api/houses/${id}`);
+  if (status !== 200) throw new Error('Kunde inte ta bort huset.');
+  if (useRemote.getState().link?.id === id) setLink(null);
+}
+
+/** Huset kopplas loss från servern (t.ex. efter Nytt eller Öppna fil) */
+export const unlinkHouse = () => setLink(null);
+
+type SaveResult = { id: string; rev: number; savedAt: string; error?: string };
+
+/** Spara: till servern om den finns (samma hus igen, eller ett nytt), annars som fil */
+export async function saveHouse(asCopy = false) {
+  const r = useRemote.getState();
+  if (r.busy) return;
+  if (!r.available) {
+    saveHouseToFile(useStore.getState().house);
+    return;
+  }
+  useRemote.setState({ busy: true });
+  try {
+    let house = useStore.getState().house;
+    const post = async (h: House) => {
+      const res = await call<SaveResult>('POST', '/api/houses', { house: h });
+      if (res.status !== 201) throw new Error(res.data.error ?? 'Kunde inte spara.');
+      return res.data;
+    };
+    let saved: SaveResult;
+    if (asCopy || !r.link) {
+      if (asCopy) {
+        house = { ...house, name: `${house.name} (kopia)` };
+        useStore.setState({ house });
+      }
+      saved = await post(house);
+    } else {
+      let res = await call<SaveResult>('PUT', `/api/houses/${r.link.id}`, { house, baseRev: r.link.rev });
+      if (res.status === 409) {
+        const other = res.data as unknown as { savedAt: string };
+        const overwrite = confirm(
+          `”${house.name}” har sparats från en annan dator (${formatTime(other.savedAt)}) efter att du öppnade det.\n\n` +
+            'OK = skriv över med din version (den andra finns kvar i historiken på servern)\n' +
+            'Avbryt = spara din version som en kopia',
+        );
+        if (overwrite) res = await call<SaveResult>('PUT', `/api/houses/${r.link.id}`, { house, force: true });
+        else {
+          house = { ...house, name: `${house.name} (kopia)` };
+          useStore.setState({ house });
+          res = { status: 200, data: await post(house) };
+        }
+      }
+      if (res.status !== 200) throw new Error(res.data.error ?? 'Kunde inte spara.');
+      saved = res.data;
+    }
+    setLink({ id: saved.id, rev: saved.rev, savedAt: saved.savedAt, hash: houseHash(house) });
+  } catch (err) {
+    alert(`Kunde inte spara på servern: ${(err as Error).message}\n\nHuset finns kvar i webbläsaren. Du kan också välja Spara som fil.`);
+  } finally {
+    useRemote.setState({ busy: false });
+  }
+}
+
+/** Versionen som användaren valde att inte hämta (frågar inte igen för samma) */
+let ignoredRev = 0;
+
+/**
+ * Har huset sparats från en annan dator sedan vi öppnade det? Är det inte ändrat här hämtas den nya
+ * versionen direkt, annars frågar vi.
+ */
+async function checkNewer() {
+  const link = useRemote.getState().link;
+  if (!link || useRemote.getState().busy) return;
+  const { status, data } = await call<{ id: string; rev: number; savedAt: string; house: House }>('GET', `/api/houses/${link.id}`).catch(
+    () => ({ status: 0, data: null as never }),
+  );
+  if (status === 404) {
+    setLink(null);
+    return;
+  }
+  if (status !== 200 || data.rev <= link.rev || data.rev === ignoredRev) return;
+  const house = useStore.getState().house;
+  if (
+    !isDirty(house, link) ||
+    confirm(
+      `”${data.house.name}” har sparats från en annan dator (${formatTime(data.savedAt)}).\n\n` +
+        'OK = hämta den versionen (dina osparade ändringar här går att ångra med Ctrl+Z)\nAvbryt = fortsätt med din version',
+    )
+  ) {
+    useStore.getState().load(data.house);
+    setLink({ id: data.id, rev: data.rev, savedAt: data.savedAt, hash: houseHash(data.house) });
+  } else {
+    // Fortsätt här; vid nästa sparning frågar servern om överskrivning
+    ignoredRev = data.rev;
+  }
+}
+
+/** Körs när appen startar: finns servern? Och när fönstret får fokus: nyare version från annan dator? */
+export async function initServer() {
+  try {
+    const r = await fetch('/api/health');
+    useRemote.setState({ available: r.ok && (await r.json()).ok === true });
+  } catch {
+    useRemote.setState({ available: false });
+  }
+  if (!useRemote.getState().available) return;
+  await checkNewer();
+  let last = Date.now();
+  window.addEventListener('focus', () => {
+    if (Date.now() - last < 5000) return;
+    last = Date.now();
+    void checkNewer();
+  });
+}

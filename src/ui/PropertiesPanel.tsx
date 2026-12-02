@@ -557,6 +557,8 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>Byt våning</dd>
         <dt>Ctrl+Z / Y</dt>
         <dd>Ångra / gör om</dd>
+        <dt>Ctrl+S</dt>
+        <dd>Spara</dd>
         <dt>Ctrl+C / V</dt>
         <dd>Kopiera / klistra in dörr eller fönster</dd>
         <dt>Delete</dt>

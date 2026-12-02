@@ -1,0 +1,7 @@
+node_modules
+dist
+data
+.git
+*.hus.json
+*.tsbuildinfo
+.claude

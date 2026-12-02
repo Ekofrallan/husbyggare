@@ -29,6 +29,7 @@ import { detectRooms, roomAt } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
+import { saveHouse } from '../io/server';
 import { FurnitureSymbol } from './FurnitureSymbol';
 import { furnCorners, furnDef, snapToWall, toPlan } from '../model/furniture';
 import { getMaterial, materialUrl } from '../model/materials';
@@ -253,6 +254,11 @@ export function PlanEditor() {
     if (ctrl && e.key.toLowerCase() === 'y') {
       e.preventDefault();
       st().redo();
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void saveHouse();
       return;
     }
     if (ctrl && e.key.toLowerCase() === 'c') {

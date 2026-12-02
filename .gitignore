@@ -10,3 +10,6 @@ public/_debug_*
 # Lokala inställningar
 .claude/settings.local.json
 .env
+
+# Husen som sparas på servern
+data/

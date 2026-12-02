@@ -102,6 +102,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] L- och U-trappor: vilplan eller svängda steg (3 per kvartsvarv), sväng åt höger/vänster, välj antal steg före och efter svängen, stegdjup (2D, 3D, ritning och trapphål)
 - [ ] Spiraltrappor
 - [x] Kopiera och klistra in dörrar och fönster (Ctrl+C / Ctrl+V eller "Kopiera och placera"): kopian får samma mått och modell och sätts ut genom att klicka på väggar, även på andra våningar
+- [x] Server: Docker-container (port 3002, nås över Tailscale) som sparar husen centralt – Spara/Öppna mot husarkivet, versionshistorik, papperskorg, varning om huset sparats från en annan dator, nyare version hämtas automatiskt. Uppdateras med "Uppdatera servern.cmd"
 - [ ] Rumsetiketten kan hamna ovanpå trappan
 - [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
 

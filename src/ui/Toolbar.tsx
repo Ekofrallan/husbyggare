@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ExportDialog } from './ExportDialog';
+import { OpenDialog } from './OpenDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
+import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
 import { WALL_PRESETS } from '../model/defaults';
 import type { WallKind } from '../model/types';
 import { useStore, type Tool, type ViewMode } from '../store';
@@ -32,6 +34,12 @@ export function Toolbar() {
   const s = useStore.getState;
   const fileRef = useRef<HTMLInputElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const server = useRemote((r) => r.available);
+  const link = useRemote((r) => r.link);
+  const busy = useRemote((r) => r.busy);
+  const house = useStore((x) => x.house);
+  const dirty = useMemo(() => isDirty(house, link), [house, link]);
 
   return (
     <header className="toolbar">
@@ -105,13 +113,35 @@ export function Toolbar() {
       <div className="group">
         <button
           onClick={() => {
-            if (confirm('Börja om med ett tomt hus? (Du kan ångra med Ctrl+Z)')) s().newHouse();
+            if (confirm('Börja om med ett tomt hus? (Du kan ångra med Ctrl+Z)')) {
+              s().newHouse();
+              unlinkHouse();
+            }
           }}
         >
           Nytt
         </button>
-        <button onClick={() => fileRef.current?.click()}>Öppna…</button>
-        <button onClick={() => saveHouseToFile(s().house)}>Spara fil</button>
+        {server ? (
+          <>
+            <button onClick={() => setArchiveOpen(true)} title="Hus som sparats på servern">
+              Öppna…
+            </button>
+            <button
+              disabled={busy}
+              className={dirty ? 'unsaved' : ''}
+              onClick={() => void saveHouse()}
+              title={link ? `Sparat på servern ${formatTime(link.savedAt)} (Ctrl+S)` : 'Spara på servern (Ctrl+S)'}
+            >
+              {busy ? 'Sparar…' : dirty ? '● Spara' : link ? '✓ Sparat' : 'Spara'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => fileRef.current?.click()}>Öppna…</button>
+            <button onClick={() => saveHouseToFile(s().house)}>Spara fil</button>
+          </>
+        )}
+        {archiveOpen && <OpenDialog onClose={() => setArchiveOpen(false)} />}
         <button className="primary" onClick={() => setExportOpen(true)}>
           Ritningar…
         </button>
