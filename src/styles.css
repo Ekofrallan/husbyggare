@@ -816,3 +816,26 @@ button.wide {
 button.unsaved {
   color: #b35c00;
 }
+
+/* Gå-läget: joystick för pekskärmar */
+.walk-joystick {
+  position: absolute;
+  left: 24px;
+  bottom: 48px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.55);
+  border: 2px solid rgba(0, 0, 0, 0.15);
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.walk-knob {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(60, 70, 85, 0.6);
+  pointer-events: none;
+}

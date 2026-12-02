@@ -148,6 +148,42 @@ export function clipToConvex(subject: Point[], clip: Point[]): Point[] {
   return out.length >= 3 && Math.abs(polygonArea(out)) > 1 ? out : [];
 }
 
+/** Den del av polygonen som ligger på vänster sida (sign = 1) eller höger sida (sign = -1) om linjen a→b */
+function halfPlane(poly: Point[], a: Point, b: Point, sign: number): Point[] {
+  const side = (p: Point) => sign * cross(sub(b, a), sub(p, a));
+  const out: Point[] = [];
+  poly.forEach((p, j) => {
+    const q = poly[(j + 1) % poly.length];
+    const sp = side(p);
+    const sq = side(q);
+    if (sp >= 0) out.push(p);
+    if ((sp >= 0) !== (sq >= 0)) {
+      const t = sp / (sp - sq);
+      out.push({ x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) });
+    }
+  });
+  return out.length >= 3 && Math.abs(polygonArea(out)) > 1 ? out : [];
+}
+
+/**
+ * Den konvexa polygonen A minus den konvexa polygonen B, som en lista med konvexa bitar (utan hål).
+ * Bitarna delar kanter exakt, så de kan ritas bredvid varandra som en yta.
+ */
+export function convexMinus(A: Point[], B: Point[]): Point[][] {
+  const sign = polygonArea(B) > 0 ? 1 : -1;
+  const out: Point[][] = [];
+  let rest = A;
+  for (let i = 0; i < B.length && rest.length; i++) {
+    const a = B[i];
+    const b = B[(i + 1) % B.length];
+    const outside = halfPlane(rest, a, b, -sign);
+    if (outside.length) out.push(outside);
+    rest = halfPlane(rest, a, b, sign);
+  }
+  // Inget överlapp alls: A är oförändrad
+  return rest.length ? out : [A];
+}
+
 /** Ta bort punkter som ligger på en rak linje mellan grannarna */
 export function removeCollinear(poly: Point[]): Point[] {
   const out = poly.slice();

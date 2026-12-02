@@ -59,6 +59,8 @@ export interface StairGeom {
   outline: Point[];
   /** Samma som outline (äldre namn) */
   corners: Point[];
+  /** Konturen uppdelad i konvexa delar (för hål i golvet ovanför) */
+  parts: Point[][];
   /** Antal steghöjder */
   rises: number;
   /** Antal plansteg (rises − 1, översta steget är golvet ovanför) */
@@ -154,9 +156,11 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
   const a = before * g;
   let path: Point[];
   let outline: Point[];
+  let parts: Point[][];
   if (shape === 'rak') {
     path = [{ x: 0, y: 0 }, { x: s.length, y: 0 }];
     outline = rect(0, s.length, -W / 2, W / 2);
+    parts = [outline];
   } else if (shape === 'L') {
     if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, W / 2), n: before + 1, kind: 'vilplan' });
     else fan({ x: a, y: W / 2 }, -90, 0, turnSteps, [a, a + W, -W / 2, W / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt' }));
@@ -165,6 +169,7 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
     const e = W / 2 + after * g;
     path = [{ x: 0, y: 0 }, { x: a + W / 2, y: 0 }, { x: a + W / 2, y: e }];
     outline = [{ x: 0, y: -W / 2 }, { x: a + W, y: -W / 2 }, { x: a + W, y: e }, { x: a, y: e }, { x: a, y: W / 2 }, { x: 0, y: W / 2 }];
+    parts = [rect(0, a + W, -W / 2, W / 2), ...(e > W / 2 + 1 ? [rect(a, a + W, W / 2, e)] : [])];
   } else {
     if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, (3 * W) / 2), n: before + 1, kind: 'vilplan' });
     else fan({ x: a, y: W / 2 }, -90, 90, turnSteps, [a, a + W, -W / 2, (3 * W) / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt' }));
@@ -176,6 +181,7 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
       Math.abs(e) < 1
         ? rect(0, a + W, -W / 2, (3 * W) / 2)
         : [{ x: 0, y: -W / 2 }, { x: a + W, y: -W / 2 }, { x: a + W, y: (3 * W) / 2 }, { x: e, y: (3 * W) / 2 }, { x: e, y: W / 2 }, { x: 0, y: W / 2 }];
+    parts = [rect(0, a + W, -W / 2, W / 2), rect(e, a + W, W / 2, (3 * W) / 2)];
   }
 
   // Spegla, centrera och vrid ut i planen
@@ -192,6 +198,7 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
   const dl = Math.hypot(dx, dy) || 1;
   const wOutline = outline.map(at);
   return {
+    parts: parts.map((p) => p.map(at)),
     dir,
     perp,
     outline: wOutline,

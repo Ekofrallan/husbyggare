@@ -57,13 +57,6 @@ I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
   - I 3D syns fristående plansteg utan sättsteg.
   - Räcke eller ledstång på den fria sidan behövs enligt BBR.
 
-### 3D
-- [ ] **Gå omkring i huset som en person (förstapersonsvy).** Ett nytt kameraläge i ögonhöjd, ca 1,6 m:
-      - Gå med W/A/S/D eller piltangenterna och titta runt med musen.
-      - Man kan inte gå genom väggar, och man går upp och ner i trapporna.
-      - En knapp i 3D-vyn växlar mellan vanlig vy och gå-läge.
-      - På telefon och surfplatta styr man med en joystick på skärmen.
-
 ### Gränssnitt
 - [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
   - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).

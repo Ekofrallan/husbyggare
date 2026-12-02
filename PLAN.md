@@ -168,3 +168,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Golvvärme: fördelare per våning (bottenvåningen med shunt intill värmekällan, helst teknikrum); rum delas i rektangulära zoner ≤ 20 m² med snäckslinga (motflöde, fram och retur vid samma kant); fram-/returledningar i ordnade spår från fördelaren, dragningen väljs så att ledningarna inte korsar varandra; slingorna visas bara för vald våning
 - [x] Rumstypen Uterum (ouppvärmt): ingen värme/ventilation, utanför Atemp och klimatskal
 - [x] Genom taket: avluft, köksfläkt och VA-luftning slutar vid första takytan ovanför (takhuv). Ledningar till övre våningar går via schakt under våningen och håller sig inom våningens yta – aldrig utanför huset
+
+### Gå-läge och trapphål – klart (2026-12-02)
+- [x] Gå omkring i huset som en person (3D → "Gå runt"): ögonhöjd 1,6 m, W/A/S/D eller pilarna, dra i bilden för att titta, Shift för att springa, Esc för att sluta. Man går inte genom väggar (men genom dörrar och öppningar), går upp och ner i trapporna och ser hela huset med tak. Joystick på pekskärm
+- [x] Trapphål i golvet ovanför även för L- och U-trappor som bara delvis ligger under ett rum, och i rum av alla former (golvet delas i bitar runt trappan). Bjälklagets kantbalkar läggs bara där det finns bjälklag

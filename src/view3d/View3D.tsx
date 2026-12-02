@@ -2,7 +2,7 @@ import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { clipToConvex, isConvex, pointInPolygon, projectOnSegment } from '../model/geometry';
+import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
 import { studDepth } from '../construction/framing';
@@ -18,6 +18,7 @@ import { bounds, buildStair, buildWalls, MM, type Box } from './build';
 import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
+import { walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -92,10 +93,20 @@ export default function View3D() {
   const [filterOpen, setFilterOpen] = useState(false);
 
   const house = useStore((s) => s.house);
-  const cut = wallDisplay === 'nere' ? CUT_HEIGHT : undefined;
+  // Gå-läget: gå omkring i huset i ögonhöjd
+  const [walk, setWalk] = useState(false);
+  const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!walk) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setWalk(false);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [walk]);
+  const cut = wallDisplay === 'nere' && !walk ? CUT_HEIGHT : undefined;
   const elev = useMemo(() => floorElevations(house), [house]);
   // Som i Sims: våningarna ovanför den aktiva visas inte
-  const visible = useMemo(() => sortedFloors(house).filter((f) => f.level <= floor.level), [house, floor.level]);
+  // (i gå-läget syns hela huset)
+  const visible = useMemo(() => sortedFloors(house).filter((f) => walk || f.level <= floor.level), [house, floor.level, walk]);
   const top = useMemo(() => sortedFloors(house).at(-1)!, [house]);
   const roof = useMemo(() => roofModel(house), [house]);
   const b = useMemo(() => bounds(house.floors), [house]);
@@ -167,28 +178,33 @@ export default function View3D() {
             y={(elev.get(f.id) ?? 0) * MM}
             active={f.id === floor.id}
             cut={f.id === floor.id ? cut : undefined}
-            fillJoist={f.level < floor.level}
+            fillJoist={f.level < (walk ? top.level : floor.level)}
+            walk={walk}
             stairsBelow={(() => {
               const fb = floorBelow(house, f);
-              return fb ? (fb.stairs ?? []).map((st) => stairGeometry(st, floorToFloor(fb)).corners) : [];
+              return fb ? (fb.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(fb)).parts) : [];
             })()}
             selection={f.id === floor.id ? selection : null}
             show={show}
           />
         ))}
 
-        {roof && show.yttertak && wallDisplay === 'hela' && floor.id === top.id && (
+        {roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id)) && (
           <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
         )}
 
         <CameraRig token={camToken} center={b.center} size={b.size} baseY={baseY} />
-        <OrbitControls
-          makeDefault
-          maxPolarAngle={Math.PI / 2 - 0.05}
-          minDistance={2}
-          maxDistance={120}
-          enableDamping
-        />
+        {world ? (
+          <WalkControls world={world} />
+        ) : (
+          <OrbitControls
+            makeDefault
+            maxPolarAngle={Math.PI / 2 - 0.05}
+            minDistance={2}
+            maxDistance={120}
+            enableDamping
+          />
+        )}
       </Canvas>
 
       <div className="view3d-controls">
@@ -206,9 +222,24 @@ export default function View3D() {
             Väggar nere
           </button>
         </div>
-        <button onClick={resetCamera}>⟲ Kamera</button>
+        {!walk && <button onClick={resetCamera}>⟲ Kamera</button>}
+        <button
+          className={walk ? 'active' : ''}
+          onClick={() => {
+            if (walk) resetCamera();
+            setWalk(!walk);
+          }}
+          title="Gå omkring i huset som en person, i ögonhöjd"
+        >
+          {walk ? '✕ Sluta gå' : '🚶 Gå runt'}
+        </button>
       </div>
-      <div className="view3d-hint">Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera</div>
+      {walk && <WalkJoystick />}
+      <div className="view3d-hint">
+        {walk
+          ? 'W A S D eller pilarna: gå och vrid · dra i bilden: titta runt · Shift: spring · Esc: sluta gå'
+          : 'Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera'}
+      </div>
     </div>
   );
 }
@@ -277,6 +308,7 @@ function FloorGroup({
   stairsBelow,
   selection,
   show,
+  walk,
 }: {
   floor: Floor;
   y: number;
@@ -286,6 +318,7 @@ function FloorGroup({
   stairsBelow: Point[][];
   selection: ReturnType<typeof useStore.getState>['selection'];
   show: Show;
+  walk?: boolean;
 }) {
   const house = useStore((s) => s.house);
   const rooms = useMemo(() => detectRooms(floor), [floor]);
@@ -354,6 +387,7 @@ function FloorGroup({
           holes={stairsBelow}
           floorId={floor.id}
           dim={!active}
+          double={!!walk}
           material={r.tag?.floorMat ? getMaterial(house, r.tag.floorMat) : null}
         />
       ))}
@@ -492,7 +526,9 @@ function RoomFloor({
   floorId,
   dim,
   material,
+  double,
 }: {
+  double?: boolean;
   room: Room;
   selected: boolean;
   holes: Point[][];
@@ -502,23 +538,35 @@ function RoomFloor({
 }) {
   const geo = useMemo(() => {
     const v = (p: Point) => new THREE.Vector2(p.x * MM, -p.y * MM);
-    const shape = new THREE.Shape(room.inner.map(v));
-    // Trapphål från våningen under. En trappa som bara delvis ligger under rummet (t.ex. en L-trappa vars
-    // första lopp står i ett luftrum) får hål där den ligger under rummet.
-    const convex = isConvex(room.inner);
-    const c = room.inner.reduce((s, p) => ({ x: s.x + p.x / room.inner.length, y: s.y + p.y / room.inner.length }), { x: 0, y: 0 });
-    // Krymp rummet en aning så att hålet inte delar kant med golvets ytterkant (det klarar inte trianguleringen)
-    const shrunk = room.inner.map((p) => {
-      const d = Math.hypot(p.x - c.x, p.y - c.y) || 1;
-      return { x: p.x + ((c.x - p.x) * 2) / d, y: p.y + ((c.y - p.y) * 2) / d };
+    // Trapphål från våningen under (trappans konvexa delar). Golvet delas i trianglar, och trappdelarna
+    // dras bort från varje triangel – det fungerar för alla rumsformer och för trappor som bara delvis
+    // ligger under rummet (t.ex. en L-trappa vars första lopp står i ett luftrum).
+    const box = (pts: Point[]) => [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
+    const [rx0, rx1, ry0, ry1] = box(room.inner);
+    const cuts = holes.filter((h) => {
+      const [x0, x1, y0, y1] = box(h);
+      return x1 > rx0 && x0 < rx1 && y1 > ry0 && y0 < ry1;
     });
-    for (const h of holes) {
-      if (h.every((p) => pointInPolygon(p, room.inner))) shape.holes.push(new THREE.Path(h.map(v)));
-      else if (convex) {
-        const part = clipToConvex(h, shrunk);
-        if (part.length) shape.holes.push(new THREE.Path(part.map(v)));
-      }
+    if (cuts.length) {
+      const ccw = polygonArea(room.inner) > 0 ? room.inner : room.inner.slice().reverse();
+      const tris = THREE.ShapeUtils.triangulateShape(ccw.map(v), []);
+      let pieces = tris.map((t) => t.map((i) => ccw[i]));
+      for (const c of cuts) pieces = pieces.flatMap((p) => convexMinus(p, c));
+      const pos: number[] = [];
+      for (const p of pieces)
+        for (let i = 1; i + 1 < p.length; i++) {
+          // Varje triangel ska vända uppåt (rummet kan vara ritat åt båda hållen)
+          let [A, B, C] = [p[0], p[i], p[i + 1]];
+          if ((B.x - A.x) * -(C.y - A.y) - -(B.y - A.y) * (C.x - A.x) < 0) [B, C] = [C, B];
+          for (const q of [A, B, C]) pos.push(q.x * MM, -q.y * MM, 0);
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 2), 2));
+      g.computeVertexNormals();
+      return g;
     }
+    const shape = new THREE.Shape(room.inner.map(v));
     return new THREE.ShapeGeometry(shape);
   }, [room.inner, holes]);
   useEffect(() => () => geo.dispose(), [geo]);
@@ -538,7 +586,11 @@ function RoomFloor({
         s.setSelection({ kind: 'room', at: room.label });
       }}
     >
-      {material && !selected ? <primitive object={threeMaterial(material, { rotation: room.tag?.floorRot })} attach="material" /> : <meshStandardMaterial color={color} roughness={0.85} />}
+      {material && !selected ? (
+        <primitive object={threeMaterial(material, { rotation: room.tag?.floorRot, double })} attach="material" />
+      ) : (
+        <meshStandardMaterial color={color} roughness={0.85} side={double ? THREE.DoubleSide : THREE.FrontSide} />
+      )}
     </mesh>
   );
 }

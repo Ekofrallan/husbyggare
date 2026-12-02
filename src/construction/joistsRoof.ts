@@ -5,7 +5,7 @@ import { buildingFootprint, detectRooms } from '../model/rooms';
 import { stairGeometry, floorToFloor } from '../model/levels';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
-import { clipToConvex, isConvex, pointInPolygon, polygonArea } from '../model/geometry';
+import { pointInPolygon, polygonArea } from '../model/geometry';
 export { buildRoofLayer } from './roofLayer';
 import { COLORS, r1, sv, sv2, type LayerResult, type QtyLine } from './types';
 
@@ -35,13 +35,10 @@ export function buildJoists(house: House): LayerResult {
     const sign = Math.sign(polygonArea(contours[0] ?? []));
     const asHole = (p: Point[]) => (Math.sign(polygonArea(p)) === sign ? p.slice().reverse() : p);
     const voids = detectRooms(above).filter((r) => r.type === 'luftrum').map((r) => asHole(r.inner));
-    // Trapphål: bara den del av trappan som ligger under bjälklaget (en L-trappa kan börja i ett luftrum)
-    const stairHoles = (floor.stairs ?? []).flatMap((s) => {
-      const o = stairGeometry(s, floorToFloor(floor)).outline;
-      if (o.every((p) => contours.some((c) => pointInPolygon(p, c) || distToPoly(p, c) < 5))) return [asHole(o)];
-      if (!contours.every(isConvex)) return [asHole(o)];
-      return contours.map((c) => clipToConvex(o, c)).filter((p) => p.length).map(asHole);
-    });
+    // Trapphål (hela trappan; kantbalkarna nedan läggs bara där det finns bjälklag)
+    const stairHoles = (floor.stairs ?? []).map((s) => asHole(stairGeometry(s, floorToFloor(floor)).outline));
+    const solid = [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)];
+    const inSolid = (p: Point) => solid.filter((c) => pointInPolygon(p, c)).length % 2 === 1 && !voids.some((v) => pointInPolygon(p, v));
     const holes = [...(upper.length ? upperFp.holes : lowerFp.holes), ...voids, ...stairHoles];
     // Husets form med gårdar (jämn/udda-regeln), därefter dras luftrum och trapphål bort var för sig
     const clipPolys = { solid: [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)], cut: [...voids, ...stairHoles] };
@@ -112,14 +109,37 @@ export function buildJoists(house: House): LayerResult {
     }
     // Kantbalk runt hela bjälklaget, i liv med ytterväggens utsida
     let rim = 0;
-    for (const c of [...contours, ...holes.map((h) => h.slice().reverse())]) {
+    const stairEdges = new Set<Point[]>();
+    const rimPolys = [...contours, ...holes.map((h) => {
+      const r = h.slice().reverse();
+      if (stairHoles.includes(h)) stairEdges.add(r);
+      return r;
+    })];
+    for (const c of rimPolys) {
       const isHole = !contours.includes(c);
       c.forEach((p, i) => {
         const nx = c[(i + 1) % c.length];
         const d = Math.hypot(nx.x - p.x, nx.y - p.y);
         if (d < 1) return;
-        // En hålkant som ligger på bjälklagets ytterkant har redan en kantbalk
-        if (isHole && contours.some((k) => distToPoly({ x: (p.x + nx.x) / 2, y: (p.y + nx.y) / 2 }, k) < 5)) return;
+        // Trapphål: kantbalk bara på de delar av kanten som ligger i bjälklaget
+        if (isHole && stairEdges.has(c)) {
+          const n = Math.max(1, Math.ceil(d / 50));
+          const pt = (f: number) => ({ x: p.x + (nx.x - p.x) * f, y: p.y + (nx.y - p.y) * f });
+          const u = { x: (nx.x - p.x) / d, y: (nx.y - p.y) / d };
+          const inw = { x: -u.y, y: u.x };
+          const off = (q: { x: number; y: number }) => ({ x: q.x + inw.x * 22.5, y: q.y + inw.y * 22.5, z: zc });
+          let s0 = -1;
+          for (let k = 0; k <= n; k++) {
+            const inside = k < n && inSolid(pt((k + 0.5) / n));
+            if (inside && s0 < 0) s0 = k / n;
+            if (!inside && s0 >= 0) {
+              res.parts.push({ layer: 'bjalklag', name: 'Kantbalk', color, shape: { t: 'beam', a: off(pt(s0)), b: off(pt(k / n)), across: 45, thick: dim, side: { x: inw.x, y: inw.y, z: 0 } } });
+              rim += d * (k / n - s0);
+              s0 = -1;
+            }
+          }
+          return;
+        }
         const u = { x: (nx.x - p.x) / d, y: (nx.y - p.y) / d };
         const inw = { x: -u.y, y: u.x }; // inåt för moturs polygon
         const off = (pt: { x: number; y: number }) => ({ x: pt.x + inw.x * 22.5, y: pt.y + inw.y * 22.5, z: zc });
