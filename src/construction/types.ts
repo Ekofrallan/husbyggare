@@ -70,6 +70,7 @@ export const COLORS = {
   tra: '#d8b47c',
   traMork: '#b98f55',
   limtra: '#c98f4f',
+  stal: '#6b7480',
   betong: '#b9b8b2',
   eps: '#f2f1e6',
   makadam: '#8f8a80',

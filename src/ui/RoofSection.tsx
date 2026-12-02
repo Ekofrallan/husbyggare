@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { crookedWalls, straightenWalls } from '../model/ops';
-import { junctionMode, ROOF_TYPES, roofModel, roofSettings, TRUSS_TYPES } from '../model/roof';
+import { isBeamTruss, junctionMode, ROOF_TYPES, roofModel, roofSettings, TRUSS_TYPES } from '../model/roof';
 import type { RoofSettings, RoofType, TrussType } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
@@ -63,7 +63,7 @@ export function RoofSection() {
             }}
           >
             <option value="genomgaende">Genomgående takstolar (enklast)</option>
-            <option value="oppen">{r.truss === 'sax' ? 'Öppen vinkel – klippta takstolar' : 'Öppen vinkel – avväxling'}</option>
+            <option value="oppen">{r.truss === 'sax' ? 'Öppen vinkel – klippta takstolar' : isBeamTruss(r.truss) ? 'Öppen vinkel – nockbalkarna möts' : 'Öppen vinkel – avväxling'}</option>
           </select>
         </label>
       )}
@@ -72,7 +72,9 @@ export function RoofSection() {
           {junctionMode(r) === 'oppen'
             ? r.truss === 'sax'
               ? 'Takstolarna i båda flyglarna klipps längs ränndalen, så att det höga lutande innertaket fortsätter in där flyglarna möts.'
-              : 'Huvudtakets takstolar kapas där flygeln ansluter och bärs av dubbla takstolar, nockbalk och ränndalssparrar – utrymmet under taket hänger ihop.'
+              : isBeamTruss(r.truss)
+                ? 'Flygelns nockbalk går in till huvudtaket och takbjälkarna kapas mot ränndalssparrar – det öppna taket fortsätter in i flygeln.'
+                : 'Huvudtakets takstolar kapas där flygeln ansluter och bärs av dubbla takstolar, nockbalk och ränndalssparrar – utrymmet under taket hänger ihop.'
             : 'Huvudtakets takstolar går igenom hela vägen och flygelns tak läggs på med pålagda takstolar. Flygelns innertak slutar mot en vägg vid huvudflygeln.'}
         </p>
       )}
@@ -85,12 +87,64 @@ export function RoofSection() {
           ⇄ Byt hög sida
         </button>
       )}
+      {r.type !== 'platt' && <RidgeDirections />}
       <RoofCheck />
       <p className="note">
         Hus med L-, U- eller O-form får tak per flygel som möts i kilrännor. För en innergård: markera rummet i mitten
         som typen "Innergård / ute".
       </p>
     </>
+  );
+}
+
+/** Nockriktning per flygel: automatiskt längs flygelns långsida, eller vald */
+function RidgeDirections() {
+  const house = useStore((s) => s.house);
+  const model = useMemo(() => roofModel(house), [house]);
+  if (!model) return null;
+  const wings = model.wings.filter((w) => !w.lean);
+  if (!wings.length) return null;
+  const r = roofSettings(house);
+  const setDir = (key: { x: number; y: number }, alongX: boolean | null) =>
+    useStore.getState().applyHouse((h) => {
+      const s = roofSettings(h);
+      const near = (p: { x: number; y: number }) => Math.hypot(p.x - key.x, p.y - key.y) < 600;
+      const ridges = (s.ridges ?? []).filter((x) => !near(x.at));
+      if (alongX !== null) ridges.push({ at: { x: Math.round(key.x), y: Math.round(key.y) }, alongX });
+      return { ...h, roof: { ...s, ridges } };
+    });
+  const m = (v: number) => (v / 1000).toFixed(1).replace('.', ',');
+  return (
+    <div className="field">
+      <span>{r.type === 'pulpet' ? 'Takfallets riktning' : 'Nockens riktning'}</span>
+      {wings.map((w, i) => {
+        const dx = w.rect.maxX - w.rect.minX;
+        const dy = w.rect.maxY - w.rect.minY;
+        return (
+          <div key={i} className="row wrap" style={{ alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <small style={{ flex: '1 1 100%' }}>
+              {wings.length > 1 ? `Flygel ${i + 1} – ` : ''}
+              {m(dx)} × {m(dy)} m{model.wings.some((x) => x.floorName !== w.floorName) ? `, ${w.floorName.toLowerCase()}` : ''}
+              {w.ridgeSet ? '' : ' (automatisk)'}
+            </small>
+            <button className={w.alongX ? 'active' : ''} onClick={() => setDir(w.key, true)} title="Nocken går vänster–höger i ritningen">
+              ↔ Vänster–höger
+            </button>
+            <button className={!w.alongX ? 'active' : ''} onClick={() => setDir(w.key, false)} title="Nocken går upp–ner i ritningen">
+              ↕ Upp–ner
+            </button>
+            {w.ridgeSet && (
+              <button onClick={() => setDir(w.key, null)} title="Låt appen välja (längs flygelns långsida)">
+                Auto
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <p className="note">
+        Automatiskt går nocken längs flygelns långsida. Vänder du den blir gavlarna på långsidorna och nocken högre.
+      </p>
+    </div>
   );
 }
 

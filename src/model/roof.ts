@@ -18,7 +18,20 @@ export const TRUSS_TYPES: { id: TrussType; label: string; hint: string }[] = [
   { id: 'fackverk', label: 'Fackverk (kall vind)', hint: 'Standard. Platt innertak, isolering på vindsbjälklaget.' },
   { id: 'sax', label: 'Saxtakstol (högt i tak)', hint: 'Lutande innertak – rymligt och ljust, t.ex. i vardagsrum.' },
   { id: 'vind', label: 'Inredningsbar vind', hint: 'Ger plats för rum på vinden. Kräver brant tak, ca 38° eller mer.' },
+  {
+    id: 'limtra',
+    label: 'Limträbalk (öppet till nock)',
+    hint: 'Bärande nockbalk i limträ med takbjälkar c/c 600 – helt öppet upp till nocken utan dragband eller takstolar. Nockbalken vilar på pelare i gavlarna, och vid långa spann även på en pelare inne i rummet.',
+  },
+  {
+    id: 'stal',
+    label: 'Stålbalk (öppet till nock)',
+    hint: 'Nockbalk i stål (HEB) med takbjälkar c/c 600 – helt öppet upp till nocken. Klarar längre spann och blir lägre än limträ, men ska brandskyddas (målas eller kläs in).',
+  },
 ];
+
+/** Takstolar med bärande nockbalk – inga takstolar, bara takbjälkar */
+export const isBeamTruss = (t: TrussType) => t === 'limtra' || t === 'stal';
 
 export const DEFAULT_ROOF: RoofSettings = { type: 'sadel', pitch: 27, overhang: 500, truss: 'fackverk' };
 export const roofSettings = (h: House): RoofSettings => ({ ...DEFAULT_ROOF, ...h.roof });
@@ -43,6 +56,12 @@ export interface Wing {
   eave: number;
   /** Våningen flygeln sitter på */
   floorName: string;
+  /** Golvnivå för våningen flygeln sitter på (mm) – där pelare står */
+  base: number;
+  /** Flygelns mittpunkt innan den kortats vid vinklar – används för egen nockriktning */
+  key: Point;
+  /** Nockriktningen är vald av användaren */
+  ridgeSet?: boolean;
   /** Vilken flygel änden går in i (vid kilrännorna) */
   joinedTo: [Wing | null, Wing | null];
   /**
@@ -278,7 +297,25 @@ export function roofModel(house: House): RoofModel | null {
     }
     simplified ||= r.simplified;
     const eave = (elev.get(f.id) ?? 0) + floorHeight(f);
-    const base: Wing[] = r.rects.map((rect) => ({ rect, alongX: rect.maxX - rect.minX >= rect.maxY - rect.minY, cut: [false, false] as [boolean, boolean], eave, floorName: f.name, joinedTo: [null, null] as [Wing | null, Wing | null] }));
+    const base: Wing[] = r.rects.map((rect) => ({
+      rect,
+      alongX: rect.maxX - rect.minX >= rect.maxY - rect.minY,
+      cut: [false, false] as [boolean, boolean],
+      eave,
+      floorName: f.name,
+      base: elev.get(f.id) ?? 0,
+      key: { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 },
+      joinedTo: [null, null] as [Wing | null, Wing | null],
+    }));
+    // Egen nockriktning: gäller den flygel vars mitt ligger närmast den sparade punkten (och som innehåller den)
+    for (const ov of s.ridges ?? []) {
+      const cands = base.filter((w) => ov.at.x >= w.rect.minX && ov.at.x <= w.rect.maxX && ov.at.y >= w.rect.minY && ov.at.y <= w.rect.maxY);
+      const best = cands.sort((a, b) => Math.hypot(a.key.x - ov.at.x, a.key.y - ov.at.y) - Math.hypot(b.key.x - ov.at.x, b.key.y - ov.at.y))[0];
+      if (best) {
+        best.alongX = ov.alongX;
+        best.ridgeSet = true;
+      }
+    }
     // Delar som ligger an mot en vägg på våningen ovanför ska aldrig luta in mot den fasaden
     if (higher.length && s.type !== 'platt') {
       const upperElev = elev.get(floors[i + 1].id) ?? eave;

@@ -99,7 +99,7 @@ export interface RoomTag {
 }
 
 export type RoofType = 'sadel' | 'valm' | 'pulpet' | 'platt';
-export type TrussType = 'fackverk' | 'sax' | 'vind';
+export type TrussType = 'fackverk' | 'sax' | 'vind' | 'limtra' | 'stal';
 
 export interface RoofSettings {
   type: RoofType;
@@ -115,6 +115,8 @@ export interface RoofSettings {
    * får pålagda takstolar) eller öppen (avväxling så att utrymmet under taket hänger ihop).
    */
   junction?: 'genomgaende' | 'oppen';
+  /** Egen nockriktning per flygel: at = flygelns mittpunkt, alongX = nocken går vänster–höger i planen */
+  ridges?: { at: Point; alongX: boolean }[];
 }
 
 export type VentSystem = 'ftx' | 'f';

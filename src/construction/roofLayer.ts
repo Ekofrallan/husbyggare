@@ -3,7 +3,7 @@ import { getMaterial } from '../model/materials';
 import { polygonArea } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
-import { junctionMode, polyArea3, roofModel, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
+import { isBeamTruss, junctionMode, polyArea3, roofModel, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
 
@@ -21,8 +21,25 @@ export function buildRoofLayer(house: House): LayerResult {
   const truss = s.type === 'sadel' || s.type === 'valm' ? s.truss : 'fackverk';
   // Öppen vinkel (avväxling) bara om man valt det – annars går huvudtakets takstolar igenom
   const openJunction = truss !== 'fackverk' && junctionMode(s) === 'oppen';
+  const beam = isBeamTruss(truss) && (s.type === 'sadel' || s.type === 'valm');
   const trussName =
-    s.type === 'pulpet' ? 'Pulpettakstol' : s.type === 'platt' ? 'Takbalk (I-balk 400)' : truss === 'sax' ? 'Saxtakstol' : truss === 'vind' ? 'Vindstakstol (inredningsbar vind)' : 'Fackverkstakstol';
+    s.type === 'pulpet'
+      ? 'Pulpettakstol'
+      : s.type === 'platt'
+        ? 'Takbalk (I-balk 400)'
+        : beam
+          ? 'Takbjälke (sparre) c/c 600 på nockbalk'
+          : truss === 'sax'
+            ? 'Saxtakstol'
+            : truss === 'vind'
+              ? 'Vindstakstol (inredningsbar vind)'
+              : 'Fackverkstakstol';
+  // Bärande nockbalkar och pelare (limträ eller stål)
+  const ridgeBeams: { name: string; len: number }[] = [];
+  let posts = 0;
+  let midPosts = 0;
+  let maxBeamSpan = 0;
+  let maxRafter = 0;
   const add = (name: string, a: P3, b: P3, d: number, side: Point, color = COLORS.tra) =>
     res.parts.push({ layer: 'tak', name, color, shape: { t: 'beam', a, b, across: 45, thick: d, side: { x: side.x, y: side.y, z: 0 } } } as CPart);
 
@@ -135,9 +152,66 @@ export function buildRoofLayer(house: House): LayerResult {
     }
     spans.push(W);
     const topAt = (ac: number) => H + half * tan - Math.abs(ac) * tan;
+    // ---------- Bärande nockbalk (limträ/stål) med takbjälkar ----------
+    let rafterD = 220;
+    let beamW = 0;
+    if (beam) {
+      const ridgeZ = H + half * tan;
+      const rlB = s.type === 'valm' ? Math.max(0, L / 2 - half) : L / 2;
+      const len = 2 * rlB;
+      const maxSpan = truss === 'stal' ? 10000 : 8000;
+      const nSp = Math.max(1, Math.ceil(len / maxSpan));
+      const span = len / nSp;
+      maxBeamSpan = Math.max(maxBeamSpan, span);
+      let h: number;
+      let name: string;
+      if (truss === 'stal') {
+        const sizes = [160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 400];
+        h = sizes.find((x) => x >= span / 25) ?? 400;
+        beamW = Math.min(300, h);
+        name = `Nockbalk stål HEB ${h}`;
+      } else {
+        h = Math.min(765, Math.max(315, Math.ceil(span / 17 / 45) * 45));
+        beamW = h > 500 ? 165 : 115;
+        name = `Nockbalk limträ GL30c ${beamW} × ${h}`;
+      }
+      rafterD = half > 5000 ? 315 : half > 4000 ? 245 : 220;
+      maxRafter = Math.max(maxRafter, half);
+      if (len > 50) {
+        res.parts.push({
+          layer: 'tak',
+          name,
+          color: truss === 'stal' ? COLORS.stal : COLORS.limtra,
+          shape: { t: 'beam', a: P(-rlB, 0, ridgeZ - h / 2), b: P(rlB, 0, ridgeZ - h / 2), across: beamW, thick: h, side: { x: c.x, y: c.y, z: 0 } },
+        } as CPart);
+        ridgeBeams.push({ name, len });
+        // Pelare: i gavlarna (inte där flygeln går in i en annan flygel) och mellan spannen
+        const pz0 = wing.base;
+        const pz1 = ridgeZ - h;
+        const pw = truss === 'stal' ? 120 : 140;
+        const pillar = (al: number, nm: string) =>
+          res.parts.push({
+            layer: 'tak',
+            name: nm,
+            color: truss === 'stal' ? COLORS.stal : COLORS.limtra,
+            shape: { t: 'beam', a: P(al, 0, pz0), b: P(al, 0, pz1), across: pw, thick: pw, side: { x: c.x, y: c.y, z: 0 } },
+          } as CPart);
+        for (const e of [0, 1] as const) {
+          if (wing.cut[e]) continue;
+          const al = (e === 0 ? -1 : 1) * (rlB - (s.type === 'sadel' ? 150 : 0));
+          pillar(al, truss === 'stal' ? 'Pelare stål VKR 120 (i gavel)' : 'Pelare limträ 140 × 140 (i gavel)');
+          posts++;
+        }
+        for (let k = 1; k < nSp; k++) {
+          pillar(-rlB + k * span, truss === 'stal' ? 'Mittpelare stål VKR 120' : 'Mittpelare limträ 140 × 140');
+          posts++;
+          midPosts++;
+        }
+      }
+    }
     // Takstolarnas läge längs flygeln (valmat tak: bara där nocken går)
     const rl = s.type === 'valm' ? Math.max(0, L / 2 - half) : L / 2 - 22.5;
-    const cc = s.type === 'platt' ? 600 : 1200;
+    const cc = s.type === 'platt' || beam ? 600 : 1200;
     const n = Math.max(s.type === 'valm' && rl === 0 ? 1 : 2, Math.ceil((2 * rl) / cc) + 1);
     for (let i = 0; i < n; i++) {
       const t = n === 1 ? 0 : -rl + (i * 2 * rl) / (n - 1);
@@ -168,6 +242,14 @@ export function buildRoofLayer(house: House): LayerResult {
       }
       // Öppen vind/saxtakstol vid en vinkel: takstolen kortas av på den sida där flygeln ansluter
       const opening = openJunction ? (openings.get(wing) ?? []).find((op) => Math.abs(t - op.tc) < op.halfB) : undefined;
+      if (beam) {
+        // Takbjälkar från hammarbandet upp till nockbalken – på den sida där en flygel ansluter tar kortsparrarna över
+        const ridgeZ = H + half * tan;
+        for (const sg of opening ? [-opening.side] : [-1, 1])
+          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * (half + o), H - o * tan), P(t, (sg * beamW) / 2, ridgeZ - (beamW / 2) * tan), rafterD, a);
+        if (opening) cut++;
+        continue;
+      }
       if (opening && truss === 'sax') {
         // Saxtakstol: klipps längs ränndalen så att flygelns höga innertak fortsätter in
         cut++;
@@ -281,11 +363,14 @@ export function buildRoofLayer(house: House): LayerResult {
         const tEdge = op.tc + sg * (op.halfB + 45);
         // Där öppningen går ända ut till gaveln bär gavelväggen – ingen extra takstol behövs
         if (Math.abs(tEdge) > fa.L / 2 - 200) continue;
-        openTruss(fa.P, fa.a, tEdge, halfA, H, 0, 'Bärande takstol (dubbel)', COLORS.limtra);
+        if (beam) {
+          // Med nockbalk: dubbla takbjälkar på var sida om öppningen
+          add('Dubbel takbjälke (avväxling) 90×245', fa.P(tEdge, op.side * (halfA + o), H - o * tan), fa.P(tEdge, 0, H + halfA * tan), 245, fa.a, COLORS.limtra);
+        } else openTruss(fa.P, fa.a, tEdge, halfA, H, 0, 'Bärande takstol (dubbel)', COLORS.limtra);
         girders++;
       }
-      // Nockbalk från flygeln in till huvudtakets takfall
-      add('Nockbalk limträ 90×315', fb.P(alW + dirIn * 600, 0, ridgeB - 160), fb.P(al(meet), 0, ridgeB - 160), 315, fb.c, COLORS.limtra);
+      // Nockbalk från flygeln in till huvudtakets takfall (finns redan när taket har bärande nockbalkar)
+      if (!beam) add('Nockbalk limträ 90×315', fb.P(alW + dirIn * 600, 0, ridgeB - 160), fb.P(al(meet), 0, ridgeB - 160), 315, fb.c, COLORS.limtra);
       // Ränndalssparrar från de inre hörnen upp till nocken
       for (const sg of [-1, 1]) {
         add('Ränndalssparre limträ 90×270', fb.P(alW, sg * halfB, H), fb.P(al(meet), 0, ridgeB), 270, { x: fb.a.x * dirIn, y: fb.a.y * dirIn }, COLORS.limtra);
@@ -310,7 +395,7 @@ export function buildRoofLayer(house: House): LayerResult {
       // Nockbalk längs huvudtakets nock i öppningen – bär kortsparrarna och de avkortade takstolarnas toppar
       const t0 = Math.max(op.tc - op.halfB - 45, -fa.L / 2);
       const t1 = Math.min(op.tc + op.halfB + 45, fa.L / 2);
-      add('Nockbalk limträ 90×315 (huvudtak)', fa.P(t0, 0, ridgeA - 160), fa.P(t1, 0, ridgeA - 160), 315, fa.c, COLORS.limtra);
+      if (!beam) add('Nockbalk limträ 90×315 (huvudtak)', fa.P(t0, 0, ridgeA - 160), fa.P(t1, 0, ridgeA - 160), 315, fa.c, COLORS.limtra);
     }
   }
 
@@ -326,19 +411,28 @@ export function buildRoofLayer(house: House): LayerResult {
   const papp = !!mat?.id.includes('papp') || s.type === 'platt';
   const maxSpan = Math.max(...spans);
 
-  q('Takstolar', `${trussName}${s.type !== 'platt' ? `, lutning ${s.pitch}°` : ''}`, 'st', count, `Spännvidd upp till ${sv2(maxSpan / 1000)} m – beställs från takstolsfabrik`);
+  if (beam) {
+    q('Takstolar', `${trussName}, lutning ${s.pitch}°`, 'st', count * 2, 'Två per läge (en på var sida om nocken)');
+    const byName = new Map<string, number>();
+    for (const b of ridgeBeams) byName.set(b.name, (byName.get(b.name) ?? 0) + b.len);
+    for (const [nm, len] of byName) q('Takstolar', nm, 'm', len / 1000, `Längsta fria spann ${sv2(maxBeamSpan / 1000)} m – dimensioneras av konstruktör`);
+    if (posts) q('Takstolar', truss === 'stal' ? 'Pelare stål VKR 120 med fotplåt' : 'Pelare limträ 140 × 140', 'st', posts, midPosts ? `varav ${midPosts} inne i rummet` : 'I gavlarna');
+    q('Takstolar', 'Sparrfästen (vinkelbeslag) mot nockbalk och hammarband', 'st', count * 4);
+  } else
+    q('Takstolar', `${trussName}${s.type !== 'platt' ? `, lutning ${s.pitch}°` : ''}`, 'st', count, `Spännvidd upp till ${sv2(maxSpan / 1000)} m – beställs från takstolsfabrik`);
   if (leanCount) q('Takstolar', `Pulpettakstolar för lägre del mot fasad, lutning ${[...leanPitches].join('/')}°`, 'st', leanCount, 'Högsidan fästs mot fasaden på våningen ovanför');
-  if (cut) q('Takstolar', truss === 'sax' ? 'Klippta saxtakstolar vid vinkeln (följer ränndalen)' : 'Avkortade takstolar vid vinkeln (ena sidan)', 'st', cut, truss === 'sax' ? 'Specialtillverkas av takstolsfabriken' : 'Ingår i antalet ovan');
-  if (girders) q('Takstolar', 'Bärande takstol (dubbel) vid vinkeln', 'st', girders, 'Bär avväxlingen – dimensioneras av tillverkaren');
+  if (cut && beam) q('Takstolar', 'Avkortade takbjälkar vid vinkeln (ena sidan)', 'st', cut, 'Ingår i antalet ovan');
+  else if (cut) q('Takstolar', truss === 'sax' ? 'Klippta saxtakstolar vid vinkeln (följer ränndalen)' : 'Avkortade takstolar vid vinkeln (ena sidan)', 'st', cut, truss === 'sax' ? 'Specialtillverkas av takstolsfabriken' : 'Ingår i antalet ovan');
+  if (girders) q('Takstolar', beam ? 'Dubbel takbjälke (avväxling) vid vinkeln' : 'Bärande takstol (dubbel) vid vinkeln', 'st', girders, beam ? 'Dimensioneras av konstruktör' : 'Bär avväxlingen – dimensioneras av tillverkaren');
   if (valleyRafters) q('Takstolar', 'Ränndalssparre limträ 90 × 270', 'st', valleyRafters, 'Dimensioneras av konstruktör');
   if (ceilingValleys) q('Takstolar', 'Ränndalsbalk i innertaket limträ 90 × 225', 'st', ceilingValleys, 'Där de lutande innertaken möts – dimensioneras av konstruktör');
-  if (valleyRafters && truss !== 'sax') q('Takstolar', 'Nockbalk limträ 90 × 315 (flygelns nock in i huvudtaket + huvudtakets nock i öppningen)', 'st', valleyRafters);
+  if (valleyRafters && truss !== 'sax' && !beam) q('Takstolar', 'Nockbalk limträ 90 × 315 (flygelns nock in i huvudtaket + huvudtakets nock i öppningen)', 'st', valleyRafters);
   if (jacks) q('Takstolar', 'Kortsparrar 45 × 195 vid vinkeln', 'st', jacks);
   if (laidOn) q('Takstolar', 'Pålagda takstolar (ränndalssats)', 'st', laidOn, 'Läggs ovanpå huvudtakets råspont');
   if (s.type === 'valm') q('Takstolar', 'Valmsparrar och kortsparrar (valmade ändar)', 'st', roof.wings.length * 4, 'Plus kortsparrar c/c 600 mot valmsparrarna');
   if (valleys) q('Takstolar', 'Kilrännor: ränndalsbräda + pålagda sparrar', 'st', valleys, 'Där takytor möts i en inåtgående vinkel');
   q('Takstolar', 'Vindavstyvning/stagning', 'm', roof.wings.reduce((sum, w) => sum + wingFrame(w).L, 0) / 1000 * 3);
-  q('Takstolar', 'Takstolsbeslag mot hammarband', 'st', count * 2);
+  if (!beam) q('Takstolar', 'Takstolsbeslag mot hammarband', 'st', count * 2);
   q('Yttertak', s.type === 'platt' ? 'Takskiva/plywood 22 mm' : 'Råspont 22 mm (eller plywood)', 'm²', A * 1.05);
   if (s.type === 'platt') {
     q('Yttertak', 'Isolering ovanpå (varmtak), cellplast/stenull 300 mm med fall', 'm²', A);
@@ -368,14 +462,16 @@ export function buildRoofLayer(house: House): LayerResult {
     q('Isolering', 'Lösull 450 mm på vindsbjälklaget', 'm³', footprint * 0.45 * 1.1);
     q('Isolering', 'Ångspärr + glespanel + gips i tak', 'm²', footprint);
   } else {
-    q('Isolering', `Mineralull 400 mm i ${truss === 'sax' ? 'snedtak' : 'snedtak, knäväggar och hanbjälkslag'}`, 'm²', A * 0.9);
+    q('Isolering', `Mineralull 400 mm i ${truss === 'sax' || beam ? 'snedtak' : 'snedtak, knäväggar och hanbjälkslag'}`, 'm²', A * 0.9);
     q('Isolering', 'Ångspärr + glespanel + gips (lutande tak)', 'm²', A * 0.9);
   }
   q('Säkerhet', 'Takstege, glidskydd och nockräcke', 'st', s.type === 'platt' ? 0 : 1, 'Krav för sotning och underhåll');
 
   // ---------- Texter ----------
   const typeLabel = { sadel: 'Sadeltak', valm: 'Valmat tak', pulpet: 'Pulpettak', platt: 'Platt tak' }[s.type];
-  res.summary = `${typeLabel}, ${count} ${s.type === 'platt' ? 'takbalkar' : 'takstolar'}, ${sv(A)} m²${roof.wings.length > 1 ? `, ${roof.wings.length} flyglar` : ''}`;
+  res.summary = beam
+    ? `${typeLabel} med nockbalk i ${truss === 'stal' ? 'stål' : 'limträ'}, ${count * 2} takbjälkar, ${sv(A)} m²${roof.wings.length > 1 ? `, ${roof.wings.length} flyglar` : ''}`
+    : `${typeLabel}, ${count} ${s.type === 'platt' ? 'takbalkar' : 'takstolar'}, ${sv(A)} m²${roof.wings.length > 1 ? `, ${roof.wings.length} flyglar` : ''}`;
   res.steps =
     s.type === 'platt'
       ? [
@@ -384,7 +480,18 @@ export function buildRoofLayer(house: House): LayerResult {
           'Tätskikt i två lager med noggranna uppvik vid takkanter och genomföringar.',
           'Takbrunnar, bräddavlopp och plåtarbeten vid takkanten.',
         ]
-      : [
+      : beam
+        ? [
+            `Pelarna i gavlarna${midPosts ? ' och mitt i rummet' : ''} reses och förankras i grunden/bjälklaget.`,
+            `Nockbalken i ${truss === 'stal' ? 'stål' : 'limträ'} lyfts upp med kran och fästs på pelarna.`,
+            'Takbjälkarna läggs c/c 600 från hammarbandet upp till nockbalken och fästs med beslag i båda ändar.',
+            'Råspont och underlagspapp – nu är huset tätt uppifrån.',
+            'Ströläkt och bärläkt, sedan takpannor eller plåt.',
+            'Hängrännor, stuprör, vindskivor och plåtdetaljer.',
+            'Inifrån: isolering mellan takbjälkarna med luftspalt, ångspärr, glespanel och panel eller gips upp till nocken.',
+            truss === 'stal' ? 'Stålbalken brandskyddas (brandskyddsfärg eller inklädnad) och kan målas i valfri kulör.' : 'Limträbalken kan lämnas synlig – oljas eller laseras.',
+          ]
+        : [
           'Takstolarna levereras färdiga och lyfts upp på hammarbandet – en flygel i taget.',
           s.type === 'valm' ? 'Valmsparrar och kortsparrar byggs vid de valmade ändarna.' : 'Takstolarna placeras c/c 1200 och förankras med beslag; vindavstyvning direkt.',
           valleys ? 'Där flyglarna möts byggs kilrännor med ränndalsbräda och pålagda sparrar.' : 'Gavelspetsar kläs med panel.',
@@ -395,7 +502,14 @@ export function buildRoofLayer(house: House): LayerResult {
           truss === 'fackverk' ? 'Inifrån: ångspärr, glespanel och gips i taket, lösull blåses in på vinden.' : 'Inifrån: isolering mellan takstolarna, ångspärr, glespanel och gips följer takets lutning.',
         ];
   res.notes.push({ level: 'info', text: TRUSS_TYPES.find((t) => t.id === truss)?.hint ?? '' });
-  res.notes.push({ level: 'info', text: 'Takstolarna dimensioneras av tillverkaren för husets snözon och vindlast – ange orten vid beställning.' });
+  res.notes.push({
+    level: 'info',
+    text: beam
+      ? 'Nockbalk, pelare och takbjälkar dimensioneras av konstruktör för husets snözon och vindlast – måtten här är en första uppskattning.'
+      : 'Takstolarna dimensioneras av tillverkaren för husets snözon och vindlast – ange orten vid beställning.',
+  });
+  if (beam && maxRafter > 5000)
+    res.notes.push({ level: 'warn', text: `Takbjälkarna spänner ${sv2(maxRafter / 1000)} m från vägg till nock – det kräver limträbjälkar (ca 66 × 315) eller en mellanbalk (åsbalk) på vardera sidan. Låt konstruktör välja.` });
   if (truss === 'fackverk' && s.type !== 'platt') res.notes.push({ level: 'info', text: 'Vinden ska ventileras (luftspalt vid takfoten och nock/gavelventiler) för att undvika fukt och mögel.' });
   if (truss !== 'fackverk' && s.type !== 'platt') res.notes.push({ level: 'info', text: 'Vid lutande innertak behövs en luftspalt mellan isolering och råspont (t.ex. 45 mm) för att ventilera bort fukt.' });
   if (junctions.length && (s.type === 'sadel' || s.type === 'valm')) {
@@ -403,6 +517,8 @@ export function buildRoofLayer(house: House): LayerResult {
       res.notes.push({ level: 'info', text: `Vid vinkeln går huvudtakets takstolar igenom. Flygelns tak fortsätter in med pålagda takstolar (ränndalssats) som läggs ovanpå huvudtaket – enkelt och billigt${truss === 'fackverk' ? ', men vindarna hänger inte ihop' : '. Det lutande innertaket i flygeln slutar mot en vägg där flyglarna möts'}. Vill du ha öppet mellan flyglarna: välj "Öppen vinkel" under Tak.` });
     else if (truss === 'sax')
       res.notes.push({ level: 'info', text: 'Vid vinkeln klipps saxtakstolarna längs ränndalarna, så att flygelns höga lutande innertak fortsätter in och möter huvudtakets innertak i en vinkel. Klippta takstolar vilar på ränndalssparrar och ränndalsbalkar i limträ, och bärande dubbla takstolar står på var sida om öppningen. Takstolsfabriken tillverkar de klippta takstolarna och konstruktören dimensionerar limträet.' });
+    else if (beam)
+      res.notes.push({ level: 'info', text: 'Vid vinkeln går flygelns nockbalk in till huvudtaket. Huvudtakets takbjälkar kapas där flygeln ansluter och bärs av dubbla takbjälkar på var sida om öppningen och ränndalssparrar i limträ; kortsparrar går från ränndalen upp till nockbalkarna. Det öppna taket fortsätter in i flygeln. Konstruktören dimensionerar avväxlingen och var nockbalkarna möts.' });
     else
       res.notes.push({ level: 'info', text: 'Vid vinkeln avväxlas takstolarna så att vinden i flyglarna hänger ihop: bärande dubbla takstolar på var sida om öppningen, avkortade takstolar mellan dem, och ränndalssparrar och nockbalkar i limträ. Kortsparrarna går från ränndalen upp till nocken – i flygeln mot flygelns nockbalk, i huvudtaket mot huvudtakets nockbalk. Konstruktören dimensionerar avväxlingen.' });
   }
@@ -410,6 +526,14 @@ export function buildRoofLayer(house: House): LayerResult {
     res.notes.push({ level: 'info', text: `Delar med en våning som ligger mot en vägg på våningen ovanför får pulpettak som lutar bort från fasaden (${[...leanPitches].join('/')}°). Högsidan hålls under fönstren ovanför och ansluts mot fasaden med en anslutningsplåt – vattnet rinner bort från huset.` });
   if (leanCount && !metal && !papp && Math.min(...leanPitches) < 14)
     res.notes.push({ level: 'warn', text: `Pulpettaket över den lägre delen blir bara ${Math.min(...leanPitches)}° för att hålla sig under fönstren ovanför. Takpannor kräver oftast minst 14–22° – välj plåt eller papp där, eller gör den delen grundare.` });
+  if (beam) {
+    res.notes.push({
+      level: 'info',
+      text: 'Med en bärande nockbalk bär balken takets ena halva och väggarna den andra – därför behövs inga dragband eller hanbjälkar och taket blir helt öppet upp till nocken. Pelarna i gavlarna (och ev. mitt i rummet) för ner lasten till grunden, som ska förstärkas under dem.',
+    });
+    if (midPosts)
+      res.notes.push({ level: 'warn', text: `Nockbalken spänner längre än ca ${truss === 'stal' ? 10 : 8} m och behöver ${midPosts} mittpelare inne i rummet. Vill du slippa pelare: välj stålbalk, gör en bärande innervägg under nocken eller låt konstruktör dimensionera en kraftigare balk.` });
+  }
   if (truss === 'vind') {
     if (s.pitch < 38) res.notes.push({ level: 'warn', text: `Med ${s.pitch}° lutning blir vinden låg. Inredningsbar vind brukar kräva minst 38–45°.` });
     res.notes.push({ level: 'info', text: `Golvyta på vinden där takhöjden är minst 1,9 m: ca ${sv(usableAttic / 1e6)} m².` });
@@ -417,7 +541,7 @@ export function buildRoofLayer(house: House): LayerResult {
   if (s.type === 'platt') res.notes.push({ level: 'warn', text: 'Platta tak är känsliga för läckage – tätskikt, fall och takbrunnar måste utföras noggrant och kontrolleras regelbundet.' });
   if (s.type === 'pulpet' && s.pitch < 6) res.notes.push({ level: 'warn', text: 'Takpannor kräver normalt minst ca 14–22° lutning. Vid låg lutning: välj plåt eller papp.' });
   if (!metal && !papp && s.pitch < 14 && s.type !== 'platt') res.notes.push({ level: 'warn', text: `Takpannor på ${s.pitch}° är för flackt – de flesta pannor kräver minst 14–22°. Välj plåt eller papp, eller öka lutningen.` });
-  if (maxSpan > 12000 && s.type !== 'platt') res.notes.push({ level: 'warn', text: `Spännvidden ${sv2(maxSpan / 1000)} m är stor – kontrollera med takstolstillverkaren eller planera en bärande innervägg.` });
+  if (maxSpan > 12000 && s.type !== 'platt' && !beam) res.notes.push({ level: 'warn', text: `Spännvidden ${sv2(maxSpan / 1000)} m är stor – kontrollera med takstolstillverkaren eller planera en bärande innervägg.` });
   if (roof.simplified) res.notes.push({ level: 'warn', text: 'Huset har sneda ytterväggar – taket är förenklat till en rektangel runt huset.' });
   if (fp.holes.length) res.notes.push({ level: 'info', text: 'Innergården får inget tak. Tänk på avvattningen mot gården – den behöver egna stuprör och dagvattenbrunn.' });
   return res;
