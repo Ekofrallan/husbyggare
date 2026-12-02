@@ -175,15 +175,21 @@ export function WalkControls({ world }: { world: WalkWorld }) {
       const t = e.target as HTMLElement | null;
       return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
     };
+    // Medan man går tar gå-läget alla tangenter (utom Esc), så att ritverktygets kortkommandon
+    // (W = vägg, D = dörr …) inte slår till. Lyssnar i fångstfasen, alltså före ritverktyget.
     const down = (e: KeyboardEvent) => {
-      if (typing(e)) return;
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (typing(e) || e.key === 'Escape' || e.ctrlKey || e.metaKey) return;
+      e.stopPropagation();
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       keys.current.add(e.code);
     };
-    const up = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const up = (e: KeyboardEvent) => {
+      keys.current.delete(e.code);
+      if (!typing(e) && e.key !== 'Escape') e.stopPropagation();
+    };
     const blur = () => keys.current.clear();
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
 
     // Titta runt: dra med musen (eller fingret) i bilden
@@ -207,8 +213,8 @@ export function WalkControls({ world }: { world: WalkWorld }) {
     window.addEventListener('pointerup', pu);
     el.style.cursor = 'grab';
     return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
       window.removeEventListener('blur', blur);
       el.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);
