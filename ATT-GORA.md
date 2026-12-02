@@ -31,6 +31,18 @@ flyttas in i `PLAN.md`.
       klimatskalet och Atemp och ligga på husets isolerade platta, till skillnad från den ouppvärmda
       Carport/garage.
 
+### Dörrar
+- [ ] **Infälld skjutdörr: komplettera.** Den finns redan (Dörr → Skjutdörr → modell "Inbyggd i väggen (pocket)")
+      och syns i 2D och 3D, men skjutdörrskassetten saknas i stommen och i materiallistan. Väggen behöver vara minst
+      ca 95 mm och fri från el och rör där dörrbladet går in.
+
+### 3D
+- [ ] **Gå omkring i huset som en person (förstapersonsvy).** Ett nytt kameraläge i ögonhöjd, ca 1,6 m:
+      - Gå med W/A/S/D eller piltangenterna och titta runt med musen.
+      - Man kan inte gå genom väggar, och man går upp och ner i trapporna.
+      - En knapp i 3D-vyn växlar mellan vanlig vy och gå-läge.
+      - På telefon och surfplatta styr man med en joystick på skärmen.
+
 ### Gränssnitt
 - [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
   - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).
@@ -66,7 +78,6 @@ flyttas in i `PLAN.md`.
 - [ ] Sektion genom huset på ritningarna.
 - [ ] Invändiga mått (rumsmått) på ritningarna.
 - [ ] Välja var norr är.
-- [ ] Gå-runt-läge (förstapersonsvy) i 3D.
 - [ ] Spiraltrappor.
 - [ ] Rumsetiketten kan hamna ovanpå trappan.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
