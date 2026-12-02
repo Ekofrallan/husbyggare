@@ -22,6 +22,15 @@ flyttas in i `PLAN.md`.
   - Badrum: kommod med handfat mot väggen, och WC med rätt fritt utrymme runt sig (tillgänglighet).
 - [ ] **Stanna kvar i möbelmenyn efter att en möbel placerats**, så att man kan ställa ut flera i rad utan att välja om.
 
+### Rum
+- [ ] **Dela upp ett rum i zoner med olika rumstyper**, till exempel kök och vardagsrum i en öppen planlösning.
+      Zongränsen kan ritas som en osynlig linje (en "väggtyp" som inte syns i 3D) eller som ett område i rummet.
+      Varje zon får sin egen typ, area, golv och sina egna regler för el, VA och ventilation, till exempel frånluft
+      i köksdelen. Rummet syns fortfarande som ett och samma, utan vägg.
+- [ ] **Rumstypen Garage (uppvärmt).** Den ska kunna vara ett eget rum eller en zon, ha värme, räknas in i
+      klimatskalet och Atemp och ligga på husets isolerade platta, till skillnad från den ouppvärmda
+      Carport/garage.
+
 ### Gränssnitt
 - [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
   - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).
