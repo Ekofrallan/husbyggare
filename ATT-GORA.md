@@ -40,6 +40,23 @@ flyttas in i `PLAN.md`.
       och syns i 2D och 3D, men skjutdörrskassetten saknas i stommen och i materiallistan. Väggen behöver vara minst
       ca 95 mm och fri från el och rör där dörrbladet går in.
 
+### Trappor
+I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
+- [ ] **Trappa med utrymme under: bärande vangstycken.** Stegen vilar på två snedställda bärande vangstycken
+      (sidobalkar), ett på var sida, eller på en mittbalk. Under trappan blir det öppet, så att man kan få plats med
+      förråd, ett skåp eller ett kontorshörn.
+  - I 3D syns plansteg, eventuellt sättsteg, och vangstycken.
+  - Materiallistan tar med vangstycken (limträ eller stål), plansteg och infästning i golv och bjälklag.
+  - Den fria höjden under trappan visas, så att man ser var man kan stå upprätt.
+- [ ] **Svävande trappa: stegen sitter bara i väggen.** Varje steg är fäst i väggen bredvid och har inget stöd på
+      andra sidan.
+  - Väggen måste vara förstärkt där trappan sitter: en bärande regelvägg med extra reglar eller ett limträ- eller
+    stålrör vid varje steg, ett stålprofil- eller betongelement, eller en bärande vägg i KL-trä eller betong.
+  - Appen ska kontrollera att trappan står mot en vägg, varna om väggen inte är bärande eller tillräckligt kraftig,
+    och lägga till förstärkningen i stommen och materiallistan.
+  - I 3D syns fristående plansteg utan sättsteg.
+  - Räcke eller ledstång på den fria sidan behövs enligt BBR.
+
 ### 3D
 - [ ] **Gå omkring i huset som en person (förstapersonsvy).** Ett nytt kameraläge i ögonhöjd, ca 1,6 m:
       - Gå med W/A/S/D eller piltangenterna och titta runt med musen.
