@@ -109,6 +109,45 @@ export function labelPoint(poly: Point[]): Point {
   return best ?? poly[0];
 }
 
+/** Är polygonen konvex? */
+export function isConvex(poly: Point[]): boolean {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const c = cross(sub(poly[(i + 1) % poly.length], poly[i]), sub(poly[(i + 2) % poly.length], poly[(i + 1) % poly.length]));
+    if (Math.abs(c) < 1e-6) continue;
+    if (sign && Math.sign(c) !== sign) return false;
+    sign = Math.sign(c);
+  }
+  return true;
+}
+
+/**
+ * Den del av polygonen `subject` (får vara konkav) som ligger inuti den konvexa polygonen `clip`.
+ * Tom lista om de inte överlappar.
+ */
+export function clipToConvex(subject: Point[], clip: Point[]): Point[] {
+  const ccw = polygonArea(clip) > 0 ? 1 : -1;
+  let out = subject.slice();
+  for (let i = 0; i < clip.length && out.length; i++) {
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const side = (p: Point) => ccw * cross(sub(b, a), sub(p, a));
+    const inp = out;
+    out = [];
+    inp.forEach((p, j) => {
+      const q = inp[(j + 1) % inp.length];
+      const sp = side(p);
+      const sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) {
+        const t = sp / (sp - sq);
+        out.push({ x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) });
+      }
+    });
+  }
+  return out.length >= 3 && Math.abs(polygonArea(out)) > 1 ? out : [];
+}
+
 /** Ta bort punkter som ligger på en rak linje mellan grannarna */
 export function removeCollinear(poly: Point[]): Point[] {
   const out = poly.slice();

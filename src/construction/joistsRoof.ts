@@ -5,7 +5,7 @@ import { buildingFootprint, detectRooms } from '../model/rooms';
 import { stairGeometry, floorToFloor } from '../model/levels';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
-import { pointInPolygon, polygonArea } from '../model/geometry';
+import { clipToConvex, isConvex, pointInPolygon, polygonArea } from '../model/geometry';
 export { buildRoofLayer } from './roofLayer';
 import { COLORS, r1, sv, sv2, type LayerResult, type QtyLine } from './types';
 
@@ -35,9 +35,16 @@ export function buildJoists(house: House): LayerResult {
     const sign = Math.sign(polygonArea(contours[0] ?? []));
     const asHole = (p: Point[]) => (Math.sign(polygonArea(p)) === sign ? p.slice().reverse() : p);
     const voids = detectRooms(above).filter((r) => r.type === 'luftrum').map((r) => asHole(r.inner));
-    const stairHoles = (floor.stairs ?? []).map((s) => asHole(stairGeometry(s, floorToFloor(floor)).outline));
+    // Trapphål: bara den del av trappan som ligger under bjälklaget (en L-trappa kan börja i ett luftrum)
+    const stairHoles = (floor.stairs ?? []).flatMap((s) => {
+      const o = stairGeometry(s, floorToFloor(floor)).outline;
+      if (o.every((p) => contours.some((c) => pointInPolygon(p, c) || distToPoly(p, c) < 5))) return [asHole(o)];
+      if (!contours.every(isConvex)) return [asHole(o)];
+      return contours.map((c) => clipToConvex(o, c)).filter((p) => p.length).map(asHole);
+    });
     const holes = [...(upper.length ? upperFp.holes : lowerFp.holes), ...voids, ...stairHoles];
-    const clipPolys = [...contours, ...holes]; // jämn/udda-regeln gör hålen till hål
+    // Husets form med gårdar (jämn/udda-regeln), därefter dras luftrum och trapphål bort var för sig
+    const clipPolys = { solid: [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)], cut: [...voids, ...stairHoles] };
     if (voids.length)
       res.notes.push({
         level: 'info',
@@ -106,10 +113,13 @@ export function buildJoists(house: House): LayerResult {
     // Kantbalk runt hela bjälklaget, i liv med ytterväggens utsida
     let rim = 0;
     for (const c of [...contours, ...holes.map((h) => h.slice().reverse())]) {
+      const isHole = !contours.includes(c);
       c.forEach((p, i) => {
         const nx = c[(i + 1) % c.length];
         const d = Math.hypot(nx.x - p.x, nx.y - p.y);
         if (d < 1) return;
+        // En hålkant som ligger på bjälklagets ytterkant har redan en kantbalk
+        if (isHole && contours.some((k) => distToPoly({ x: (p.x + nx.x) / 2, y: (p.y + nx.y) / 2 }, k) < 5)) return;
         const u = { x: (nx.x - p.x) / d, y: (nx.y - p.y) / d };
         const inw = { x: -u.y, y: u.x }; // inåt för moturs polygon
         const off = (pt: { x: number; y: number }) => ({ x: pt.x + inw.x * 22.5, y: pt.y + inw.y * 22.5, z: zc });
@@ -144,7 +154,21 @@ export function buildJoists(house: House): LayerResult {
  * Var en linje (x = r om alongX, annars y = r) ligger inuti polygonerna.
  * Returnerar intervall längs den andra axeln.
  */
-function clipLine(polys: Point[][], r: number, alongX: boolean): [number, number][] {
+function clipLine(polys: { solid: Point[][]; cut: Point[][] }, r: number, alongX: boolean): [number, number][] {
+  let out = evenOdd(polys.solid, r, alongX);
+  for (const c of polys.cut)
+    for (const [c0, c1] of evenOdd([c], r, alongX))
+      out = out.flatMap(([a, b]): [number, number][] => {
+        if (c1 <= a || c0 >= b) return [[a, b]];
+        const keep: [number, number][] = [];
+        if (c0 > a) keep.push([a, c0]);
+        if (c1 < b) keep.push([c1, b]);
+        return keep;
+      });
+  return out;
+}
+
+function evenOdd(polys: Point[][], r: number, alongX: boolean): [number, number][] {
   const hits: number[] = [];
   for (const poly of polys)
     poly.forEach((p, i) => {

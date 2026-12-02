@@ -2,7 +2,7 @@ import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { pointInPolygon, projectOnSegment } from '../model/geometry';
+import { clipToConvex, isConvex, pointInPolygon, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
 import { studDepth } from '../construction/framing';
@@ -503,9 +503,21 @@ function RoomFloor({
   const geo = useMemo(() => {
     const v = (p: Point) => new THREE.Vector2(p.x * MM, -p.y * MM);
     const shape = new THREE.Shape(room.inner.map(v));
-    // Trapphål från våningen under
+    // Trapphål från våningen under. En trappa som bara delvis ligger under rummet (t.ex. en L-trappa vars
+    // första lopp står i ett luftrum) får hål där den ligger under rummet.
+    const convex = isConvex(room.inner);
+    const c = room.inner.reduce((s, p) => ({ x: s.x + p.x / room.inner.length, y: s.y + p.y / room.inner.length }), { x: 0, y: 0 });
+    // Krymp rummet en aning så att hålet inte delar kant med golvets ytterkant (det klarar inte trianguleringen)
+    const shrunk = room.inner.map((p) => {
+      const d = Math.hypot(p.x - c.x, p.y - c.y) || 1;
+      return { x: p.x + ((c.x - p.x) * 2) / d, y: p.y + ((c.y - p.y) * 2) / d };
+    });
     for (const h of holes) {
       if (h.every((p) => pointInPolygon(p, room.inner))) shape.holes.push(new THREE.Path(h.map(v)));
+      else if (convex) {
+        const part = clipToConvex(h, shrunk);
+        if (part.length) shape.holes.push(new THREE.Path(part.map(v)));
+      }
     }
     return new THREE.ShapeGeometry(shape);
   }, [room.inner, holes]);
