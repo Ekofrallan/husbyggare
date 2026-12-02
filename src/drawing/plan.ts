@@ -179,26 +179,29 @@ function stairPrims(house: House, floor: Floor, P: (n: number) => number): Prim[
   const below = floorBelow(house, floor);
   for (const s of below?.stairs ?? []) {
     const g = stairGeometry(s, floorToFloor(below!));
-    out.push({ t: 'poly', pts: g.corners, closed: true, fill: '#fff', stroke: '#000', width: LW.thin, dash: true, layer: 'OPPNING' });
-    out.push({ t: 'line', a: g.corners[0], b: g.corners[2], width: LW.hair, dash: true, layer: 'OPPNING' });
-    out.push({ t: 'line', a: g.corners[1], b: g.corners[3], width: LW.hair, dash: true, layer: 'OPPNING' });
-    const at = add(g.bottom, mul(g.dir, Math.min(600, s.length * 0.2)));
+    out.push({ t: 'poly', pts: g.outline, closed: true, fill: '#fff', stroke: '#000', width: LW.thin, dash: true, layer: 'OPPNING' });
+    if (g.outline.length === 4) {
+      out.push({ t: 'line', a: g.outline[0], b: g.outline[2], width: LW.hair, dash: true, layer: 'OPPNING' });
+      out.push({ t: 'line', a: g.outline[1], b: g.outline[3], width: LW.hair, dash: true, layer: 'OPPNING' });
+    }
+    const at = add(g.bottom, mul(g.dir, Math.min(600, g.before * g.going * 0.4 + 200)));
     out.push({ t: 'text', p: { x: at.x, y: at.y + P(0.8) }, text: 'NED', size: 2.2, anchor: 'middle', bold: true, layer: 'TEXT' });
   }
   if (!floorAbove(house, floor)) return out;
   for (const s of floor.stairs ?? []) {
     const g = stairGeometry(s, floorToFloor(floor));
-    out.push({ t: 'poly', pts: g.corners, closed: true, fill: '#fff', stroke: '#000', width: LW.medium, layer: 'OPPNING' });
-    for (const [a, b] of g.lines) out.push({ t: 'line', a, b, width: LW.thin, layer: 'OPPNING' });
-    out.push({ t: 'line', a: g.bottom, b: g.top, width: LW.thin, layer: 'OPPNING' });
-    const head = add(g.top, mul(g.dir, -Math.min(g.going, 300)));
+    out.push({ t: 'poly', pts: g.outline, closed: true, fill: '#fff', stroke: '#000', width: LW.medium, layer: 'OPPNING' });
+    for (const st of g.steps) out.push({ t: 'poly', pts: st.poly, closed: true, stroke: '#000', width: LW.thin, layer: 'OPPNING' });
+    out.push({ t: 'poly', pts: g.path, closed: false, stroke: '#000', width: LW.thin, layer: 'OPPNING' });
+    const tperp = { x: -g.topDir.y, y: g.topDir.x };
+    const head = add(g.top, mul(g.topDir, -Math.min(g.going, 300)));
     const hw = Math.min(s.width * 0.15, 150);
-    out.push({ t: 'poly', pts: [g.top, add(head, mul(g.perp, hw)), add(head, mul(g.perp, -hw))], closed: true, fill: '#000', layer: 'OPPNING' });
-    const at = add(g.bottom, mul(g.dir, Math.min(600, s.length * 0.2)));
+    out.push({ t: 'poly', pts: [g.top, add(head, mul(tperp, hw)), add(head, mul(tperp, -hw))], closed: true, fill: '#000', layer: 'OPPNING' });
+    const at = add(g.bottom, mul(g.dir, Math.min(600, g.before * g.going * 0.4 + 200)));
     out.push({ t: 'text', p: { x: at.x + P(1.5), y: at.y + P(0.8) }, text: 'UPP', size: 2.2, anchor: 'start', bold: true, layer: 'TEXT' });
     out.push({
       t: 'text',
-      p: add(g.top, mul(g.perp, s.width / 2 + P(2.5))),
+      p: add(g.top, mul(tperp, s.width / 2 + P(2.5))),
       text: `${g.rises} st ${Math.round(g.rise)}/${Math.round(g.going)}`,
       size: 1.8,
       anchor: 'middle',

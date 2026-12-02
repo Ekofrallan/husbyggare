@@ -49,6 +49,12 @@ const mat = {
   stair: new THREE.MeshStandardMaterial({ color: '#c9a77c', roughness: 0.75 }),
 };
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+/** Polygon i planen (mm) uppsträckt till en kropp med höjden h (mm). Läggs ner med rotation -90° runt x. */
+function prismGeo(pts: Point[], h: number) {
+  const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x * MM, -p.y * MM)));
+  return new THREE.ExtrudeGeometry(shape, { depth: h * MM, bevelEnabled: false });
+}
 const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 
 const matOf = (house: House, id: string | undefined | null, fallback: string) =>
@@ -366,8 +372,8 @@ function BoxMesh({
 }) {
   const textured = b.part === 'wall' && !!sides;
   const geometry = useMemo(
-    () => (textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
-    [textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
+    [b.prism, textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => () => {
     if (geometry !== boxGeo) geometry.dispose();
@@ -400,6 +406,18 @@ function BoxMesh({
     else if (b.wallId) s.setSelection({ kind: 'wall', id: b.wallId });
   };
 
+  if (b.prism)
+    return (
+      <mesh
+        geometry={geometry}
+        material={Array.isArray(materials) ? materials[0] : materials}
+        position={[0, b.prism.h0 * MM, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        castShadow
+        receiveShadow
+        onClick={onClick}
+      />
+    );
   return (
     <mesh
       geometry={geometry}

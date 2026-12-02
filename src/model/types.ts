@@ -146,20 +146,32 @@ export interface Furniture {
   color: string;
 }
 
+export type StairShape = 'rak' | 'L' | 'U';
+
 /**
- * Rak trappa som går UPP från våningen den tillhör till våningen ovanför.
+ * Trappa som går UPP från våningen den tillhör till våningen ovanför – rak, L (kvartsvängd) eller U (halvsvängd).
  * På våningen ovanför blir samma yta ett trapphål.
  */
 export interface Stair {
   id: Id;
-  /** Trappans mittpunkt */
+  /** Mittpunkt (mitt i trappans omslutande rektangel) */
   center: Point;
   /** Bredd (tvärs gångriktningen) */
   width: number;
-  /** Längd i planet (längs gångriktningen) */
+  /** Längd i planet för en rak trappa (längs gångriktningen) */
   length: number;
-  /** Riktning uppåt i grader: 0 = höger, 90 = nedåt på skärmen, 180 = vänster, 270 = uppåt */
+  /** Riktning uppåt i grader för första loppet: 0 = höger, 90 = nedåt på skärmen, 180 = vänster, 270 = uppåt */
   rotation: number;
+  /** Form (saknas = rak) */
+  shape?: StairShape;
+  /** Åt vilket håll trappan svänger, sett i gångriktningen uppåt */
+  turn?: 'vanster' | 'hoger';
+  /** Vilplan i svängen eller svängda steg */
+  turnType?: 'vilplan' | 'svangd';
+  /** Antal plansteg före svängen (resten kommer efter) */
+  before?: number;
+  /** Stegdjup för L- och U-trappor, mm */
+  going?: number;
 }
 
 export type ElKind = 'uttag' | 'brytare' | 'lampa';

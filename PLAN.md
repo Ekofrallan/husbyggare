@@ -99,7 +99,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Kända förbättringar (våningar)
 - [ ] Källarens byggteknik (betongväggar, fuktskydd, dränering, schakt) – hör till fas 5
-- [ ] L- och U-trappor, spiraltrappor
+- [x] L- och U-trappor: vilplan eller svängda steg (3 per kvartsvarv), sväng åt höger/vänster, välj antal steg före och efter svängen, stegdjup (2D, 3D, ritning och trapphål)
+- [ ] Spiraltrappor
 - [ ] Rumsetiketten kan hamna ovanpå trappan
 - [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
 

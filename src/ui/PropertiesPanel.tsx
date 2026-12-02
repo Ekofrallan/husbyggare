@@ -18,7 +18,7 @@ import {
   wallLength,
 } from '../model/ops';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
-import type { Floor, Opening, RoomType, Stair, Wall, WallKind } from '../model/types';
+import type { Floor, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
 import { activeFloor, useStore } from '../store';
 import { NumberField, TextField } from './fields';
 import { FurnitureCatalog } from './FurnitureCatalog';
@@ -85,12 +85,87 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
   const riseOk = g.rise <= STAIR_RULES.maxRise;
   const ruleOk = g.stepRule >= lo && g.stepRule <= hi;
   const hasAbove = !!floorAbove(house, floor);
+  const shape = s.shape ?? 'rak';
+  const avail = g.before + g.after;
+  const setShape = (v: StairShape) => {
+    if (v === shape) return;
+    if (v === 'rak') set({ shape: 'rak', length: Math.round(g.going * g.treads) });
+    else set({ shape: v, going: Math.round(s.going ?? Math.min(300, Math.max(240, g.going))), before: undefined });
+  };
+  const turnLabel = g.turnSteps === 1 ? 'vilplan' : `${g.turnSteps} svängda steg`;
   return (
     <section>
       <h3>Trappa</h3>
       {!hasAbove && <p className="warn">Det finns ingen våning ovanför. Lägg till en med "＋ Våning ovan".</p>}
+      <label className="field">
+        <span>Form</span>
+        <select
+          value={shape}
+          onChange={(e) => {
+            e.target.blur();
+            setShape(e.target.value as StairShape);
+          }}
+        >
+          <option value="rak">Rak trappa</option>
+          <option value="L">L-trappa (kvartsvängd)</option>
+          <option value="U">U-trappa (halvsvängd)</option>
+        </select>
+      </label>
+      {shape !== 'rak' && (
+        <>
+          <label className="field">
+            <span>Svängen</span>
+            <select
+              value={s.turnType ?? 'vilplan'}
+              onChange={(e) => {
+                e.target.blur();
+                set({ turnType: e.target.value as 'vilplan' | 'svangd' });
+              }}
+            >
+              <option value="vilplan">Vilplan</option>
+              <option value="svangd">Svängda steg</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Svänger åt</span>
+            <select
+              value={s.turn ?? 'hoger'}
+              onChange={(e) => {
+                e.target.blur();
+                set({ turn: e.target.value as 'vanster' | 'hoger' });
+              }}
+            >
+              <option value="hoger">Höger</option>
+              <option value="vanster">Vänster</option>
+            </select>
+          </label>
+          <div className="field">
+            <span>Steg före svängen</span>
+            <span className="row">
+              <button disabled={g.before <= 0} onClick={() => set({ before: g.before - 1 })}>−</button>
+              <b style={{ minWidth: 28, textAlign: 'center' }}>{g.before}</b>
+              <button disabled={g.before >= avail} onClick={() => set({ before: g.before + 1 })}>＋</button>
+            </span>
+          </div>
+          <div className="field">
+            <span>Steg efter svängen</span>
+            <span className="row">
+              <button disabled={g.after <= 0} onClick={() => set({ before: g.before + 1 })}>−</button>
+              <b style={{ minWidth: 28, textAlign: 'center' }}>{g.after}</b>
+              <button disabled={g.after >= avail} onClick={() => set({ before: g.before - 1 })}>＋</button>
+            </span>
+          </div>
+          <p className="note">
+            Hur många steg trappan har totalt bestäms av våningshöjden, så flyttar du ett steg före svängen försvinner ett efter.
+          </p>
+        </>
+      )}
       <NumberField label="Bredd" value={s.width} unit="mm" min={600} onCommit={(v) => set({ width: v })} />
-      <NumberField label="Längd i planet" value={s.length} unit="mm" min={1000} onCommit={(v) => set({ length: v })} />
+      {shape === 'rak' ? (
+        <NumberField label="Längd i planet" value={s.length} unit="mm" min={1000} onCommit={(v) => set({ length: v })} />
+      ) : (
+        <NumberField label="Stegdjup" value={Math.round(g.going)} unit="mm" min={150} onCommit={(v) => set({ going: v })} />
+      )}
       <div className="row">
         <button onClick={() => set({ rotation: (s.rotation + 90) % 360 })}>↻ Vrid 90°</button>
         <button onClick={() => set({ rotation: (s.rotation + 180) % 360 })}>⇅ Vänd riktning</button>
@@ -100,6 +175,18 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
         <dd>{Math.round(floorToFloor(floor))} mm</dd>
         <dt>Antal steg</dt>
         <dd>{g.rises} st</dd>
+        {shape !== 'rak' && (
+          <>
+            <dt>Uppdelning</dt>
+            <dd>
+              {g.before} steg + {turnLabel} + {g.after} steg
+            </dd>
+          </>
+        )}
+        <dt>Yta i planet</dt>
+        <dd>
+          {Math.round(g.sizeAlong)} × {Math.round(g.sizeAcross)} mm
+        </dd>
         <dt>Steghöjd</dt>
         <dd className={riseOk ? '' : 'bad'}>{Math.round(g.rise)} mm</dd>
         <dt>Stegdjup</dt>
@@ -110,6 +197,9 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
       <p className="note">
         Tumregel för en bekväm trappa: 2 × steghöjd + stegdjup ≈ {lo}–{hi} mm och steghöjd högst ca {STAIR_RULES.maxRise} mm.
         {!ruleOk && (g.stepRule < lo ? ' Trappan är brant – gör den längre.' : ' Trappan är flack – den kan göras kortare.')}{' '}
+        {shape !== 'rak' && (g.turnSteps === 1
+          ? ' Vilplanet görs minst lika djupt som trappan är bred.'
+          : ' Svängda steg ska ha ungefär samma stegdjup som de raka på gånglinjen och inte bli för smala vid innersidan.')}{' '}
         Kontrollera alltid mot BBR.
       </p>
       <button

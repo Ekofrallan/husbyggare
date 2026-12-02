@@ -23,6 +23,8 @@ export interface Box {
   /** Position längs väggen (m), för att texturer ska gå ihop mellan väggbitar */
   u?: number;
   part: 'wall' | 'door' | 'glass' | 'frame' | 'stair';
+  /** Fri form i stället för låda: polygon i planen (mm) som sträcks upp från h0 till h1 (mm). pos/size/rotY används då inte. */
+  prism?: { pts: Point[]; h0: number; h1: number };
   /** Bara fasadskiktet visas: den här sidan (1 = vänster om a→b, -1 = höger) är vindskyddet inåt */
   plainSide?: 1 | -1;
   kind?: Wall['kind'];
@@ -204,24 +206,18 @@ export function buildRoof(floor: Floor, baseMm = 0, pitchDeg = 27, overhangMm = 
   };
 }
 
-/** Trappa som massiva steg (ett block per plansteg) */
+/** Trappa som massiva steg (ett block per plansteg, vilplan och svängt steg) */
 export function buildStair(st: Stair, f2f: number): Box[] {
   const g = stairGeometry(st, f2f);
-  const rotY = -Math.atan2(g.dir.y, g.dir.x);
-  const out: Box[] = [];
-  for (let i = 0; i < g.treads; i++) {
-    const h = (i + 1) * g.rise;
-    const c = add(st.center, mul(g.dir, -st.length / 2 + (i + 0.5) * g.going));
-    out.push({
-      key: `${st.id}-${i}`,
-      pos: toWorld(c, h / 2),
-      size: [g.going * MM, h * MM, st.width * MM],
-      rotY,
-      stairId: st.id,
-      part: 'stair',
-    });
-  }
-  return out;
+  return g.steps.map((s, i) => ({
+    key: `${st.id}-${i}`,
+    pos: [0, 0, 0],
+    size: [1, 1, 1],
+    rotY: 0,
+    stairId: st.id,
+    part: 'stair',
+    prism: { pts: s.poly, h0: 0, h1: s.n * g.rise },
+  }));
 }
 
 /** Husets mittpunkt och storlek, för kameran */
