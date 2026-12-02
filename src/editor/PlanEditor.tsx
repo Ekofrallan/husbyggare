@@ -4,6 +4,7 @@ import { roomTypeInfo, WALL_PRESETS } from '../model/defaults';
 import { add, cross, dist, dot, leftNormal, mul, normalize, samePoint, sub } from '../model/geometry';
 import {
   addOpening,
+  addOpeningCopy,
   addRectangle,
   addStair,
   deleteStair,
@@ -66,6 +67,7 @@ const HINTS: Record<string, string> = {
   rectNext: 'Klicka i motsatt hörn. Esc avbryter.',
   door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj slagdörr eller skjutdörr uppe i verktygsfältet.',
   window: 'Klicka på en vägg för att sätta ett fönster.',
+  paste: 'Klicka på en vägg för att klistra in kopian – klicka igen för fler. Peka på den sida en dörr ska öppnas mot. Esc avslutar.',
   furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider 90°, Shift+Q/E 15°.',
   furniturePick: 'Välj en möbel i katalogen till höger.',
   el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
@@ -128,6 +130,12 @@ export function PlanEditor() {
   const drag = useRef<Drag | null>(null);
   const placeEl = useStore((s) => s.placeEl);
   const doorKind = useStore((s) => s.doorKind);
+  const pasting = useStore((s) => s.pasting);
+  const clip = useStore((s) => s.clipOpening);
+  const paste = pasting && clip ? clip : null;
+  // Vad dörr-/fönsterverktyget sätter ut: en kopia när man klistrar in, annars en ny standarddörr/-fönster
+  const placeKind = paste ? paste.kind : tool === 'door' ? doorKind : 'fonster';
+  const placeWidth = paste ? paste.width : undefined;
   const [elDrag, setElDrag] = useState<{ key: string; at: Point; along: Point; n: Point } | null>(null);
   const elPoints = useMemo(() => (tool === 'el' ? electricPoints(house).filter((p) => p.floorId === floor.id) : []), [tool, house, floor.id]);
   const space = useRef(false);
@@ -247,6 +255,19 @@ export function PlanEditor() {
       st().redo();
       return;
     }
+    if (ctrl && e.key.toLowerCase() === 'c') {
+      const sel = st().selection;
+      const o = sel?.kind === 'opening' ? floor.openings.find((x) => x.id === sel.id) : undefined;
+      if (o) {
+        e.preventDefault();
+        st().copyOpening(o);
+      }
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === 'v') {
+      if (st().startPaste()) e.preventDefault();
+      return;
+    }
     if (ctrl) return;
     if (chain && /^[0-9]$/.test(e.key)) {
       setTyped((s) => s + e.key);
@@ -292,6 +313,7 @@ export function PlanEditor() {
         break;
       case 'Escape':
         if (st().placeEl) st().setPlaceEl(null);
+        else if (st().pasting) st().setTool('select');
         else if (chain) endChain();
         else if (rectStart) setRectStart(null);
         else if (st().selection) st().setSelection(null);
@@ -400,9 +422,13 @@ export function PlanEditor() {
       return;
     }
     if (tool === 'door' || tool === 'window') {
-      const kind = tool === 'door' ? doorKind : 'fonster';
-      const pl = openingPlacement(floor, raw, kind, view.scale);
-      if (pl?.valid) st().apply((f) => addOpening(f, pl.wall.id, kind, pl.offset, pl.swing, pl.hingeAtStart));
+      const pl = openingPlacement(floor, raw, placeKind, view.scale, placeWidth);
+      if (pl?.valid)
+        st().apply((f) =>
+          paste
+            ? addOpeningCopy(f, pl.wall.id, paste, pl.offset, pl.swing, pl.hingeAtStart)
+            : addOpening(f, pl.wall.id, placeKind, pl.offset, pl.swing, pl.hingeAtStart),
+        );
       return;
     }
 
@@ -642,7 +668,7 @@ export function PlanEditor() {
 
   const placement =
     (tool === 'door' || tool === 'window') && hover
-      ? openingPlacement(floor, hover.raw, tool === 'door' ? doorKind : 'fonster', view.scale)
+      ? openingPlacement(floor, hover.raw, placeKind, view.scale, placeWidth)
       : null;
 
   const hint =
@@ -662,7 +688,9 @@ export function PlanEditor() {
             ? placeEl
               ? HINTS.elPlace
               : HINTS.el
-            : HINTS[tool];
+            : paste
+              ? HINTS.paste
+              : HINTS[tool];
 
   const previewEnd = hover?.snap.p;
 
@@ -905,7 +933,8 @@ export function PlanEditor() {
                 o={{
                   id: 'preview',
                   wallId: placement.wall.id,
-                  kind: tool === 'door' ? doorKind : 'fonster',
+                  kind: placeKind,
+                  model: paste?.model,
                   offset: placement.offset,
                   width: placement.width,
                   height: 0,

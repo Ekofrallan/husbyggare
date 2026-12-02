@@ -203,6 +203,19 @@ export function addOpening(
   return clampOpenings({ ...floor, openings: [...floor.openings, o] });
 }
 
+/** Klistra in en kopia av en dörr/ett fönster (samma mått och modell) på en vägg */
+export function addOpeningCopy(
+  floor: Floor,
+  wallId: Id,
+  src: Opening,
+  offset: number,
+  swing: 1 | -1,
+  hingeAtStart: boolean,
+): Floor {
+  const o: Opening = { ...src, id: newId(src.kind === 'fonster' ? 'f' : 'd'), wallId, offset, swing, hingeAtStart };
+  return clampOpenings({ ...floor, openings: [...floor.openings, o] });
+}
+
 export function updateOpening(floor: Floor, id: Id, patch: Partial<Omit<Opening, 'id'>>): Floor {
   return clampOpenings({ ...floor, openings: floor.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
 }

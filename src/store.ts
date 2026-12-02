@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
-import type { ElKind, Floor, House, Point, WallKind } from './model/types';
+import type { ElKind, Floor, House, Opening, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'skjutdorr';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
@@ -59,6 +59,13 @@ interface State {
   deleteFloor: (id: string) => void;
   setSelection: (s: Selection) => void;
   setWallKind: (k: WallKind) => void;
+  /** Kopierad dörr/fönster (Ctrl+C) */
+  clipOpening: Opening | null;
+  /** Klistrar in kopian: dörr-/fönsterverktyget sätter ut kopior av clipOpening */
+  pasting: boolean;
+  copyOpening: (o: Opening) => void;
+  /** Börja klistra in (Ctrl+V). Returnerar false om inget är kopierat */
+  startPaste: () => boolean;
   /** Vilken sorts dörr dörrverktyget sätter */
   doorKind: DoorKind;
   setDoorKind: (k: DoorKind) => void;
@@ -152,6 +159,7 @@ export const useStore = create<State>((set, get) => ({
   setTool: (tool) =>
     set((s) => ({
       tool,
+      pasting: false,
       placeType: tool === 'furniture' ? s.placeType : null,
       placeEl: tool === 'el' ? s.placeEl : null,
       selection: tool !== s.tool && (tool === 'el' || s.tool === 'el') ? null : s.selection,
@@ -177,8 +185,24 @@ export const useStore = create<State>((set, get) => ({
     set({ house, floorId: validFloor(house, s.floorId), past: [...s.past.slice(-HISTORY), s.house], future: [], selection: null });
   },
   setWallKind: (wallKind) => set({ wallKind }),
+  clipOpening: null,
+  pasting: false,
+  copyOpening: (o) => set({ clipOpening: o }),
+  startPaste: () => {
+    const c = get().clipOpening;
+    if (!c) return false;
+    set((s) => ({
+      tool: c.kind === 'fonster' ? 'window' : 'door',
+      pasting: true,
+      selection: null,
+      placeType: null,
+      placeEl: null,
+      viewMode: s.viewMode === '3d' ? 'split' : s.viewMode,
+    }));
+    return true;
+  },
   doorKind: 'dorr',
-  setDoorKind: (doorKind) => set({ doorKind, tool: 'door' }),
+  setDoorKind: (doorKind) => set({ doorKind, tool: 'door', pasting: false }),
   setView: (view) => set({ view }),
   setViewport: (w, h) => set({ viewport: { w, h } }),
   fitView: () => {

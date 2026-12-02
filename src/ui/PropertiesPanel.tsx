@@ -348,7 +348,20 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
           <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt gångjärn</button>
         </div>
       )}
-      <p className="note">Dra {o.kind === 'fonster' ? 'fönstret' : 'dörren'} i ritningen för att flytta längs väggen.</p>
+      <p className="note">
+        Dra {o.kind === 'fonster' ? 'fönstret' : 'dörren'} i ritningen för att flytta längs väggen. Kopiera med Ctrl+C och klistra in
+        med Ctrl+V – sedan klickar du på väggarna där kopiorna ska sitta.
+      </p>
+      <div className="row">
+        <button
+          onClick={() => {
+            useStore.getState().copyOpening(o);
+            useStore.getState().startPaste();
+          }}
+        >
+          ⧉ Kopiera och placera
+        </button>
+      </div>
       <button
         className="danger"
         onClick={() => {
@@ -544,6 +557,8 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>Byt våning</dd>
         <dt>Ctrl+Z / Y</dt>
         <dd>Ångra / gör om</dd>
+        <dt>Ctrl+C / V</dt>
+        <dd>Kopiera / klistra in dörr eller fönster</dd>
         <dt>Delete</dt>
         <dd>Ta bort markerat</dd>
       </dl>
