@@ -7,6 +7,7 @@ import { floorAbove, floorBelow, floorElevations, floorToFloor, sortedFloors, st
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import type { Floor, House, Point } from '../model/types';
 import { shiftedWall } from '../model/wallshift';
+import { defaultStart, doorStart, isPassable } from '../model/walkstart';
 import { MM } from './build';
 
 /**
@@ -43,8 +44,6 @@ export interface WalkWorld {
   start: { p: Point; z: number; yaw: number };
 }
 
-const DOORLIKE = new Set(['dorr', 'skjutdorr', 'garageport', 'oppning']);
-
 export function walkWorld(house: House, startFloor: Floor): WalkWorld {
   const floors = sortedFloors(house);
   const elev = floorElevations(house);
@@ -78,7 +77,7 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
       if (L < 1) continue;
       const d = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
       const gaps = f.openings
-        .filter((o) => o.wallId === w0.id && DOORLIKE.has(o.kind) && o.sill < 400)
+        .filter((o) => o.wallId === w0.id && isPassable(o))
         .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as const)
         .sort((a, b) => a[0] - b[0]);
       let s = 0;
@@ -101,11 +100,60 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
   const cellar = floors.filter((f) => (elev.get(f.id) ?? 0) < -100).flatMap((f) => buildingFootprint(f).outer);
   surfaces.push({ inside: (p) => !cellar.some((c) => pointInPolygon(p, c)), top: Math.max(lowest, 0) - 1, bottom: -1e9 });
 
-  // Start: mitt i det största rummet på den aktiva våningen
-  const rooms = detectRooms(startFloor).filter((r) => r.type !== 'luftrum' && r.type !== 'ute');
-  const big = rooms.sort((a, b) => Math.abs(polygonArea(b.inner)) - Math.abs(polygonArea(a.inner)))[0];
-  const p = big ? big.label : { x: 0, y: 0 };
-  return { surfaces, segs, start: { p, z: elev.get(startFloor.id) ?? 0, yaw: 0 } };
+  // Start: den valda startpunkten (entrén), annars utanför ytterdörren, annars mitt i det största rummet
+  let start = house.walkStart ?? null;
+  if (start?.doorId) {
+    // Följ med dörren om den flyttats; finns den inte längre gäller den sparade punkten
+    const f = house.floors.find((x) => x.id === start!.floorId);
+    const o = f?.openings.find((x) => x.id === start!.doorId);
+    if (f && o) start = doorStart(f, o) ?? start;
+  }
+  if (start && !house.floors.some((f) => f.id === start!.floorId)) start = null;
+  start ??= defaultStart(house);
+  if (!start) {
+    const rooms = detectRooms(startFloor).filter((r) => r.type !== 'luftrum' && r.type !== 'ute');
+    const big = rooms.sort((a, b) => Math.abs(polygonArea(b.inner)) - Math.abs(polygonArea(a.inner)))[0];
+    start = { floorId: startFloor.id, p: big ? big.label : { x: 0, y: 0 }, yaw: 0 };
+  }
+  const world: WalkWorld = { surfaces, segs, start: { p: start.p, z: elev.get(start.floorId) ?? 0, yaw: start.yaw } };
+  world.start = { ...world.start, ...freeSpot(world, world.start.p, world.start.z) };
+  return world;
+}
+
+/**
+ * En plats nära p där man kan stå och börja gå: inte inne i en trappa, en vägg eller ett luftrum.
+ * Letar i ringar utåt (30 cm åt gången, upp till 6 m).
+ */
+function freeSpot(world: WalkWorld, p: Point, z: number): { p: Point; z: number } {
+  const ok = (q: Point) => {
+    const g = groundAt(world, q, z);
+    if (g === null || Math.abs(g - z) > 50) return false;
+    if (blocked(world, q, z)) return false;
+    const pushed = pushOut(world, q, z);
+    return Math.hypot(pushed.x - q.x, pushed.y - q.y) < 1;
+  };
+  if (ok(p)) return { p, z };
+  for (let r = 300; r <= 6000; r += 300) {
+    const n = Math.ceil((2 * Math.PI * r) / 300);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const q = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+      if (ok(q)) return { p: q, z };
+    }
+  }
+  return { p, z: groundAt(world, p, z + 1e6) ?? z };
+}
+
+/** Var man står just nu i gå-läget (för knappen "Börja här") */
+export const walkLive: { s: { p: Point; z: number; yaw: number } | null } = { s: null };
+
+/** Vilken våning man står på vid höjden z */
+export function floorAtHeight(house: House, z: number): Floor {
+  const elev = floorElevations(house);
+  const fl = sortedFloors(house);
+  let best = fl[0];
+  for (const f of fl) if ((elev.get(f.id) ?? 0) <= z + 300) best = f;
+  return best;
 }
 
 /** Den högsta yta man kan stå på här (som inte är för högt upp att kliva upp på) */
@@ -150,6 +198,7 @@ export function WalkControls({ world }: { world: WalkWorld }) {
   const gl = useThree((s) => s.gl);
   const st = useRef({ p: world.start.p, z: world.start.z, eyeZ: world.start.z, yaw: world.start.yaw, pitch: 0 });
   const keys = useRef(new Set<string>());
+  walkLive.s = st.current;
   // Endast för felsökning under utveckling
   if (import.meta.env.DEV) (window as unknown as { __walk: unknown }).__walk = st.current;
 

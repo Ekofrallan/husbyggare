@@ -18,7 +18,7 @@ import { bounds, buildStair, buildWalls, MM, type Box } from './build';
 import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
-import { walkWorld, WalkControls, WalkJoystick } from './Walk';
+import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -95,6 +95,7 @@ export default function View3D() {
   const house = useStore((s) => s.house);
   // Gå-läget: gå omkring i huset i ögonhöjd
   const [walk, setWalk] = useState(false);
+  const [savedStart, setSavedStart] = useState(false);
   const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!walk) return;
@@ -233,6 +234,21 @@ export default function View3D() {
         >
           {walk ? '✕ Sluta gå' : '🚶 Gå runt'}
         </button>
+        {walk && (
+          <button
+            title="Spara platsen där du står (och hållet du tittar åt) som startpunkt för gå-läget"
+            onClick={() => {
+              const s = walkLive.s;
+              if (!s) return;
+              const f = floorAtHeight(house, s.z);
+              useStore.getState().applyHouse((h) => ({ ...h, walkStart: { floorId: f.id, p: { ...s.p }, yaw: s.yaw } }));
+              setSavedStart(true);
+              setTimeout(() => setSavedStart(false), 1800);
+            }}
+          >
+            {savedStart ? '✓ Sparad som start' : '📍 Börja här nästa gång'}
+          </button>
+        )}
       </div>
       {walk && <WalkJoystick />}
       <div className="view3d-hint">

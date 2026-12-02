@@ -27,6 +27,7 @@ import { BuildPanel } from './BuildPanel';
 import { RoofSection } from './RoofSection';
 import { MaterialPicker } from './MaterialPicker';
 import { furnDef } from '../model/furniture';
+import { doorStart, isPassable } from '../model/walkstart';
 import { DEFAULT_MAT } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import type { Furniture } from '../model/types';
@@ -429,6 +430,7 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
           <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt gångjärn</button>
         </div>
       )}
+      {isPassable(o) && <EntranceButton o={o} floor={floor} />}
       <p className="note">
         Dra {o.kind === 'fonster' ? 'fönstret' : 'dörren'} i ritningen för att flytta längs väggen. Kopiera med Ctrl+C och klistra in
         med Ctrl+V – sedan klickar du på väggarna där kopiorna ska sitta.
@@ -453,6 +455,32 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
         Ta bort
       </button>
     </section>
+  );
+}
+
+/** Gör dörren till entrén: gå-läget i 3D börjar utanför den */
+function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
+  const start = useStore((s) => s.house.walkStart);
+  const { applyHouse } = useStore.getState();
+  if (start?.doorId === o.id)
+    return (
+      <div className="row">
+        <span className="note">🚶 Entré – gå-läget i 3D börjar här.</span>
+        <button onClick={() => applyHouse((h) => ({ ...h, walkStart: undefined }))}>Ta bort</button>
+      </div>
+    );
+  return (
+    <div className="row">
+      <button
+        title="Gå-läget i 3D börjar utanför den här dörren, vänd mot den"
+        onClick={() => {
+          const s = doorStart(floor, o);
+          if (s) applyHouse((h) => ({ ...h, walkStart: s }));
+        }}
+      >
+        🚶 Gör till entré (gå-läget börjar här)
+      </button>
+    </div>
   );
 }
 

@@ -172,3 +172,4 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 ### Gå-läge och trapphål – klart (2026-12-02)
 - [x] Gå omkring i huset som en person (3D → "Gå runt"): ögonhöjd 1,6 m, W/A/S/D eller pilarna, dra i bilden för att titta, Shift för att springa, Esc för att sluta. Man går inte genom väggar (men genom dörrar och öppningar), går upp och ner i trapporna och ser hela huset med tak. Joystick på pekskärm
 - [x] Trapphål i golvet ovanför även för L- och U-trappor som bara delvis ligger under ett rum, och i rum av alla former (golvet delas i bitar runt trappan). Bjälklagets kantbalkar läggs bara där det finns bjälklag
+- [x] Startpunkt för gå-läget: markera en dörr → "Gör till entré" (man börjar utanför den, vänd mot den; följer med om dörren flyttas), eller "Börja här nästa gång" i gå-läget. Visas som ett grönt S i ritningen. Utan vald punkt börjar man utanför den bredaste ytterdörren. Hamnar startpunkten i en trappa eller vägg flyttas man till närmaste lediga plats

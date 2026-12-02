@@ -54,6 +54,7 @@ function VoidSymbol({ poly, px }: { poly: { x: number; y: number }[]; px: (n: nu
 }
 import { saveHouse } from '../io/server';
 import { FurnitureSymbol } from './FurnitureSymbol';
+import { startOn } from '../model/walkstart';
 import { furnCorners, furnDef, snapToWall, toPlan } from '../model/furniture';
 import { getMaterial, materialUrl } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
@@ -963,6 +964,27 @@ export function PlanEditor() {
           {(floor.stairs ?? []).map((s) => (
             <StairSymbol key={s.id} s={s} f2f={f2f} px={px} mode={hasAbove ? 'up' : 'noFloor'} selected={selStairId === s.id} />
           ))}
+          {/* Startpunkt för gå-läget */}
+          {(() => {
+            const s = startOn(house, floor);
+            if (!s) return null;
+            const r = px(11);
+            const d = { x: Math.cos(s.yaw), y: Math.sin(s.yaw) };
+            const n = { x: -d.y, y: d.x };
+            const tip = { x: s.p.x + d.x * r * 2.1, y: s.p.y + d.y * r * 2.1 };
+            const b1 = { x: s.p.x + d.x * r * 1.1 + n.x * r * 0.7, y: s.p.y + d.y * r * 1.1 + n.y * r * 0.7 };
+            const b2 = { x: s.p.x + d.x * r * 1.1 - n.x * r * 0.7, y: s.p.y + d.y * r * 1.1 - n.y * r * 0.7 };
+            return (
+              <g pointerEvents="none">
+                <title>Startpunkt för gå-läget</title>
+                <polygon points={`${tip.x},${tip.y} ${b1.x},${b1.y} ${b2.x},${b2.y}`} fill="#2f7d4f" />
+                <circle cx={s.p.x} cy={s.p.y} r={r} fill="#2f7d4f" stroke="#fff" strokeWidth={px(2)} />
+                <text x={s.p.x} y={s.p.y + px(4)} textAnchor="middle" fontSize={px(11)} fill="#fff" fontWeight={700}>
+                  S
+                </text>
+              </g>
+            );
+          })()}
           {/* Möbler */}
           {(floor.furniture ?? []).map((fu) => (
             <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id} />

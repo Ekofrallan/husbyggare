@@ -242,6 +242,15 @@ export interface Floor {
   foundations?: Foundation[];
 }
 
+/** Var gå-läget börjar: en punkt i planen (mm) på en våning, och åt vilket håll man tittar (radianer) */
+export interface WalkStart {
+  floorId: Id;
+  p: Point;
+  yaw: number;
+  /** Satt vid en dörr: startpunkten följer med om dörren flyttas */
+  doorId?: Id;
+}
+
 export interface House {
   version: 1;
   name: string;
@@ -255,4 +264,6 @@ export interface House {
   energy?: EnergySettings;
   facadeMat?: string;
   roofMat?: string;
+  /** Startpunkt för gå-läget (entrén) */
+  walkStart?: WalkStart;
 }
