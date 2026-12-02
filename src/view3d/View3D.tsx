@@ -15,7 +15,7 @@ import { isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
-import { roofModel, type RoofPoly } from '../model/roof';
+import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
@@ -296,7 +296,15 @@ function FloorGroup({
     const upper = fillJoist && above ? buildingFootprint(above).outer : [];
     const under = (p: Point) =>
       upper.some((poly) => pointInPolygon(p, poly) || poly.some((q, i) => projectOnSegment(p, q, poly[(i + 1) % poly.length]).dist < 250));
-    const walls = buildWalls(floor, cut, fillJoist ? (w) => (under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0) : 0);
+    // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
+    const rm = roofModel(house);
+    const fe = floorElevations(house).get(floor.id) ?? 0;
+    const walls = buildWalls(floor, cut, (w) =>
+      Math.max(
+        fillJoist && under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0,
+        isOuterKind(w.kind) ? extendedWallTop(rm, floor.id, w.a, w.b, fe + w.height) : 0,
+      ),
+    );
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
     const all = [...walls, ...stairs].filter((bx) =>
       bx.kind === 'racke'

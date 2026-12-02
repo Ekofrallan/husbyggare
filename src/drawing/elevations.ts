@@ -7,7 +7,7 @@ import { JOIST } from '../model/defaults';
 import { floorAbove, floorElevations, sortedFloors } from '../model/levels';
 import { detectRooms } from '../model/rooms';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
-import { roofModel } from '../model/roof';
+import { roofModel, extendedWallTop } from '../model/roof';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
@@ -35,6 +35,7 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
   const openingPrims: Prim[] = [];
 
   const levels: { y: number; label: string }[] = [];
+  const roofForWalls = roofModel(house);
   for (const floor of sortedFloors(house)) {
   const base = elev.get(floor.id) ?? 0;
   const under = base < 0; // källare: under mark, ritas streckad
@@ -54,7 +55,7 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     maxH = Math.max(maxH, h1);
     maxWall = Math.max(maxWall, base + w.height);
     if (dot(out, S.toViewer) < 0.3 || h1 - h0 < 1) continue;
-    const top = -(base + w.height + (floorAbove(house, floor) ? JOIST : 0));
+    const top = -(base + w.height + Math.max(floorAbove(house, floor) ? JOIST : 0, extendedWallTop(roofForWalls, floor.id, w.a, w.b, base + w.height)));
     const pts = [
       { x: h0, y: -base },
       { x: h1, y: -base },
@@ -98,6 +99,12 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
         openingPrims.push({ t: 'line', a: { x: (x0 + x1) / 2, y: y0 - f }, b: { x: (x0 + x1) / 2, y: y1 + f }, width: LW.thin, layer: 'FASAD' });
         // Fönsterbleck
         openingPrims.push({ t: 'line', a: { x: x0 - 30, y: y0 + 20 }, b: { x: x1 + 30, y: y0 + 20 }, width: LW.medium, layer: 'FASAD' });
+      } else if (o.kind === 'oppning') {
+        openingPrims.push(rect(x0, y0, x1, y1, LW.medium, '#ffffff'));
+      } else if (o.kind === 'garageport') {
+        openingPrims.push(rect(x0, y0, x1, y1, LW.medium, '#f4efe7'));
+        // Takskjutport: liggande sektioner
+        for (let yy = y0 - 530; yy > y1 + 100; yy -= 530) openingPrims.push({ t: 'line', a: { x: x0, y: yy }, b: { x: x1, y: yy }, width: LW.thin, layer: 'FASAD' });
       } else if (o.kind === 'skjutdorr') {
         const glass = (o.model ?? 'glas') === 'glas';
         openingPrims.push(rect(x0, y0, x1, y1, LW.medium, glass ? '#eef3f7' : '#f4efe7'));

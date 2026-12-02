@@ -54,6 +54,7 @@ export function buildRoofLayer(house: House): LayerResult {
   let laidOn = 0;
   let ceilingValleys = 0;
   let leanCount = 0;
+  let slideRafters = 0;
   const leanPitches = new Set<number>();
 
   /**
@@ -279,6 +280,21 @@ export function buildRoofLayer(house: House): LayerResult {
         add('Diagonal 45×95', p2, P(t, W / 3, topAt(W / 3)), 95, a);
       }
     }
+    // Släptak: sparrar från väggen ut över den lägre delen, i takstolarnas förlängning
+    if (wing.slide && s.type === 'sadel') {
+      for (const [sg, sl] of [
+        [-1, wing.slide[0]],
+        [1, wing.slide[1]],
+      ] as const) {
+        if (sl <= 0) continue;
+        const nS = Math.max(2, Math.ceil(L / 600) + 1);
+        for (let k = 0; k < nS; k++) {
+          const t = -L / 2 + 22.5 + (k * (L - 45)) / (nS - 1);
+          add('Släpsparre 45×220', P(t, sg * half, H), P(t, sg * (half + sl + o), H - (sl + o) * tan), 220, a, COLORS.traMork);
+          slideRafters++;
+        }
+      }
+    }
     // Valmsparrar från takfotshörnen upp till nockens ändar
     if (s.type === 'valm') {
       const top = H + half * tan;
@@ -420,6 +436,7 @@ export function buildRoofLayer(house: House): LayerResult {
     q('Takstolar', 'Sparrfästen (vinkelbeslag) mot nockbalk och hammarband', 'st', count * 4);
   } else
     q('Takstolar', `${trussName}${s.type !== 'platt' ? `, lutning ${s.pitch}°` : ''}`, 'st', count, `Spännvidd upp till ${sv2(maxSpan / 1000)} m – beställs från takstolsfabrik`);
+  if (slideRafters) q('Takstolar', 'Släpsparrar 45 × 220 c/c 600 (takfallet förlängt över lägre del)', 'st', slideRafters, 'Vilar på hammarbandet och den lägre delens yttervägg');
   if (leanCount) q('Takstolar', `Pulpettakstolar för lägre del mot fasad, lutning ${[...leanPitches].join('/')}°`, 'st', leanCount, 'Högsidan fästs mot fasaden på våningen ovanför');
   if (cut && beam) q('Takstolar', 'Avkortade takbjälkar vid vinkeln (ena sidan)', 'st', cut, 'Ingår i antalet ovan');
   else if (cut) q('Takstolar', truss === 'sax' ? 'Klippta saxtakstolar vid vinkeln (följer ränndalen)' : 'Avkortade takstolar vid vinkeln (ena sidan)', 'st', cut, truss === 'sax' ? 'Specialtillverkas av takstolsfabriken' : 'Ingår i antalet ovan');
@@ -526,6 +543,14 @@ export function buildRoofLayer(house: House): LayerResult {
     res.notes.push({ level: 'info', text: `Delar med en våning som ligger mot en vägg på våningen ovanför får pulpettak som lutar bort från fasaden (${[...leanPitches].join('/')}°). Högsidan hålls under fönstren ovanför och ansluts mot fasaden med en anslutningsplåt – vattnet rinner bort från huset.` });
   if (leanCount && !metal && !papp && Math.min(...leanPitches) < 14)
     res.notes.push({ level: 'warn', text: `Pulpettaket över den lägre delen blir bara ${Math.min(...leanPitches)}° för att hålla sig under fönstren ovanför. Takpannor kräver oftast minst 14–22° – välj plåt eller papp där, eller gör den delen grundare.` });
+  const ext = roof.wings.flatMap((w) => (w.extended ?? []).map((e) => ({ w, e })));
+  if (ext.length) {
+    const hgt = Math.max(...ext.map((x) => x.w.eave - x.w.base));
+    res.notes.push({
+      level: 'info',
+      text: `Taket fortsätter ut över den lägre delen som ett långt obrutet tak. Ytterväggarna där byggs upp till takfoten (ca ${sv2(hgt / 1000)} m över golvet på den våningen) – det kräver högre reglar eller ett mellanbjälklag och syns inte i stommens mängder. Öppna sidor (carport) kläs med panel ovanför bärlinan.`,
+    });
+  }
   if (beam) {
     res.notes.push({
       level: 'info',

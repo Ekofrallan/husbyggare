@@ -92,6 +92,10 @@ function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
     out.push({ t: 'line', a: at(-1, 1), b: at(1, 1), width: LW.thin, layer: 'OPPNING' });
     out.push({ t: 'line', a: at(-1, 0.15), b: at(1, 0.15), width: LW.thin, layer: 'OPPNING' });
     out.push({ t: 'line', a: at(-1, -0.15), b: at(1, -0.15), width: LW.thin, layer: 'OPPNING' });
+  } else if (o.kind === 'oppning') {
+    // Bara smygarna
+  } else if (o.kind === 'garageport') {
+    out.push({ t: 'line', a: at(-1, 0), b: at(1, 0), width: LW.medium, dash: true, layer: 'OPPNING' });
   } else if (o.kind === 'skjutdorr') {
     // Två förskjutna dörrblad och en pil åt öppningshållet
     const dirSign = o.hingeAtStart ? -1 : 1;

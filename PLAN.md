@@ -107,6 +107,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Grund-verktyget (G): lägg själv ut grund som rektangel på nedersta våningen – isolerad platta, oisolerad betongplatta eller plintar – med 3D, ritning, mängder och råd. Väggtyperna Oisolerad yttervägg och Öppen sida (stolpar + bärlina) samt rumstypen Carport/garage (ouppvärmd, utanför boyta/Atemp och husets isolerade platta, varning om den saknar grund). Taket klarar skarvar mellan tjocka och tunna ytterväggar
 - [x] Nockriktning per flygel (vänster–höger / upp–ner / auto) under Tak. Takstolstyperna Limträbalk och Stålbalk: bärande nockbalk på pelare (mittpelare vid långa spann), takbjälkar c/c 600, helt öppet till nock, egna mängder, arbetsordning och vinklar
 - [x] En innervägg som fortsätter rakt ut från ett ytterväggshörn förskjuts automatiskt så att insidorna går i liv (inget hack) – i 2D, ritning, rum/areor, 3D och stomme
+- [x] Dörrtyperna Garageport (takskjutport) och Öppning (hål utan dörr). Öppen sida har stolpar bara i hörnen upp till 6 m
+- [x] Tak: "Ett långt tak" – övervåningens tak fortsätter över lägre delar: i nockens förlängning (samma tak) eller på takfallets sida (släptak) när höjden räcker. Väggarna under byggs upp till taket, släpsparrar i mängderna
 - [ ] Rumsetiketten kan hamna ovanpå trappan
 - [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
 

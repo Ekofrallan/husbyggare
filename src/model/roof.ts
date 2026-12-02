@@ -62,6 +62,12 @@ export interface Wing {
   key: Point;
   /** Nockriktningen är vald av användaren */
   ridgeSet?: boolean;
+  /** Lägre delar som flygelns tak förlängts ut över (väggarna där byggs upp till taket) */
+  extended?: { rect: Rect; floorId: string }[];
+  /** Flygelns egen yta innan taket förlängts (väggar här byggs aldrig upp) */
+  core?: Rect;
+  /** Släptak: takfallet på sidan -1 resp. +1 (tvärs nocken) fortsätter så här långt utanför väggen (mm) */
+  slide?: [number, number];
   /** Vilken flygel änden går in i (vid kilrännorna) */
   joinedTo: [Wing | null, Wing | null];
   /**
@@ -286,14 +292,14 @@ export function roofModel(house: House): RoofModel | null {
   const wings: Wing[] = [];
   const polys: RoofPoly[] = [];
   let simplified = false;
-  floors.forEach((f, i) => {
-    if (!prints[i].outer.length) return;
+  const per = floors.map((f, i) => {
+    if (!prints[i].outer.length) return null;
     const higher = prints.slice(i + 1).flatMap((p) => p.outer);
     const r = wingsFor(prints[i].outer, [...prints[i].holes, ...higher]);
     // En förenklad (rektangulär) lägre våning skulle täcka över den högre – hoppa över den
     if (r.simplified && higher.length) {
       simplified = true;
-      return;
+      return null;
     }
     simplified ||= r.simplified;
     const eave = (elev.get(f.id) ?? 0) + floorHeight(f);
@@ -305,6 +311,7 @@ export function roofModel(house: House): RoofModel | null {
       floorName: f.name,
       base: elev.get(f.id) ?? 0,
       key: { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 },
+      core: { ...rect },
       joinedTo: [null, null] as [Wing | null, Wing | null],
     }));
     // Egen nockriktning: gäller den flygel vars mitt ligger närmast den sparade punkten (och som innehåller den)
@@ -316,6 +323,62 @@ export function roofModel(house: House): RoofModel | null {
         best.ridgeSet = true;
       }
     }
+    return { f, i, higher, eave, base };
+  });
+
+  // Ett långt obrutet tak: en lägre del som ligger i förlängningen av en övre flygel (längs nocken)
+  // och inte är bredare än den får den övre flygelns tak i stället för ett eget, lägre tak
+  if (s.extendUpper && s.type !== 'platt') {
+    const TOL = 400;
+    const tanP = Math.tan((s.pitch * Math.PI) / 180);
+    for (let i = per.length - 2; i >= 0; i--) {
+      const lower = per[i];
+      if (!lower) continue;
+      const uppers = per.slice(i + 1).flatMap((p) => (p ? p.base : []));
+      lower.base = lower.base.filter((R) => {
+        const r = R.rect;
+        // Släptak: den lägre delen ligger på takfallets sida – takfallet fortsätter ner över den,
+        // om takfoten då fortfarande hamnar över den lägre delens väggar
+        if (s.type === 'sadel') {
+          for (const U of uppers) {
+            const u = U.rect;
+            const within = U.alongX ? r.minX >= u.minX - TOL && r.maxX <= u.maxX + TOL : r.minY >= u.minY - TOL && r.maxY <= u.maxY + TOL;
+            if (!within) continue;
+            const lo = U.alongX ? Math.abs(r.maxY - u.minY) < TOL : Math.abs(r.maxX - u.minX) < TOL;
+            const hi = U.alongX ? Math.abs(r.minY - u.maxY) < TOL : Math.abs(r.minX - u.maxX) < TOL;
+            if (!lo && !hi) continue;
+            const depth = U.alongX ? r.maxY - r.minY : r.maxX - r.minX;
+            if (U.eave - depth * tanP < lower.eave - 100) continue; // taket skulle gå ner i väggarna
+            const sl = (U.slide ??= [0, 0]);
+            sl[lo ? 0 : 1] = Math.max(sl[lo ? 0 : 1], depth);
+            (U.extended ??= []).push({ rect: { ...r }, floorId: lower.f.id });
+            return false;
+          }
+        }
+        const U = uppers.find((U) => {
+          const u = U.rect;
+          return U.alongX
+            ? (Math.abs(r.maxX - u.minX) < TOL || Math.abs(r.minX - u.maxX) < TOL) && r.minY >= u.minY - TOL && r.maxY <= u.maxY + TOL
+            : (Math.abs(r.maxY - u.minY) < TOL || Math.abs(r.minY - u.maxY) < TOL) && r.minX >= u.minX - TOL && r.maxX <= u.maxX + TOL;
+        });
+        if (!U) return true;
+        const u = U.rect;
+        if (U.alongX) {
+          u.minX = Math.min(u.minX, r.minX);
+          u.maxX = Math.max(u.maxX, r.maxX);
+        } else {
+          u.minY = Math.min(u.minY, r.minY);
+          u.maxY = Math.max(u.maxY, r.maxY);
+        }
+        (U.extended ??= []).push({ rect: { ...r }, floorId: lower.f.id });
+        return false;
+      });
+    }
+  }
+
+  per.forEach((p) => {
+    if (!p) return;
+    const { i, higher, eave, base } = p;
     // Delar som ligger an mot en vägg på våningen ovanför ska aldrig luta in mot den fasaden
     if (higher.length && s.type !== 'platt') {
       const upperElev = elev.get(floors[i + 1].id) ?? eave;
@@ -426,12 +489,30 @@ function wingPolys(w: Wing, H: number, s: RoofSettings): RoofPoly[] {
   switch (s.type) {
     case 'sadel': {
       const top = H + half * t;
+      // Släptak: takfallet fortsätter längre ut på en eller båda sidor
+      const [s0, s1] = w.slide ?? [0, 0];
+      // Ett släptak lyfts 30 mm så att väggen ovanför inte syns igenom där takfallet passerar dess överkant
+      const z1 = s1 > 0 ? 30 : 0;
+      const z0 = s0 > 0 ? 30 : 0;
       const out = [
-        roof(P(e0, half + o, He), P(e1, half + o, He), P(e1, 0, top), P(e0, 0, top)),
-        roof(P(e1, -half - o, He), P(e0, -half - o, He), P(e0, 0, top), P(e1, 0, top)),
+        roof(P(e0, half + s1 + o, H - (s1 + o) * t + z1), P(e1, half + s1 + o, H - (s1 + o) * t + z1), P(e1, 0, top + z1), P(e0, 0, top + z1)),
+        roof(P(e1, -half - s0 - o, H - (s0 + o) * t + z0), P(e0, -half - s0 - o, H - (s0 + o) * t + z0), P(e0, 0, top + z0), P(e1, 0, top + z0)),
       ];
       if (!w.cut[1]) out.push(wall(P(L2, -half, H), P(L2, half, H), P(L2, 0, top)));
       if (!w.cut[0]) out.push(wall(P(-L2, half, H), P(-L2, -half, H), P(-L2, 0, top)));
+      // Gavelbitar under släptaket (från takfoten där ner till takfallet)
+      for (const [sg, sl] of [
+        [-1, s0],
+        [1, s1],
+      ] as const) {
+        if (sl <= 0) continue;
+        const low = H - sl * t;
+        for (const end of [-1, 1]) {
+          if (w.cut[end < 0 ? 0 : 1]) continue;
+          const x = end * L2;
+          out.push(wall(P(x, sg * half, H), P(x, sg * (half + sl), low), P(x, sg * half, low)));
+        }
+      }
       return out;
     }
     case 'valm': {
@@ -511,4 +592,26 @@ export function roofZAt(model: RoofModel | null, p: Point, above = -Infinity): n
     if (best === null || z < best) best = z;
   }
   return best;
+}
+
+/**
+ * Hur mycket högre en vägg ska byggas där ett övre tak förlängts ut över en lägre del (mm, 0 = inte alls).
+ * Väggen byggs upp till taket – där taket lutar längs väggen till den lägsta punkten.
+ */
+export function extendedWallTop(model: RoofModel | null, floorId: string, a: Point, b: Point, wallTop: number): number {
+  if (!model) return 0;
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // Väggar under en övre flygel (t.ex. mellan den lägre delen och huset) står inne i huset
+  const inCore = (w: Wing) => !!w.core && w.extended?.length && m.x > w.core.minX + 20 && m.x < w.core.maxX - 20 && m.y > w.core.minY + 20 && m.y < w.core.maxY - 20;
+  if (model.wings.some(inCore)) return 0;
+  for (const w of model.wings)
+    for (const e of w.extended ?? []) {
+      if (e.floorId !== floorId) continue;
+      const r = e.rect;
+      if (m.x < r.minX - 250 || m.x > r.maxX + 250 || m.y < r.minY - 250 || m.y > r.maxY + 250) continue;
+      const zs = [a, b, m].map((p) => roofZAt(model, p, wallTop - 1)).filter((z): z is number => z !== null);
+      if (!zs.length) return 0;
+      return Math.max(0, Math.min(...zs) - wallTop);
+    }
+  return 0;
 }

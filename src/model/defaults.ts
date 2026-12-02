@@ -24,6 +24,10 @@ export const OPENING_PRESETS: Record<
   dorr: { label: 'Dörr', width: 900, height: 2100, sill: 0 },
   fonster: { label: 'Fönster', width: 1200, height: 1200, sill: 900 },
   skjutdorr: { label: 'Skjutdörr', width: 1600, height: 2100, sill: 0 },
+  // Takskjutport/vipport för garage – 2,5 m räcker för en bil, 5 m för två
+  garageport: { label: 'Garageport', width: 2500, height: 2125, sill: 0 },
+  // Ett hål utan dörr – passage mellan rum eller infart i en carport
+  oppning: { label: 'Öppning (utan dörr)', width: 1200, height: 2100, sill: 0 },
 };
 
 export const SLIDE_MODELS: { id: SlideModel; label: string; hint: string }[] = [
@@ -77,3 +81,6 @@ export const STAIR_RULES = {
 export const GRID = 100;
 /** Kortaste tillåtna vägg, mm */
 export const MIN_WALL = 50;
+
+/** Öppen sida (carport): stolpar bara i hörnen upp till 6 m, sedan även mellan – så att det går att köra in */
+export const openSideSpans = (L: number) => (L <= 6000 ? 1 : Math.ceil(L / 6000));

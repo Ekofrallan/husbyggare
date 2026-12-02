@@ -1,3 +1,4 @@
+import { openSideSpans } from '../model/defaults';
 // Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
 //
@@ -74,7 +75,7 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
       continue;
     }
     if (w.kind === 'oppen') {
-      boxes.push(...buildPosts(w, cut));
+      boxes.push(...buildPosts(w, cut, typeof extraTop === 'number' ? extraTop : extraTop(w)));
       continue;
     }
     // extraTop fyller ut bjälklaget upp till våningen ovanför
@@ -113,16 +114,18 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
 }
 
 /** Öppen sida: stolpar och bärlina */
-function buildPosts(w: Wall, cut?: number): Box[] {
+function buildPosts(w: Wall, cut?: number, extra = 0): Box[] {
   const L = wallLength(w);
   const H = Math.min(w.height, cut ?? Infinity);
   const out: (Box | null)[] = [];
-  const n = Math.max(1, Math.ceil(L / 3000));
+  const n = openSideSpans(L);
   for (let i = 0; i <= n; i++) {
     const s = Math.min(L - 58, Math.max(58, (L * i) / n));
     out.push(wallBox(w, `${w.id}-p${i}`, s - 58, s + 58, 0, Math.min(H, w.height - 225), 115, {}));
   }
   if (H > w.height - 225) out.push(wallBox(w, `${w.id}-bl`, -60, L + 60, w.height - 225, H, 90, {}));
+  // Under ett högre tak: panel från bärlinan upp till takfoten
+  if (extra > 0) out.push(wallBox(w, `${w.id}-up`, -60, L + 60, w.height, Math.min(w.height + extra, cut ?? Infinity), w.thickness, {}));
   return out.filter((b): b is Box => !!b);
 }
 
@@ -193,6 +196,16 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
     }
   } else if (o.kind === 'dorr') {
     out.push(wallBox(w, `${o.id}-leaf`, o0 + 10, o1 - 10, 0, top - 10, 40, { ...ex, part: 'door' }));
+  } else if (o.kind === 'garageport') {
+    // Takskjutport: sektioner med smala springor emellan
+    const n = Math.max(3, Math.round(top / 530));
+    for (let i = 0; i < n; i++) {
+      const z0 = (top * i) / n + (i ? 8 : 0);
+      const z1 = (top * (i + 1)) / n;
+      out.push(wallBox(w, `${o.id}-sec${i}`, o0 + 10, o1 - 10, z0, z1, 45, { ...ex, part: 'door' }));
+    }
+  } else if (o.kind === 'oppning') {
+    // Bara ett hål
   } else {
     const f = 60; // karm
     const d = Math.min(120, w.thickness);

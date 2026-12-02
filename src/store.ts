@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
 import type { ElKind, Floor, FoundationKind, House, Opening, Point, WallKind } from './model/types';
-export type DoorKind = 'dorr' | 'skjutdorr';
+export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
 export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund';

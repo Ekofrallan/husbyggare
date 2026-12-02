@@ -37,7 +37,7 @@ export interface Wall {
   bearing: boolean;
 }
 
-export type OpeningKind = 'dorr' | 'fonster' | 'skjutdorr';
+export type OpeningKind = 'dorr' | 'fonster' | 'skjutdorr' | 'garageport' | 'oppning';
 
 /** Skjutdörrsmodeller – fler kan läggas till senare */
 export type SlideModel = 'glas' | 'vagghangd' | 'pocket';
@@ -117,6 +117,8 @@ export interface RoofSettings {
   junction?: 'genomgaende' | 'oppen';
   /** Egen nockriktning per flygel: at = flygelns mittpunkt, alongX = nocken går vänster–höger i planen */
   ridges?: { at: Point; alongX: boolean }[];
+  /** Övervåningens tak fortsätter ut över lägre delar som ligger i samma linje (ett långt obrutet tak) */
+  extendUpper?: boolean;
 }
 
 export type VentSystem = 'ftx' | 'f';

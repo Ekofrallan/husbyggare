@@ -88,6 +88,18 @@ export function RoofSection() {
         </button>
       )}
       {r.type !== 'platt' && <RidgeDirections />}
+      {r.type !== 'platt' && house.floors.length > 1 && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={!!r.extendUpper} onChange={(e) => set({ extendUpper: e.target.checked })} />
+            Ett långt tak: övervåningens tak fortsätter över lägre delar i samma linje
+          </label>
+          <p className="note">
+            En del med en våning som ligger i förlängningen av övervåningen (längs nocken) får samma tak i stället för ett eget lägre
+            tak. Väggarna där byggs upp till takfoten – under kan det bli högt i tak, ett förråd eller en carport.
+          </p>
+        </>
+      )}
       <RoofCheck />
       <p className="note">
         Hus med L-, U- eller O-form får tak per flygel som möts i kilrännor. För en innergård: markera rummet i mitten

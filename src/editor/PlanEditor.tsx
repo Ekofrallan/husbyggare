@@ -1291,6 +1291,21 @@ function OpeningSymbol({
     );
   }
 
+  if (o.kind === 'oppning' || o.kind === 'garageport') {
+    // Öppning: bara ett hål med smygar. Garageport: dessutom porten som en streckad linje mitt i väggen
+    return (
+      <g>
+        <polygon points={gapPts} fill={bg} stroke="none" />
+        <line x1={corner(-1, -1).x} y1={corner(-1, -1).y} x2={corner(-1, 1).x} y2={corner(-1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        <line x1={corner(1, -1).x} y1={corner(1, -1).y} x2={corner(1, 1).x} y2={corner(1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        {o.kind === 'garageport' && (
+          <line x1={add(c, mul(u, -hw)).x} y1={add(c, mul(u, -hw)).y} x2={add(c, mul(u, hw)).x} y2={add(c, mul(u, hw)).y} stroke={stroke} strokeWidth={px(selected ? 3 : 2)} strokeDasharray={`${px(6)} ${px(3)}`} />
+        )}
+        {selected && <polygon points={gapPts} fill="none" stroke={stroke} strokeWidth={sw} />}
+      </g>
+    );
+  }
+
   if (o.kind === 'skjutdorr') {
     // Skjutdörr: två förskjutna dörrblad i öppningen och en pil åt det håll dörren öppnas
     const dirSign = o.hingeAtStart ? -1 : 1;

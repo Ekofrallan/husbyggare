@@ -83,6 +83,12 @@ export function Toolbar() {
           <button className={doorKind === 'dorr' ? 'active' : ''} onClick={() => s().setDoorKind('dorr')}>
             Slagdörr
           </button>
+          <button className={doorKind === 'garageport' ? 'active' : ''} onClick={() => s().setDoorKind('garageport')}>
+            Garageport
+          </button>
+          <button className={doorKind === 'oppning' ? 'active' : ''} onClick={() => s().setDoorKind('oppning')} title="Ett hål i väggen utan dörr">
+            Öppning
+          </button>
           <button className={doorKind === 'skjutdorr' ? 'active' : ''} onClick={() => s().setDoorKind('skjutdorr')}>
             Skjutdörr
           </button>

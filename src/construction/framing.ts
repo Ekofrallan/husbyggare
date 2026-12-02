@@ -1,3 +1,4 @@
+import { openSideSpans } from '../model/defaults';
 // Stomme: regelväggar med syll, hammarband, reglar c/c 600 och avväxlingar kring öppningar.
 // Plus väggarnas skikt (panel, vindskydd, isolering, ångspärr, gips) som mängder.
 import { add, dist, leftNormal, mul } from '../model/geometry';
@@ -42,7 +43,7 @@ export function buildFraming(house: House): LayerResult {
       if (w.kind === 'oppen') {
         // Stolpar med bärlina i stället för regelvägg
         const L = wallLength(w);
-        const n = Math.max(1, Math.ceil(L / 3000));
+        const n = openSideSpans(L);
         openPosts += n + 1;
         openLen += L;
         const u = wallDir(w);
@@ -102,7 +103,7 @@ export function buildFraming(house: House): LayerResult {
   }
   if (openPosts > 0) {
     q('Öppna sidor (carport)', 'Stolpe limträ 115 × 115', 'st', openPosts, 'På plint eller kantbalk, med stolpsko');
-    q('Öppna sidor (carport)', 'Bärlina limträ 90 × 225', 'm', (openLen / 1000) * 1.05, 'Dimensioneras efter takets spännvidd och snölast');
+    q('Öppna sidor (carport)', 'Bärlina limträ 90 × 225 (115 × 360 över 4 m fritt spann)', 'm', (openLen / 1000) * 1.05, 'Dimensioneras efter takets spännvidd och snölast');
   }
   if (I > 0) {
     q('Innerväggar', 'Gipsskiva 13 mm (båda sidor)', 'm²', I * 2 * 1.08);
