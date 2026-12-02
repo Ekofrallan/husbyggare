@@ -17,7 +17,7 @@ import {
   upsertRoomTag,
   wallLength,
 } from '../model/ops';
-import { detectRooms, roomAt, type Room } from '../model/rooms';
+import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
 import type { Floor, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
 import { activeFloor, useStore } from '../store';
 import { NumberField, TextField } from './fields';
@@ -228,7 +228,14 @@ function WallProps({ w }: { w: Wall }) {
             e.target.blur();
             const kind = e.target.value as WallKind;
             const p = WALL_PRESETS[kind];
-            apply((f) => updateWall(f, w.id, { kind, thickness: p.thickness, bearing: p.bearing }));
+            // Räcken är låga; blir räcket en vägg igen får den våningens vägghöjd
+            const height =
+              kind === 'racke'
+                ? p.height
+                : w.kind === 'racke'
+                  ? floorHeight({ ...activeFloor(useStore.getState()), walls: activeFloor(useStore.getState()).walls.filter((x) => x.kind !== 'racke') })
+                  : w.height;
+            apply((f) => updateWall(f, w.id, { kind, thickness: p.thickness, bearing: p.bearing, height }));
           }}
         >
           {Object.entries(WALL_PRESETS).map(([k, p]) => (
@@ -267,6 +274,12 @@ function WallProps({ w }: { w: Wall }) {
         />
         Bärande vägg
       </label>
+      {w.kind === 'racke' && (
+        <p className="note">
+          Ett räcke avgränsar rum som en vägg men är lågt och genomsiktligt. Mot ett luftrum eller trapphål ska det vara minst 1,1 m
+          högt och inte gå att klättra på (BBR 8:23). Markera rummet på andra sidan och välj typen Luftrum för att ta bort golvet.
+        </p>
+      )}
       <p className="note">
         Längden ändras genom att väggens slutpunkt flyttas. Dra väggen i ritningen för att flytta hela väggen.
       </p>
@@ -425,6 +438,12 @@ function RoomProps({ r }: { r: Room }) {
           ))}
         </select>
       </label>
+      {r.type === 'luftrum' && (
+        <p className="note">
+          Luftrum: här finns inget golv, så rummet på våningen under blir öppet ända upp hit. Väggarna mot resten av våningen bör
+          vara räcken (välj väggtyp Räcke). Bjälklaget avväxlas runt öppningen.
+        </p>
+      )}
       <MaterialPicker
         label="Golv"
         category="golv"
@@ -472,9 +491,9 @@ function RoomProps({ r }: { r: Room }) {
 function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
   const house = useStore((s) => s.house);
   const { applyHouse, setSelection } = useStore.getState();
-  const total = rooms.filter((r) => r.type !== 'ute').reduce((s, r) => s + r.area, 0);
+  const total = rooms.filter(isFloorRoom).reduce((s, r) => s + r.area, 0);
   const houseTotal = useMemo(
-    () => house.floors.reduce((s, f) => s + detectRooms(f).filter((r) => r.type !== 'ute').reduce((a, r) => a + r.area, 0), 0),
+    () => house.floors.reduce((s, f) => s + detectRooms(f).filter(isFloorRoom).reduce((a, r) => a + r.area, 0), 0),
     [house],
   );
   const wallsBy = (k: WallKind) => floor.walls.filter((w) => w.kind === k).reduce((s, w) => s + wallLength(w), 0);
@@ -532,6 +551,12 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>{formatM(wallsBy('yttervagg'))}</dd>
         <dt>Innervägg</dt>
         <dd>{formatM(wallsBy('innervagg'))}</dd>
+        {wallsBy('racke') > 0 && (
+          <>
+            <dt>Räcke</dt>
+            <dd>{formatM(wallsBy('racke'))}</dd>
+          </>
+        )}
         <dt>Dörrar</dt>
         <dd>{doors} st</dd>
         <dt>Fönster</dt>
@@ -586,7 +611,7 @@ function FloorSection({ floor }: { floor: Floor }) {
         value={floorHeight(floor)}
         unit="mm"
         min={1000}
-        onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => ({ ...w, height: v })) }))}
+        onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => (w.kind === 'racke' ? w : { ...w, height: v })) }))}
       />
       <dl className="facts">
         <dt>Golvnivå</dt>

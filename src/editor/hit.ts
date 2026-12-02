@@ -98,6 +98,7 @@ export function openingPlacement(
   const tol = 15 / scale;
   let best: { wall: Wall; d: number; t: number } | null = null;
   for (const w of floor.walls) {
+    if (w.kind === 'racke') continue;
     const pr = projectOnSegment(p, w.a, w.b);
     if (pr.dist < w.thickness / 2 + tol && (!best || pr.dist < best.d)) best = { wall: w, d: pr.dist, t: pr.tc };
   }

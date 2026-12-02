@@ -25,10 +25,15 @@ export function buildFraming(house: House): LayerResult {
   let lintels = 0;
   let glulam = 0;
   let studs = 0;
+  let railLen = 0;
 
   for (const floor of sortedFloors(house)) {
     const base = elev.get(floor.id) ?? 0;
     for (const w of floor.walls) {
+      if (w.kind === 'racke') {
+        railLen += wallLength(w);
+        continue;
+      }
       const r = wallParts(floor, w, base);
       res.parts.push(...r.parts);
       for (const [d, mm] of r.lengths) addLen(d, mm);
@@ -47,6 +52,13 @@ export function buildFraming(house: House): LayerResult {
     q('Regelvirke (C24)', `Regel 45 × ${d}`, 'm', (mm / 1000) * 1.1, `ca ${Math.ceil((mm / 1000) * 1.1 / 5.4)} st à 5,4 m`);
   if (lintels) q('Regelvirke (C24)', 'Avväxlingsbalk 2 × 45 × 220 (över öppningar)', 'st', lintels);
   if (glulam) q('Regelvirke (C24)', 'Limträbalk 90 × 270 (breda öppningar i bärande vägg)', 'st', glulam, 'Dimensioneras av konstruktör');
+  if (railLen > 0) {
+    q('Räcken', 'Räcke 1,1 m (stolpar, handledare, glas eller spjälor)', 'm', railLen / 1000, 'Stolparna skruvas i bjälklagets kantbalk/avväxling');
+    res.notes.push({
+      level: 'info',
+      text: 'Räcken mot luftrum eller trapphål: minst 1,1 m höga och utan öppningar större än 10 cm eller sådant som barn kan klättra på (BBR 8:23). Stolparna fästs i bjälklagets kant, som måste vara förstärkt där.',
+    });
+  }
   q('Regelvirke (C24)', 'Syllisolering (cellplastremsa)', 'm', house.floors.reduce((s, f) => s + f.walls.filter((w) => w.kind === 'yttervagg').reduce((a, w) => a + wallLength(w), 0), 0) / 1000);
 
   const A = outerArea / 1e6;

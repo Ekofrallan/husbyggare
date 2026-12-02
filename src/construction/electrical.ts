@@ -104,7 +104,7 @@ function context(house: House): Ctx | null {
   const elev = floorElevations(house);
   const E = (fi: number) => elev.get(floors[fi].id) ?? 0;
   const FH = (fi: number) => floorHeight(floors[fi]);
-  const rooms = floors.map((f) => detectRooms(f).filter((r) => r.type !== 'ute'));
+  const rooms = floors.map((f) => detectRooms(f).filter((r) => r.type !== 'ute' && r.type !== 'luftrum'));
   const L0 = floors[0];
   const vaParts = buildPlumbing(house).parts.filter((p) => /^Fördelarskåp|^Varmvattenberedare \d/.test(p.name));
   const obstacles = [
@@ -554,7 +554,7 @@ export function freeSpot(room: Room, obstacles: { c: Point; r: number }[], doors
   poly.forEach((a, i) => {
     const b = poly[(i + 1) % poly.length];
     const L = dist(a, b);
-    if (L < w + 300) return;
+    if (L < w + 300 || room.railEdges?.[i]) return; // inget uttag eller don på ett räcke
     const u = normalize(sub(b, a));
     let inward = leftNormal(u);
     if (!pointInPolygon(add(add(a, mul(u, L / 2)), mul(inward, 100)), poly)) inward = mul(inward, -1);

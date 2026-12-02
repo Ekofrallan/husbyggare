@@ -8,7 +8,8 @@ export interface Point {
   y: number;
 }
 
-export type WallKind = 'yttervagg' | 'innervagg';
+/** racke = staket/räcke, t.ex. mot ett luftrum på övervåningen */
+export type WallKind = 'yttervagg' | 'innervagg' | 'racke';
 
 export interface Wall {
   id: Id;
@@ -62,6 +63,7 @@ export type RoomType =
   | 'teknik'
   | 'kontor'
   | 'uterum'
+  | 'luftrum'
   | 'ute'
   | 'ovrigt';
 

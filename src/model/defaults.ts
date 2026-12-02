@@ -9,6 +9,8 @@ export const WALL_PRESETS: Record<
   yttervagg: { label: 'Yttervägg', thickness: 300, height: 2500, bearing: true },
   // Regel 70 + gips på båda sidor
   innervagg: { label: 'Innervägg', thickness: 95, height: 2500, bearing: false },
+  // Räcke/staket: stolpar, handledare och glas eller spjälor. 1,1 m enligt BBR där fallhöjden är stor
+  racke: { label: 'Räcke', thickness: 50, height: 1100, bearing: false },
 };
 
 export const OPENING_PRESETS: Record<
@@ -42,6 +44,7 @@ export const ROOM_TYPES: { id: RoomType; label: string; color: string }[] = [
   { id: 'teknik', label: 'Teknikrum', color: '#e0e0e0' },
   { id: 'kontor', label: 'Kontor', color: '#e3ecd6' },
   { id: 'uterum', label: 'Uterum (ouppvärmt)', color: '#e2eedb' },
+  { id: 'luftrum', label: 'Luftrum (inget golv, öppet ner)', color: '#ffffff' },
   { id: 'ute', label: 'Innergård / ute', color: '#c4d4ad' },
   { id: 'ovrigt', label: 'Rum', color: '#efece6' },
 ];

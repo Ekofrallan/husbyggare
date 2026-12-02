@@ -12,6 +12,7 @@ import {
   pointKey,
   polygonArea,
   polygonPerimeter,
+  projectOnSegment,
   removeCollinear,
   sub,
 } from './geometry';
@@ -32,6 +33,8 @@ export interface Room {
   name: string;
   type: RoomType;
   tag?: RoomTag;
+  /** För varje kant i inner: ligger den mot ett räcke (inte en riktig vägg)? */
+  railEdges?: boolean[];
 }
 
 interface HalfEdge {
@@ -90,6 +93,22 @@ export function buildingFootprint(floor: Floor): { outer: Point[][]; holes: Poin
   };
 }
 
+function railEdgesOf(floor: Floor, inner: Point[]): boolean[] | undefined {
+  const rails = floor.walls.filter((w) => w.kind === 'racke');
+  if (!rails.length) return undefined;
+  return inner.map((a, i) => {
+    const b = inner[(i + 1) % inner.length];
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return rails.some((w) => {
+      const pr = projectOnSegment(m, w.a, w.b);
+      return pr.t > 0 && pr.t < 1 && pr.dist <= w.thickness / 2 + 30;
+    });
+  });
+}
+
+/** Rum där man kan gå (inte luftrum eller ute) */
+export const isFloorRoom = (r: Room) => r.type !== 'luftrum' && r.type !== 'ute';
+
 export function detectRooms(floor: Floor): Room[] {
   const rooms: Room[] = [];
   for (const face of traceFaces(floor)) {
@@ -109,6 +128,7 @@ export function detectRooms(floor: Floor): Room[] {
       label: labelPoint(inner),
       name: 'Rum',
       type: 'ovrigt',
+      railEdges: railEdgesOf(floor, inner),
     });
   }
   return finishRooms(floor, rooms);

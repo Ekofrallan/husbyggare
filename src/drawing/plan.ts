@@ -23,7 +23,7 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
   for (const w of sorted) {
     const poly = polys.get(w.id);
     if (!poly) continue;
-    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : '#c4c4c4';
+    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : w.kind === 'racke' ? '#ffffff' : '#c4c4c4';
     // Tunn kant i samma färg täcker hårfina skarvar mellan väggbitar i PDF-läsare
     prims.push({ t: 'poly', pts: poly, closed: true, fill, stroke: fill, width: 0.12, layer: layerOf(w), join: 'round', cad: false });
   }
@@ -38,6 +38,15 @@ export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, hou
   if (house) prims.push(...stairPrims(house, floor, P));
 
   if (opts.furniture !== false) prims.push(...furniturePrims(floor));
+
+  // Luftrum: streckat kryss över öppningen i bjälklaget
+  for (const r of rooms.filter((x) => x.type === 'luftrum')) {
+    const xs = r.inner.map((p) => p.x);
+    const ys = r.inner.map((p) => p.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    prims.push({ t: 'line', a: { x: x0, y: y0 }, b: { x: x1, y: y1 }, width: LW.hair, dash: true, layer: 'OPPNING' });
+    prims.push({ t: 'line', a: { x: x0, y: y1 }, b: { x: x1, y: y0 }, width: LW.hair, dash: true, layer: 'OPPNING' });
+  }
 
   // Rumstexter
   for (const r of rooms) {

@@ -88,7 +88,8 @@ export function buildVentilation(house: House): LayerResult {
   const FH = (fi: number) => floorHeight(floors[fi]);
   // Uterum är ouppvärmda: ingen värme, ingen ventilation och de räknas inte i Atemp
   const allRooms = floors.map((f) => detectRooms(f));
-  const rooms = allRooms.map((rs) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum'));
+  // Luftrum har inget golv – de räknas varken i Atemp eller får värme/don (luften ventileras via rummet under)
+  const rooms = allRooms.map((rs) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum' && r.type !== 'luftrum'));
   const uterum = allRooms.flatMap((rs, fi) => rs.filter((r) => r.type === 'uterum').map((r) => ({ r, fi })));
   const L0 = floors[0];
 

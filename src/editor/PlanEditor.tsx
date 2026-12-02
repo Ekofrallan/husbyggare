@@ -29,6 +29,27 @@ import { detectRooms, roomAt } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
+
+/** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
+function VoidSymbol({ poly, px }: { poly: { x: number; y: number }[]; px: (n: number) => number }) {
+  const xs = poly.map((p) => p.x);
+  const ys = poly.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const id = `void-${Math.round(x0)}-${Math.round(y0)}`;
+  const dash = `${px(7)} ${px(5)}`;
+  return (
+    <g>
+      <clipPath id={id}>
+        <polygon points={poly.map((p) => `${p.x},${p.y}`).join(' ')} />
+      </clipPath>
+      <polygon points={poly.map((p) => `${p.x},${p.y}`).join(' ')} fill="#ffffff" />
+      <g clipPath={`url(#${id})`} stroke="#7d8794" strokeWidth={px(1)} strokeDasharray={dash}>
+        <line x1={x0} y1={y0} x2={x1} y2={y1} />
+        <line x1={x0} y1={y1} x2={x1} y2={y0} />
+      </g>
+    </g>
+  );
+}
 import { saveHouse } from '../io/server';
 import { FurnitureSymbol } from './FurnitureSymbol';
 import { furnCorners, furnDef, snapToWall, toPlan } from '../model/furniture';
@@ -777,13 +798,17 @@ export function PlanEditor() {
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
           {/* Rum */}
-          {rooms.map((r) => (
-            <polygon
-              key={r.key}
-              points={r.inner.map((p) => `${p.x},${p.y}`).join(' ')}
-              fill={r.tag?.floorMat && getMaterial(house, r.tag.floorMat) ? `url(#${patternId(r.tag.floorMat, r.tag.floorRot)})` : roomTypeInfo(r.type).color}
-            />
-          ))}
+          {rooms.map((r) =>
+            r.type === 'luftrum' ? (
+              <VoidSymbol key={r.key} poly={r.inner} px={px} />
+            ) : (
+              <polygon
+                key={r.key}
+                points={r.inner.map((p) => `${p.x},${p.y}`).join(' ')}
+                fill={r.tag?.floorMat && getMaterial(house, r.tag.floorMat) ? `url(#${patternId(r.tag.floorMat, r.tag.floorRot)})` : roomTypeInfo(r.type).color}
+              />
+            ),
+          )}
 
           {/* Våningen under/ovanför som stöd (ovanpå rummen, under väggarna) */}
           {ghostPolys.map((poly, i) => (
@@ -820,7 +845,7 @@ export function PlanEditor() {
               <polygon
                 key={`f-${w.id}`}
                 points={polyPts(poly)}
-                fill={w.kind === 'yttervagg' ? '#59616c' : '#a7adb5'}
+                fill={w.kind === 'yttervagg' ? '#59616c' : w.kind === 'racke' ? '#ffffff' : '#a7adb5'}
               />
             ) : null;
           })}

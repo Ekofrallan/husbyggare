@@ -103,6 +103,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [ ] Spiraltrappor
 - [x] Kopiera och klistra in dörrar och fönster (Ctrl+C / Ctrl+V eller "Kopiera och placera"): kopian får samma mått och modell och sätts ut genom att klicka på väggar, även på andra våningar
 - [x] Server: Docker-container (port 3002, nås över Tailscale) som sparar husen centralt – Spara/Öppna mot husarkivet, versionshistorik, papperskorg, varning om huset sparats från en annan dator, nyare version hämtas automatiskt. Uppdateras med "Uppdatera servern.cmd"
+- [x] Väggtypen Räcke (1,1 m, stolpar + handledare + glas i 3D, tunn linje i plan) och rumstypen Luftrum (inget golv, öppet ner till våningen under): bjälklaget får hål med kantbalk (även trapphål), luftrum räknas inte i area/Atemp och får ingen el, värme eller ventilation, uttag hamnar inte på räcken
 - [ ] Rumsetiketten kan hamna ovanpå trappan
 - [ ] Vind/ovanvåning under snedtak (knävägg, takkupor)
 

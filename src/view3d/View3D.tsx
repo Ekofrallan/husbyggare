@@ -294,7 +294,9 @@ function FloorGroup({
     const walls = buildWalls(floor, cut, fillJoist ? (w) => (under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0) : 0);
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
     const all = [...walls, ...stairs].filter((bx) =>
-      bx.part === 'wall'
+      bx.kind === 'racke'
+        ? show.innervagg
+        : bx.part === 'wall'
         ? bx.kind === 'yttervagg'
           ? show.yttervagg
           : show.innervagg
@@ -330,7 +332,7 @@ function FloorGroup({
   const sides = useMemo(() => wallSideMaterials(house, floor, rooms), [house, floor, rooms]);
   return (
     <group position={[0, y, 0]}>
-      {show.golv && rooms.map((r) => (
+      {show.golv && rooms.filter((r) => r.type !== 'luftrum').map((r) => (
         <RoomFloor
           key={r.key}
           room={r}

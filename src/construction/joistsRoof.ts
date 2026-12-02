@@ -1,7 +1,8 @@
 // Bjälklag mellan våningar och takstolar/tak.
 import { JOIST } from '../model/defaults';
 import { floorAbove, floorElevations, sortedFloors } from '../model/levels';
-import { buildingFootprint } from '../model/rooms';
+import { buildingFootprint, detectRooms } from '../model/rooms';
+import { stairGeometry, floorToFloor } from '../model/levels';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
 import { pointInPolygon, polygonArea } from '../model/geometry';
@@ -30,8 +31,18 @@ export function buildJoists(house: House): LayerResult {
     const lowerFp = buildingFootprint(floor);
     const lower = lowerFp.outer;
     const contours = upper.length ? upper : lower;
-    const holes = upper.length ? upperFp.holes : lowerFp.holes;
+    // Hål i bjälklaget: gårdar i husets form, luftrum på våningen ovanför och trapphål
+    const sign = Math.sign(polygonArea(contours[0] ?? []));
+    const asHole = (p: Point[]) => (Math.sign(polygonArea(p)) === sign ? p.slice().reverse() : p);
+    const voids = detectRooms(above).filter((r) => r.type === 'luftrum').map((r) => asHole(r.inner));
+    const stairHoles = (floor.stairs ?? []).map((s) => asHole(stairGeometry(s, floorToFloor(floor)).outline));
+    const holes = [...(upper.length ? upperFp.holes : lowerFp.holes), ...voids, ...stairHoles];
     const clipPolys = [...contours, ...holes]; // jämn/udda-regeln gör hålen till hål
+    if (voids.length)
+      res.notes.push({
+        level: 'info',
+        text: `Luftrum på ${above.name}: bjälklaget avväxlas runt öppningen med dubbla bjälkar, och kanten får räcke. Låt konstruktör kontrollera bjälkarna som bär avväxlingen.`,
+      });
     if (!contours.length) continue;
     const bb = bbox(contours.flat());
     const outerT = Math.max(...floor.walls.filter((w) => w.kind === 'yttervagg').map((w) => w.thickness), 300);
