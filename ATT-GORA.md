@@ -74,7 +74,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 
 ### Väggar och tak
 - [ ] **Betonginnerväggar i källaren.** En egen väggtyp (t.ex. "Betongvägg", ca 150–200 mm) som man kan välja för innerväggar i källaren. Den ska synas som betong i 2D och 3D, kunna vara bärande, räknas med i stommens mängder (betong, armering, formsättning eller prefab/lättklinker) i stället för reglar, och inte få installationsskikt för el och rör på samma sätt som en regelvägg.
-- [ ] **Räcken ska inte räknas som väggar under taket.** Ett räcke ska aldrig byggas upp till innertaket eller takstolarna och ska inte räknas som stöd (bärande vägg) för takstolar eller nockbalk. Det är bara ett räcke, ca 1,1 m högt.
 - [ ] **Oisolerade ytterväggar ska följa ytterlinjen med ytterväggarna.** I dag är både den oisolerade väggen (12 cm)
       och ytterväggen (30 cm) centrerade på samma linje, så fasaden får ett hack där de möts. Väggens utsida ska gå
       i liv med ytterväggarnas utsida. Det går att lösa som för innerväggar vid hörn, alltså med en sidoförskjutning

@@ -184,3 +184,4 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Trappor, räcken och rum (2026-12-03)
 - [x] Trappa som kommer upp genom en vägg eller ett räcke på våningen ovanför: väggen får automatiskt en öppning där trappans hål korsar den (vanlig vägg: öppning med överstycke, räcke och öppen sida: tas bort där trappan passerar, med stolpar på var sida). Syns i 3D, 2D, ritningsexporten och stommen, och gå-läget släpper igenom. Räknas fram ur trappan – inget sparas i husfilen (src/model/stairpass.ts)
+- [x] Räcken räknas aldrig som väggar under taket: de byggs inte upp till innertaket, kan inte markeras som bärande och räknas inte som stöd för en bärande vägg ovanför. En lägre del som övervåningen bara avgränsas från med ett räcke (läktare mot ett rum i dubbel höjd) får alltid övervåningens tak, även utan "Ett långt tak", så att taket aldrig vilar på räcket

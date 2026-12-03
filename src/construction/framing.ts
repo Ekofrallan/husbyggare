@@ -244,7 +244,9 @@ function checkStacking(house: House, floor: Floor, res: LayerResult) {
   if (!below) return;
   for (const w of floor.walls.filter((x) => x.bearing && x.kind === 'innervagg')) {
     const mid = mul(add(w.a, w.b), 0.5);
+    // Ett räcke eller en öppen sida på våningen under bär inte en vägg
     const supported = below.walls.some((b) => {
+      if (b.kind === 'racke') return false;
       const ab = dist(b.a, b.b);
       const d = Math.abs((b.b.x - b.a.x) * (b.a.y - mid.y) - (b.a.x - mid.x) * (b.b.y - b.a.y)) / Math.max(1, ab);
       return d < 200;

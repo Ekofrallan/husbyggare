@@ -323,14 +323,18 @@ function WallProps({ w }: { w: Wall }) {
         min={500}
         onCommit={(v) => apply((f) => updateWall(f, w.id, { height: v }))}
       />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={w.bearing}
-          onChange={(e) => apply((f) => updateWall(f, w.id, { bearing: e.target.checked }))}
-        />
-        Bärande vägg
-      </label>
+      {w.kind === 'racke' ? (
+        <p className="note">Ett räcke bär aldrig något – det räknas inte som stöd för bjälklag, takstolar eller nockbalk och byggs inte upp till taket.</p>
+      ) : (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={w.bearing}
+            onChange={(e) => apply((f) => updateWall(f, w.id, { bearing: e.target.checked }))}
+          />
+          Bärande vägg
+        </label>
+      )}
       {w.kind === 'kallvagg' && (
         <p className="note">
           Oisolerad yttervägg: regelstomme med panel men utan isolering, ångspärr och gips – för carport, garage eller förråd. Väggen mot

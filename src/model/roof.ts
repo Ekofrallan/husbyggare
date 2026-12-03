@@ -329,9 +329,28 @@ export function roofModel(house: House): RoofModel | null {
   });
 
   // Ett långt obrutet tak: en lägre del som ligger i förlängningen av en övre flygel (längs nocken)
-  // och inte är bredare än den får den övre flygelns tak i stället för ett eget, lägre tak
-  if (s.extendUpper && s.type !== 'platt') {
+  // och inte är bredare än den får den övre flygelns tak i stället för ett eget, lägre tak.
+  // En lägre del som den övre våningen bara avgränsas från med ett räcke (en öppen läktare ner mot
+  // ett rum i dubbel höjd) får alltid det övre taket – ett räcke kan aldrig bära ett tak.
+  if (s.type !== 'platt') {
     const TOL = 400;
+    const railsAbove = (i: number) => floors.slice(i + 1).flatMap((f) => f.walls.filter((w) => w.kind === 'racke'));
+    const railEdge = (i: number, r: Rect) =>
+      railsAbove(i).some((w) => {
+        const vert = Math.abs(w.a.x - w.b.x) < 50;
+        const horiz = Math.abs(w.a.y - w.b.y) < 50;
+        if (vert) {
+          const lo = Math.min(w.a.y, w.b.y);
+          const hi = Math.max(w.a.y, w.b.y);
+          return (Math.abs(w.a.x - r.minX) < TOL || Math.abs(w.a.x - r.maxX) < TOL) && Math.min(hi, r.maxY) - Math.max(lo, r.minY) > 500;
+        }
+        if (horiz) {
+          const lo = Math.min(w.a.x, w.b.x);
+          const hi = Math.max(w.a.x, w.b.x);
+          return (Math.abs(w.a.y - r.minY) < TOL || Math.abs(w.a.y - r.maxY) < TOL) && Math.min(hi, r.maxX) - Math.max(lo, r.minX) > 500;
+        }
+        return false;
+      });
     const tanP = Math.tan((s.pitch * Math.PI) / 180);
     for (let i = per.length - 2; i >= 0; i--) {
       const lower = per[i];
@@ -339,6 +358,7 @@ export function roofModel(house: House): RoofModel | null {
       const uppers = per.slice(i + 1).flatMap((p) => (p ? p.base : []));
       lower.base = lower.base.filter((R) => {
         const r = R.rect;
+        if (!s.extendUpper && !railEdge(i, r)) return true;
         // Släptak: den lägre delen ligger på takfallets sida – takfallet fortsätter ner över den,
         // om takfoten då fortfarande hamnar över den lägre delens väggar
         if (s.type === 'sadel') {
