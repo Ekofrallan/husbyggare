@@ -84,11 +84,9 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 ## Kvarvarande faser
 
 ### Fas 6 – Resultat
-- [ ] Samlad materiallista för hela huset, som går att exportera.
-- [ ] Kostnadskalkyl: à-priser per material och arbete, totalsumma och osäkerhetsmarginal.
-- [ ] Byggordning och tidslinje: vad som görs i vilken ordning och ungefär hur lång tid det tar.
-- [ ] Samlade varningar från alla lager på ett ställe.
-- [ ] Checklista för bygglov, startbesked och kontrollplan.
+Klar (se PLAN.md). Idéer framåt:
+- [ ] Egna rader i kostnadskalkylen (t.ex. tomt, offerter som inte passar någon rad).
+- [ ] Tidslinjen: kunna flytta faser och sätta ett startdatum, och visa egen insats separat.
 
 ## Mindre förbättringar som noterats tidigare
 - [ ] Snygga hörn vid sneda väggar (geringsfogar).

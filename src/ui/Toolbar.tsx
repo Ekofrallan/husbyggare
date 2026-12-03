@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ExportDialog } from './ExportDialog';
 import { OpenDialog } from './OpenDialog';
+import { ResultDialog } from './ResultDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
 import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
 import { WALL_PRESETS } from '../model/defaults';
@@ -37,6 +38,7 @@ export function Toolbar() {
   const s = useStore.getState;
   const fileRef = useRef<HTMLInputElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const server = useRemote((r) => r.available);
   const link = useRemote((r) => r.link);
@@ -161,6 +163,10 @@ export function Toolbar() {
           </>
         )}
         {archiveOpen && <OpenDialog onClose={() => setArchiveOpen(false)} />}
+        <button onClick={() => setResultOpen(true)} title="Materiallista, kostnadskalkyl, tidslinje, varningar och checklista för bygglov">
+          Resultat…
+        </button>
+        {resultOpen && <ResultDialog onClose={() => setResultOpen(false)} />}
         <button className="primary" onClick={() => setExportOpen(true)}>
           Ritningar…
         </button>

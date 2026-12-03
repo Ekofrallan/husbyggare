@@ -244,6 +244,22 @@ export interface Floor {
   foundations?: Foundation[];
 }
 
+/** Eget à-pris för en rad i kostnadskalkylen (kr per enhet inkl. moms) */
+export interface PriceOverride {
+  mat?: number;
+  arb?: number;
+}
+
+/** Val för kostnadskalkylen (fas 6) */
+export interface CostSettings {
+  /** Egna à-priser. Nyckel = radens del och namn, med siffror utbytta mot # (se src/result/prices.ts) */
+  prices?: Record<string, PriceOverride>;
+  /** Osäkerhetsmarginal i procent (standard 15) */
+  margin?: number;
+  /** Vi bygger själva: arbetskostnaden räknas inte med */
+  noLabor?: boolean;
+}
+
 /** Var gå-läget börjar: en punkt i planen (mm) på en våning, och åt vilket håll man tittar (radianer) */
 export interface WalkStart {
   floorId: Id;
@@ -268,4 +284,8 @@ export interface House {
   roofMat?: string;
   /** Startpunkt för gå-läget (entrén) */
   walkStart?: WalkStart;
+  /** Kostnadskalkylens egna priser och marginal */
+  cost?: CostSettings;
+  /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
+  checklist?: Record<string, boolean>;
 }

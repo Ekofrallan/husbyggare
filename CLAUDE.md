@@ -19,6 +19,8 @@ All text i appen och i kommentarer är på **svenska**.
 - `src/model/` – husmodellen är den enda sanningen (`types.ts`). Mått i mm, x höger, y nedåt. Rena funktioner i `ops.ts`, rum hittas med face tracing (`rooms.ts`), tak i `roof.ts`.
 - `src/construction/` – byggdelslager räknas fram ur modellen: grund, stomme, bjälklag, tak (`roofLayer.ts`), VA (`plumbing.ts`), el (`electrical.ts`), ventilation/energi (`ventilation.ts`). Varje lager ger delar (3D), mängder, notiser och arbetsordning.
 - `src/view3d/` – 3D-vyn och filterlistan (`visibility.ts`).
+- `src/result/` – fas 6 (Resultat): samlad materiallista, à-priser (`prices.ts`, egna priser i `house.cost`), tidslinje, samlade varningar och checklista (`house.checklist`). Visas i `src/ui/ResultDialog.tsx`.
+- Automatiska öppningar där en trappa kommer upp genom en vägg räknas fram i `src/model/stairpass.ts` (sparas inte).
 - `src/editor/` – 2D-ritverktyget. `src/drawing/` – ritningsexport (PDF/DXF). `src/ui/` – paneler.
 - Egna val sparas i husfilen (t.ex. `house.roof`, `house.va`, `house.energy`, `floor.heating`, `floor.el`).
 

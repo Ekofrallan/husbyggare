@@ -1,0 +1,121 @@
+// Fas 6 – Resultat: samlad materiallista för hela huset.
+// Bygglagrens mängder (grund, stomme, bjälklag, tak, VA, el, ventilation) kompletteras med det som
+// lagren inte räknar: fönster, dörrar, ytskikt, kök, badrumsinredning, trappor och projektkostnader.
+import { LAYER_ORDER } from '../construction';
+import type { LayerId, LayerResult } from '../construction/types';
+import { floorAbove, sortedFloors } from '../model/levels';
+import { detectRooms, isFloorRoom } from '../model/rooms';
+import { isOuterKind } from '../model/types';
+import type { House } from '../model/types';
+
+export type SectionId = LayerId | 'komplettering' | 'ovrigt';
+
+export interface ResultLine {
+  section: SectionId;
+  sectionTitle: string;
+  group: string;
+  item: string;
+  unit: string;
+  qty: number;
+  note?: string;
+}
+
+export const SECTION_TITLES: Record<'komplettering' | 'ovrigt', string> = {
+  komplettering: 'Fönster, dörrar och invändigt',
+  ovrigt: 'Projektering, avgifter och anslutningar',
+};
+
+const WET = new Set(['badrum', 'wc', 'tvatt']);
+
+/** Alla rader i materiallistan för hela huset */
+export function resultLines(house: House, layers: Record<LayerId, LayerResult>): ResultLine[] {
+  const out: ResultLine[] = [];
+  for (const id of LAYER_ORDER)
+    for (const q of layers[id].qty) out.push({ section: id, sectionTitle: layers[id].title, group: q.group, item: q.item, unit: q.unit, qty: q.qty, note: q.note });
+
+  // Komplettering ur ritningen
+  const K = SECTION_TITLES.komplettering;
+  const add = (group: string, item: string, unit: string, qty: number, note?: string) => {
+    if (qty > 0) out.push({ section: 'komplettering', sectionTitle: K, group, item, unit, qty: Math.round(qty * 10) / 10, note });
+  };
+  let winArea = 0;
+  let winCount = 0;
+  let outerDoors = 0;
+  let innerDoors = 0;
+  let glassSlides = 0;
+  let innerSlides = 0;
+  let pockets = 0;
+  let garage = 0;
+  let floorDry = 0;
+  let floorWet = 0;
+  let wallWet = 0;
+  let kitchens = 0;
+  let baths = 0;
+  let wcs = 0;
+  let stairs = 0;
+  for (const f of sortedFloors(house)) {
+    for (const o of f.openings) {
+      const w = f.walls.find((x) => x.id === o.wallId);
+      if (!w) continue;
+      const outer = isOuterKind(w.kind);
+      if (o.kind === 'fonster') {
+        winCount++;
+        winArea += (o.width * o.height) / 1e6;
+      } else if (o.kind === 'dorr') outer ? outerDoors++ : innerDoors++;
+      else if (o.kind === 'skjutdorr') {
+        if ((o.model ?? (outer ? 'glas' : 'vagghangd')) === 'glas') glassSlides++;
+        else if (o.model === 'pocket') pockets++;
+        else innerSlides++;
+      } else if (o.kind === 'garageport') garage++;
+    }
+    for (const r of detectRooms(f)) {
+      if (!isFloorRoom(r)) continue;
+      if (WET.has(r.type)) {
+        floorWet += r.area;
+        wallWet += (r.perimeter / 1000) * 2.4;
+      } else floorDry += r.area;
+      if (r.type === 'kok') kitchens++;
+      if (r.type === 'badrum') baths++;
+      if (r.type === 'wc') wcs++;
+    }
+    if (floorAbove(house, f)) stairs += (f.stairs ?? []).length;
+  }
+  add('Fönster och dörrar', 'Fönster (3-glas, U ≤ 0,9) inkl. bleck och foder', 'm²', winArea, `${winCount} fönster`);
+  add('Fönster och dörrar', 'Ytterdörr (isolerad, med karm och lås)', 'st', outerDoors);
+  add('Fönster och dörrar', 'Skjutdörr/glasparti mot altan', 'st', glassSlides);
+  add('Fönster och dörrar', 'Innerdörr med karm, foder och trycke', 'st', innerDoors);
+  add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
+  add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
+  add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
+  add('Golv och ytskikt', 'Golv i torra rum (parkett/laminat inkl. underlag och lister)', 'm²', floorDry * 1.05, '5 % spill');
+  add('Golv och ytskikt', 'Klinker på golv i våtrum', 'm²', floorWet * 1.1, '10 % spill');
+  add('Golv och ytskikt', 'Kakel på väggar i våtrum', 'm²', wallWet * 1.1, 'Väggar upp till ca 2,4 m, 10 % spill');
+  add('Golv och ytskikt', 'Spackling och målning av väggar och tak', 'm²', floorDry * 3.6, 'Ungefär 3,6 m² väggar och tak per m² golv');
+  add('Inredning', 'Kök (skåp, bänkskiva, vitvaror)', 'st', kitchens);
+  add('Inredning', 'Badrum: WC, tvättställ med kommod, duschvägg och spegel', 'st', baths);
+  add('Inredning', 'WC: toalett och tvättställ', 'st', wcs);
+  add('Inredning', 'Trappa mellan våningarna (inkl. räcke)', 'st', stairs);
+  add('Inredning', 'Garderober och förvaring', 'st', Math.max(1, Math.round(floorDry / 30)), 'Ungefär en garderobsvägg per 30 m²');
+
+  // Projekt- och anslutningskostnader (en post var, priset ändras i kostnadskalkylen)
+  const O = SECTION_TITLES.ovrigt;
+  const lump = (group: string, item: string, note?: string) => out.push({ section: 'ovrigt', sectionTitle: O, group, item, unit: 'st', qty: 1, note });
+  lump('Projektering', 'Bygglovsritningar och nybyggnadskarta');
+  lump('Projektering', 'Konstruktör: konstruktionsritningar och beräkningar');
+  lump('Projektering', 'Energiberäkning, fuktsäkerhetsprojektering och lufttäthetsprovning');
+  lump('Kommunen', 'Bygglov, startbesked och kommunens avgifter', 'Varierar mycket mellan kommuner');
+  lump('Kommunen', 'Kontrollansvarig (KA)');
+  lump('Anslutningar', 'Anslutningsavgift kommunalt vatten och avlopp', 'Kolla kommunens VA-taxa – kan vara betydligt högre');
+  lump('Anslutningar', 'Elanslutning (nätägaren)');
+  lump('Bygget', 'Etablering: bygg-el, byggställning, container och bod');
+  lump('Bygget', 'Markplanering, uppfart och trädgård (grovt)');
+  return out;
+}
+
+/** Bostadsarea (golv i rum man kan gå i) för hela huset, m² */
+export function livingArea(house: House): number {
+  return sortedFloors(house)
+    .flatMap((f) => detectRooms(f))
+    .filter((r) => isFloorRoom(r) && r.type !== 'uterum')
+    .reduce((s, r) => s + r.area, 0);
+}
