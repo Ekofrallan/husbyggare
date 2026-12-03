@@ -73,10 +73,17 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
   for (const w of floor.walls) {
     const n = leftNormal(wallDir(w));
     const mid = mul(add(w.a, w.b), 0.5);
+    const at = (sgn: number) => roomAt(rooms, add(mid, mul(n, sgn * (w.thickness / 2 + 60))));
+    const indoor = (r: Room | null | undefined) => !!r && r.type !== 'ute' && r.type !== 'carport';
     const side = (sgn: number) => {
-      const r = roomAt(rooms, add(mid, mul(n, sgn * (w.thickness / 2 + 60))));
-      // Oisolerade väggar och stolpar har fasadpanel på båda sidor
-      if (w.kind === 'kallvagg' || w.kind === 'oppen') return facade;
+      const r = at(sgn);
+      // Oisolerade väggar och stolpar: fasadpanel mot carport och ute, men rummets väggfärg inne i huset
+      // (t.ex. en öppning med stolpar mellan två rum, eller ut mot ett luftrum)
+      if (w.kind === 'kallvagg' || w.kind === 'oppen') {
+        if (indoor(r)) return matOf(house, r!.tag?.wallMat, DEFAULT_MAT.vagg);
+        const o = at(-sgn);
+        return !r && indoor(o) ? matOf(house, o!.tag?.wallMat, DEFAULT_MAT.vagg) : facade;
+      }
       if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, DEFAULT_MAT.vagg);
       return isOuterKind(w.kind) ? facade : inner;
     };

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { buildRoofLayer } from '../construction/roofLayer';
-import { ceilingZ, roofCovers, wallInfills, type WallInfill } from '../model/ceiling';
+import { ceilingZ, wallInfills, type WallInfill } from '../model/ceiling';
 import { clipToConvex, polygonArea } from '../model/geometry';
 import { floorElevations } from '../model/levels';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -36,19 +36,30 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
       const e = elev.get(f.id) ?? 0;
       for (const r of detectRooms(f)) {
         if (r.type === 'ute') continue;
-        const ccw = polygonArea(r.inner) > 0 ? r.inner : r.inner.slice().reverse();
+        // Väggarnas mittlinje (inte insidan), så att innertaken möts även över räcken och tunna väggar
+        const ccw = polygonArea(r.outline) > 0 ? r.outline : r.outline.slice().reverse();
         const tris = THREE.ShapeUtils.triangulateShape(
           ccw.map((p) => new THREE.Vector2(p.x, p.y)),
           [],
         ).map((t) => t.map((i) => ccw[i]));
         for (const poly of model.polys) {
-          if (poly.kind !== 'roof' || !poly.wing) continue;
+          const w = poly.wing;
+          if (poly.kind !== 'roof' || !w) continue;
           const p2 = poly.pts.map((q) => ({ x: q.x, y: q.y }));
+          // Takytan gäller våningen den sitter på, och de lägre delar den förlängts ut över (bara inom dem)
+          const regions: Point[][] = [];
+          if (Math.abs(w.base - e) < 1) regions.push(p2);
+          for (const ex of w.extended ?? []) {
+            if (ex.floorId !== f.id) continue;
+            // Lite större än delen, så att det inte blir någon springa mot taket ovanför
+            const r = { minX: ex.rect.minX - 150, maxX: ex.rect.maxX + 150, minY: ex.rect.minY - 150, maxY: ex.rect.maxY + 150 };
+            const part = clipToConvex(p2, [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }]);
+            if (part.length >= 3) regions.push(part);
+          }
+          for (const region of regions)
           for (const t of tris) {
-            const piece = clipToConvex(t, p2);
+            const piece = clipToConvex(t, region);
             if (piece.length < 3) continue;
-            const c = piece.reduce((s, p) => ({ x: s.x + p.x / piece.length, y: s.y + p.y / piece.length }), { x: 0, y: 0 });
-            if (!roofCovers(poly, f, e, c)) continue;
             const z = (p: Point) => ceilingZ(model, poly, p) ?? 0;
             for (let i = 1; i + 1 < piece.length; i++) {
               let [A, B, C] = [piece[0], piece[i], piece[i + 1]];

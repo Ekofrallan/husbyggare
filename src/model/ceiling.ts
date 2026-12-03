@@ -105,9 +105,6 @@ export function wallInfills(house: House, model: RoofModel | null = roofModel(ho
       const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
       if (L < 100) continue;
       const d = wallDir(w);
-      const mid = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
-      // Under våningen ovanför går väggen redan upp till bjälklaget
-      if (upper.some((c) => pointInPolygon(mid, c))) continue;
       let inward: Point | null = null;
       if (isOuterKind(w0.kind)) {
         rooms ??= detectRooms(f);
@@ -124,7 +121,10 @@ export function wallInfills(house: House, model: RoofModel | null = roofModel(ho
       for (let i = 0; i <= n; i++) {
         const s = (i / n) * L;
         const p = { x: w.a.x + d.x * s + (inward?.x ?? 0) * off, y: w.a.y + d.y * s + (inward?.y ?? 0) * off };
-        const c = ceilingAt(model, f, elev, p);
+        // Där väggen ligger under våningen ovanför går den redan upp till bjälklaget
+        // (en vägg kan ligga delvis under övervåningen och delvis under ett högre tak)
+        const mid = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
+        const c = upper.some((u) => pointInPolygon(mid, u)) ? null : ceilingAt(model, f, elev, p);
         // Lite högre än innertaket, så att inget glapp syns där de möts
         const z = c === null ? bottom : Math.max(bottom, c + 40);
         if (z > bottom + 60) any = true;
