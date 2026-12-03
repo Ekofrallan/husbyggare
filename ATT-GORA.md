@@ -57,6 +57,12 @@ I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
   - I 3D syns fristående plansteg utan sättsteg.
   - Räcke eller ledstång på den fria sidan behövs enligt BBR.
 
+### 3D-grafik (senare steg)
+Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
+- [ ] **Bättre material:** trägolv, kakel och puts med yta som fångar ljuset (ojämnhet, glans, relief), inte bara en platt bild.
+- [ ] **Fotorealistisk bild:** en knapp som räknar fram en enda mycket verklighetstrogen bild (som en arkitekts visualisering). Tar några sekunder till minuter.
+- [ ] Riktiga 3D-möbler – se Mindre förbättringar längre ner.
+
 ### Gränssnitt
 - [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
   - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).
