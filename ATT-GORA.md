@@ -57,6 +57,8 @@ I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
   - I 3D syns fristående plansteg utan sättsteg.
   - Räcke eller ledstång på den fria sidan behövs enligt BBR.
 
+- [ ] **Trappa som kommer upp genom en vägg eller ett räcke: öppning automatiskt.** När trappan kommer upp runt ett hörn (som L-trappan i Drömhus) och dess väg upp går igenom en vägg på våningen ovanför, ska väggen brytas där automatiskt, som en dörröppning. Går trappan upp genom ett räcke ska räcket försvinna där trappan passerar, och fortsätta på båda sidor om den. Även gå-läget ska släppa igenom där.
+
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 - [ ] **Bättre material:** trägolv, kakel och puts med yta som fångar ljuset (ojämnhet, glans, relief), inte bara en platt bild.
@@ -71,6 +73,7 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
   - Mindre knappar med tydliga ikoner.
 
 ### Väggar och tak
+- [ ] **Räcken ska inte räknas som väggar under taket.** Ett räcke ska aldrig byggas upp till innertaket eller takstolarna och ska inte räknas som stöd (bärande vägg) för takstolar eller nockbalk. Det är bara ett räcke, ca 1,1 m högt.
 - [ ] **Oisolerade ytterväggar ska följa ytterlinjen med ytterväggarna.** I dag är både den oisolerade väggen (12 cm)
       och ytterväggen (30 cm) centrerade på samma linje, så fasaden får ett hack där de möts. Väggens utsida ska gå
       i liv med ytterväggarnas utsida. Det går att lösa som för innerväggar vid hörn, alltså med en sidoförskjutning
