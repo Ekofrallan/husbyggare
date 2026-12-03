@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
+import { followRoomTags } from './model/tagfollow';
 import type { ElKind, Floor, FoundationKind, House, Opening, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
@@ -123,8 +124,12 @@ function mapFloor(h: House, id: string, fn: (f: Floor) => Floor): House {
   let changed = false;
   const floors = h.floors.map((f) => {
     if (f.id !== id) return f;
-    const n = fn(f);
-    if (n !== f) changed = true;
+    let n = fn(f);
+    if (n !== f) {
+      changed = true;
+      // Rumsetiketterna följer med när väggarna flyttas
+      n = followRoomTags(f, n);
+    }
     return n;
   });
   return changed ? { ...h, floors } : h;

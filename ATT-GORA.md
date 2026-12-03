@@ -23,10 +23,6 @@ flyttas in i `PLAN.md`.
 - [ ] **Stanna kvar i möbelmenyn efter att en möbel placerats**, så att man kan ställa ut flera i rad utan att välja om.
 
 ### Rum
-- [ ] **Rumstexten (namn och typ, t.ex. "Badrum") följer inte med när väggar dras.** Rummets namn och typ sitter
-      på en fast punkt (rumsetiketten). När väggarna flyttas ligger punkten kvar, så texten hamnar snett eller i fel
-      rum, och rummet kan i värsta fall tappa sin typ. Lösning: flytta etiketterna med väggdraget (till exempel så att
-      de behåller sitt läge i förhållande till rummet), eller lägg dem i rummets mitt om de hamnar utanför.
 - [ ] **Dela upp ett rum i zoner med olika rumstyper**, till exempel kök och vardagsrum i en öppen planlösning.
       Zongränsen kan ritas som en osynlig linje (en "väggtyp" som inte syns i 3D) eller som ett område i rummet.
       Varje zon får sin egen typ, area, golv och sina egna regler för el, VA och ventilation, till exempel frånluft

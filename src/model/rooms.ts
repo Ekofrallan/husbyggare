@@ -37,6 +37,8 @@ export interface Room {
   tag?: RoomTag;
   /** För varje kant i inner: ligger den mot ett räcke (inte en riktig vägg)? */
   railEdges?: boolean[];
+  /** Väggarna runt rummet (för att känna igen samma rum när väggar flyttas) */
+  wallIds?: string[];
 }
 
 interface HalfEdge {
@@ -144,6 +146,7 @@ export function detectRooms(floor: Floor): Room[] {
       name: 'Rum',
       type: 'ovrigt',
       railEdges: railEdgesOf(floor, inner),
+      wallIds: [...new Set(face.map((c) => c.wall.id))],
     });
   }
   return finishRooms(floor, rooms);
