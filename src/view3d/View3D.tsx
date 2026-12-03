@@ -19,6 +19,7 @@ import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
+import { loadQuality, Look, saveQuality, SUN_DIR, type Quality } from './Look';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -96,6 +97,9 @@ export default function View3D() {
   // Gå-läget: gå omkring i huset i ögonhöjd
   const [walk, setWalk] = useState(false);
   const [savedStart, setSavedStart] = useState(false);
+  // Snygg eller snabb bild (sparas i webbläsaren)
+  const [quality, setQuality] = useState<Quality>(loadQuality);
+  const nice = quality === 'snygg';
   const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!walk) return;
@@ -122,20 +126,23 @@ export default function View3D() {
   return (
     <div className="view3d">
       <Canvas
-        shadows
+        shadows="soft"
         camera={{ position: [12, 10, 14], fov: 45, near: 0.1, far: 500 }}
         onCreated={(state) => {
           // Endast för felsökning under utveckling
           if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = state;
         }}
       >
-        <color attach="background" args={['#e9eef2']} />
-        <hemisphereLight args={['#ffffff', '#b9c9a3', 0.9]} />
+        {!nice && <color attach="background" args={['#e9eef2']} />}
+        <Look quality={quality} />
+        {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
+        <hemisphereLight args={['#ffffff', '#b9c9a3', nice ? 0.4 : 0.9]} />
         <directionalLight
-          position={[b.center[0] + 15, 25, b.center[1] + 10]}
-          intensity={1.6}
+          position={[b.center[0] + SUN_DIR[0], SUN_DIR[1], b.center[1] + SUN_DIR[2]]}
+          intensity={nice ? 2 : 1.6}
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={nice ? [4096, 4096] : [2048, 2048]}
+          shadow-normalBias={0.02}
           shadow-camera-left={-b.size}
           shadow-camera-right={b.size}
           shadow-camera-top={b.size}
@@ -233,6 +240,16 @@ export default function View3D() {
           title="Gå omkring i huset som en person, i ögonhöjd"
         >
           {walk ? '✕ Sluta gå' : '🚶 Gå runt'}
+        </button>
+        <button
+          onClick={() => {
+            const q = nice ? 'snabb' : 'snygg';
+            saveQuality(q);
+            setQuality(q);
+          }}
+          title={nice ? 'Snygg bild: himmelsljus, mjuka skuggor och kanter. Klicka för snabbare bild (äldre datorer, telefon).' : 'Snabb bild. Klicka för snyggare ljus och skuggor.'}
+        >
+          {nice ? '✨ Snygg' : '⚡ Snabb'}
         </button>
         {walk && (
           <button
