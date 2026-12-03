@@ -9,6 +9,7 @@ import type { Floor, House, Point } from '../model/types';
 import { shiftedWall } from '../model/wallshift';
 import { defaultStart, doorStart, isPassable } from '../model/walkstart';
 import { MM } from './build';
+import { withStairOpenings } from '../model/stairpass';
 
 /**
  * Gå-läget (förstapersonsvy): man går omkring i huset i ögonhöjd.
@@ -76,8 +77,8 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
       const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
       if (L < 1) continue;
       const d = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
-      const gaps = f.openings
-        .filter((o) => o.wallId === w0.id && isPassable(o))
+      const gaps = withStairOpenings(house, f)
+        .openings.filter((o) => o.wallId === w0.id && isPassable(o))
         .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as const)
         .sort((a, b) => a[0] - b[0]);
       let s = 0;

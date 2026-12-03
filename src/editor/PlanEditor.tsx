@@ -25,6 +25,7 @@ import {
   wallLength,
 } from '../model/ops';
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
+import { isStairPass, withStairOpenings } from '../model/stairpass';
 import { detectRooms, roomAt } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
@@ -956,6 +957,16 @@ export function PlanEditor() {
             ) : null;
           })}
 
+          {/* Automatiska öppningar där en trappa från våningen under kommer upp genom en vägg eller ett räcke */}
+          {withStairOpenings(house, floor).openings.filter(isStairPass).map((o) => {
+            const w = floor.walls.find((x) => x.id === o.wallId);
+            return w ? (
+              <g key={o.id} pointerEvents="none">
+                <title>Öppning där trappan kommer upp (automatisk)</title>
+                <OpeningSymbol o={o} w={shiftedWall(floor, w)} px={px} selected={false} bg={BG} />
+              </g>
+            ) : null;
+          })}
           {/* Trapphål (trappan står på våningen under) */}
           {stairsBelow.map((s) => (
             <StairSymbol key={`h-${s.id}`} s={s} f2f={below ? floorToFloor(below) : f2f} px={px} mode="hole" />

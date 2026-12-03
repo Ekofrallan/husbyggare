@@ -23,6 +23,7 @@ import { loadQuality, Look, saveQuality, SUN_DIR, type Quality } from './Look';
 import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
+import { withStairOpenings } from '../model/stairpass';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
 import { scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
@@ -376,7 +377,7 @@ function FloorGroup({
     // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
     const rm = roofModel(house);
     const fe = floorElevations(house).get(floor.id) ?? 0;
-    const walls = buildWalls(floor, cut, (w) =>
+    const walls = buildWalls(withStairOpenings(house, floor), cut, (w) =>
       Math.max(
         fillJoist && under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0,
         isOuterKind(w.kind) ? extendedWallTop(rm, floor.id, w.a, w.b, fe + w.height) : 0,

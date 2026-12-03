@@ -10,9 +10,12 @@ import type { Floor, House, Opening, Point, Wall } from '../model/types';
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
+import { withStairOpenings } from '../model/stairpass';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
-export function buildPlanDrawing(floor: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
+export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
+  // Automatiska öppningar där en trappa kommer upp genom en vägg
+  const floor = house ? withStairOpenings(house, floor0) : floor0;
   const prims: Prim[] = [];
   const polys = wallPolygons(floor);
   const P = (paperMm: number) => paperMm * scale; // pappers-mm → modell-mm

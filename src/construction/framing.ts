@@ -1,4 +1,4 @@
-import { openSideSpans } from '../model/defaults';
+import { openSidePosts, solidSpans } from '../model/stairpass';
 // Stomme: regelväggar med syll, hammarband, reglar c/c 600 och avväxlingar kring öppningar.
 // Plus väggarnas skikt (panel, vindskydd, isolering, ångspärr, gips) som mängder.
 import { add, dist, leftNormal, mul } from '../model/geometry';
@@ -36,20 +36,25 @@ export function buildFraming(house: House): LayerResult {
   for (const floor of sortedFloors(house)) {
     const base = elev.get(floor.id) ?? 0;
     for (const w of floor.walls) {
+      // Glapp (t.ex. där en trappa kommer upp genom räcket eller den öppna sidan)
+      const gaps = floor.openings
+        .filter((o) => o.wallId === w.id)
+        .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as [number, number])
+        .sort((a, b) => a[0] - b[0]);
       if (w.kind === 'racke') {
-        railLen += wallLength(w);
+        railLen += solidSpans(wallLength(w), gaps).reduce((s, [a, b]) => s + b - a, 0);
         continue;
       }
       if (w.kind === 'oppen') {
         // Stolpar med bärlina i stället för regelvägg
         const L = wallLength(w);
-        const n = openSideSpans(L);
-        openPosts += n + 1;
+        const posts = openSidePosts(L, gaps);
+        openPosts += posts.length;
         openLen += L;
         const u = wallDir(w);
         const nn = leftNormal(u);
-        for (let i = 0; i <= n; i++) {
-          const p = add(w.a, mul(u, (L * i) / n));
+        for (const s of posts) {
+          const p = add(w.a, mul(u, s));
           res.parts.push({ layer: 'stomme', name: 'Stolpe limträ 115 × 115', color: COLORS.limtra, shape: { t: 'beam', a: { x: p.x, y: p.y, z: base }, b: { x: p.x, y: p.y, z: base + w.height - 225 }, across: 115, thick: 115, side: { x: nn.x, y: nn.y, z: 0 } } });
         }
         res.parts.push({ layer: 'stomme', name: 'Bärlina limträ 90 × 225', color: COLORS.limtra, shape: { t: 'beam', a: { x: w.a.x, y: w.a.y, z: base + w.height - 112 }, b: { x: w.b.x, y: w.b.y, z: base + w.height - 112 }, across: 90, thick: 225, side: { x: nn.x, y: nn.y, z: 0 } } });

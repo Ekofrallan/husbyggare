@@ -181,3 +181,6 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Vitt innertak i 3D: platt i väggarnas överkant (fackverk, inredningsbar vind, pulpet, platt tak), lutande med halva taklutningen (saxtakstol) eller längs taket upp till nocken (limträ-/stålbalk). Under en våning ovanför: vitt tak under bjälklaget. Innertaket syns bara underifrån, så man ser fortfarande in uppifrån
 - [x] Limträ-/stålbalk: välj synliga takbjälkar och nockbalk eller slätt innertak (bara nockbalken syns)
 - [x] Gavlar och innerväggar byggs upp till innertaket (med rummets väggfärg), även under ett förlängt tak. Stommen får gavelreglar/reglar c/c 600 och sned syll, med mängder under "Väggar upp till taket"
+
+### Trappor, räcken och rum (2026-12-03)
+- [x] Trappa som kommer upp genom en vägg eller ett räcke på våningen ovanför: väggen får automatiskt en öppning där trappans hål korsar den (vanlig vägg: öppning med överstycke, räcke och öppen sida: tas bort där trappan passerar, med stolpar på var sida). Syns i 3D, 2D, ritningsexporten och stommen, och gå-läget släpper igenom. Räknas fram ur trappan – inget sparas i husfilen (src/model/stairpass.ts)

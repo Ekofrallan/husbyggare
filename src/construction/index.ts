@@ -1,4 +1,5 @@
 import type { House } from '../model/types';
+import { houseWithStairOpenings } from '../model/stairpass';
 import { buildFoundation } from './foundation';
 import { buildFraming } from './framing';
 import { buildJoists, buildRoofLayer } from './joistsRoof';
@@ -10,7 +11,9 @@ import type { LayerId, LayerResult, QtyLine } from './types';
 export const LAYER_ORDER: LayerId[] = ['grund', 'stomme', 'bjalklag', 'tak', 'va', 'el', 'vent'];
 
 /** Räknar fram alla byggdelslager ur husmodellen */
-export function computeConstruction(house: House): Record<LayerId, LayerResult> {
+export function computeConstruction(house0: House): Record<LayerId, LayerResult> {
+  // Trappor som kommer upp genom väggar ger automatiska öppningar (räknas fram, sparas inte)
+  const house = houseWithStairOpenings(house0);
   return {
     grund: buildFoundation(house),
     stomme: buildFraming(house),

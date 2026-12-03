@@ -1,4 +1,4 @@
-import { openSideSpans } from '../model/defaults';
+import { openSidePosts, solidSpans } from '../model/stairpass';
 // Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
 //
@@ -70,12 +70,17 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
   const boxes: Box[] = [];
   for (const w of floor.walls) {
     const L = wallLength(w);
+    // Glapp i räcken och öppna sidor (t.ex. där en trappa kommer upp)
+    const gaps = floor.openings
+      .filter((o) => o.wallId === w.id)
+      .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as [number, number])
+      .sort((a, b) => a[0] - b[0]);
     if (w.kind === 'racke') {
-      boxes.push(...buildRailing(w, cut));
+      boxes.push(...buildRailing(w, cut, gaps));
       continue;
     }
     if (w.kind === 'oppen') {
-      boxes.push(...buildPosts(w, cut, typeof extraTop === 'number' ? extraTop : extraTop(w)));
+      boxes.push(...buildPosts(w, cut, typeof extraTop === 'number' ? extraTop : extraTop(w), gaps));
       continue;
     }
     // extraTop fyller ut bjälklaget upp till våningen ovanför
@@ -114,34 +119,34 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
 }
 
 /** Öppen sida: stolpar och bärlina */
-function buildPosts(w: Wall, cut?: number, extra = 0): Box[] {
+function buildPosts(w: Wall, cut?: number, extra = 0, gaps: [number, number][] = []): Box[] {
   const L = wallLength(w);
   const H = Math.min(w.height, cut ?? Infinity);
   const out: (Box | null)[] = [];
-  const n = openSideSpans(L);
-  for (let i = 0; i <= n; i++) {
-    const s = Math.min(L - 58, Math.max(58, (L * i) / n));
+  for (const [i, s] of openSidePosts(L, gaps).entries())
     out.push(wallBox(w, `${w.id}-p${i}`, s - 58, s + 58, 0, Math.min(H, w.height - 225), 115, {}));
-  }
   if (H > w.height - 225) out.push(wallBox(w, `${w.id}-bl`, -60, L + 60, w.height - 225, H, 90, {}));
   // Under ett högre tak: panel från bärlinan upp till takfoten
   if (extra > 0) out.push(wallBox(w, `${w.id}-up`, -60, L + 60, w.height, Math.min(w.height + extra, cut ?? Infinity), w.thickness, {}));
   return out.filter((b): b is Box => !!b);
 }
 
-/** Räcke: stolpar och handledare i trä med glas emellan */
-function buildRailing(w: Wall, cut?: number): Box[] {
+/** Räcke: stolpar och handledare i trä med glas emellan. Vid ett glapp slutar räcket med en stolpe på var sida. */
+function buildRailing(w: Wall, cut?: number, gaps: [number, number][] = []): Box[] {
   const L = wallLength(w);
   const H = Math.min(w.height, cut ?? Infinity);
   const out: (Box | null)[] = [];
   const ex = (part: Box['part']): Partial<Box> => ({ part, kind: 'racke' });
-  const posts = Math.max(1, Math.ceil(L / 1200));
-  for (let i = 0; i <= posts; i++) {
-    const s = Math.min(L - 25, Math.max(25, (L * i) / posts));
-    out.push(wallBox(w, `${w.id}-p${i}`, s - 25, s + 25, 0, H - 40, 50, ex('frame')));
+  for (const [k, [a, b]] of solidSpans(L, gaps).entries()) {
+    const len = b - a;
+    const posts = Math.max(1, Math.ceil(len / 1200));
+    for (let i = 0; i <= posts; i++) {
+      const s = Math.min(b - 25, Math.max(a + 25, a + (len * i) / posts));
+      out.push(wallBox(w, `${w.id}-${k}p${i}`, s - 25, s + 25, 0, H - 40, 50, ex('frame')));
+    }
+    out.push(wallBox(w, `${w.id}-${k}hr`, a === 0 ? -20 : a, b === L ? L + 20 : b, H - 40, H, 70, ex('frame')));
+    out.push(wallBox(w, `${w.id}-${k}gl`, a + 25, b - 25, 80, H - 80, 12, ex('glass')));
   }
-  out.push(wallBox(w, `${w.id}-hr`, -20, L + 20, H - 40, H, 70, ex('frame')));
-  out.push(wallBox(w, `${w.id}-gl`, 25, L - 25, 80, H - 80, 12, ex('glass')));
   return out.filter((b): b is Box => !!b);
 }
 
