@@ -150,6 +150,8 @@ export interface RoofPoly {
   kind: 'roof' | 'wall';
   /** Riktning längs takfoten (för texturens u-axel) */
   along: Point;
+  /** Flygeln ytan hör till */
+  wing?: Wing;
 }
 
 export interface RoofModel {
@@ -414,7 +416,7 @@ export function roofModel(house: House): RoofModel | null {
     }
     const ws = [...joinWings(base.filter((w) => !w.lean)), ...base.filter((w) => w.lean)];
     wings.push(...ws);
-    polys.push(...ws.flatMap((w) => wingPolys(w, eave, s)));
+    polys.push(...ws.flatMap((w) => wingPolys(w, eave, s).map((p) => ({ ...p, wing: w }))));
   });
   if (!wings.length) return null;
   const eave = Math.max(...wings.map((w) => w.eave));

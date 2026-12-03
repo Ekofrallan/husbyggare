@@ -79,7 +79,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
       i nocken. Taket blir då osymmetriskt, med ett kortare och ett längre takfall.
 
 ### Noterat under arbetet
-- [ ] Väggar som byggs upp under ett förlängt tak ("Ett långt tak") saknas i stommens materiallista.
 - [ ] Egna material (bilder) borde sparas på servern i stället för i webbläsaren, där utrymmet tar slut.
 - [ ] Varna när två personer har samma hus öppet samtidigt (i dag frågar appen först när man sparar).
 

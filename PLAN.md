@@ -176,3 +176,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Snyggare 3D – första lyftet (2026-12-03)
 - [x] Val i 3D-vyn: ✨ Snygg eller ⚡ Snabb bild (sparas i webbläsaren; telefoner börjar med snabb). Snygg: himmelsljus med reflexer (räknas fram i webbläsaren), himmel, mjukare och skarpare solskuggor, mjuka skuggor i hörn och under trappor/möbler (N8AO), färgkurva som behåller färgerna och kantutjämning. Kvar till senare: bättre material, riktiga 3D-möbler, fotorealistisk bild
+
+### Innertak och väggar upp till taket (2026-12-03)
+- [x] Vitt innertak i 3D: platt i väggarnas överkant (fackverk, inredningsbar vind, pulpet, platt tak), lutande med halva taklutningen (saxtakstol) eller längs taket upp till nocken (limträ-/stålbalk). Under en våning ovanför: vitt tak under bjälklaget. Innertaket syns bara underifrån, så man ser fortfarande in uppifrån
+- [x] Limträ-/stålbalk: välj synliga takbjälkar och nockbalk eller slätt innertak (bara nockbalken syns)
+- [x] Gavlar och innerväggar byggs upp till innertaket (med rummets väggfärg), även under ett förlängt tak. Stommen får gavelreglar/reglar c/c 600 och sned syll, med mängder under "Väggar upp till taket"

@@ -52,6 +52,30 @@ export function RoofSection() {
         </label>
       )}
       {trussAllowed && <p className="note">{truss.hint}</p>}
+      {trussAllowed && isBeamTruss(r.truss) && (
+        <label className="field">
+          <span>Innertak</span>
+          <select
+            value={r.exposed ?? true ? 'synliga' : 'dolda'}
+            onChange={(e) => {
+              e.target.blur();
+              set({ exposed: e.target.value === 'synliga' });
+            }}
+          >
+            <option value="synliga">Synliga takbjälkar och nockbalk</option>
+            <option value="dolda">Slätt vitt innertak (bara nockbalken syns)</option>
+          </select>
+        </label>
+      )}
+      {r.type !== 'platt' && (
+        <p className="note">
+          {r.type === 'pulpet' || !trussAllowed || r.truss === 'fackverk' || r.truss === 'vind'
+            ? 'Rummen under taket får ett platt vitt innertak i väggarnas överkant.'
+            : r.truss === 'sax'
+              ? 'Rummen under taket får ett lutande vitt innertak (halva taklutningen). Väggarna byggs upp till innertaket.'
+              : 'Innertaket följer taket ända upp till nocken. Gavlar och innerväggar byggs upp till innertaket.'}
+        </p>
+      )}
       {trussAllowed && r.truss !== 'fackverk' && (
         <label className="field">
           <span>Där flyglar möts (L/U/O-hus)</span>

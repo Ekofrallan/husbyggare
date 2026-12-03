@@ -119,6 +119,8 @@ export interface RoofSettings {
   ridges?: { at: Point; alongX: boolean }[];
   /** Övervåningens tak fortsätter ut över lägre delar som ligger i samma linje (ett långt obrutet tak) */
   extendUpper?: boolean;
+  /** Limträ-/stålbalk: takbjälkarna syns under innertaket (standard), annars slätt innertak där bara nockbalken syns */
+  exposed?: boolean;
 }
 
 export type VentSystem = 'ftx' | 'f';

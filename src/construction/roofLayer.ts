@@ -6,6 +6,8 @@ import { sortedFloors } from '../model/levels';
 import { isBeamTruss, junctionMode, polyArea3, roofModel, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
+import { wallInfills } from '../model/ceiling';
+import { studDepth } from './framing';
 
 const inRect = (p: { x: number; y: number }, w: Wing, m = 1) =>
   p.x > w.rect.minX + m && p.x < w.rect.maxX - m && p.y > w.rect.minY + m && p.y < w.rect.maxY - m;
@@ -548,7 +550,7 @@ export function buildRoofLayer(house: House): LayerResult {
     const hgt = Math.max(...ext.map((x) => x.w.eave - x.w.base));
     res.notes.push({
       level: 'info',
-      text: `Taket fortsätter ut över den lägre delen som ett långt obrutet tak. Ytterväggarna där byggs upp till takfoten (ca ${sv2(hgt / 1000)} m över golvet på den våningen) – det kräver högre reglar eller ett mellanbjälklag och syns inte i stommens mängder. Öppna sidor (carport) kläs med panel ovanför bärlinan.`,
+      text: `Taket fortsätter ut över den lägre delen som ett långt obrutet tak. Ytterväggarna där byggs upp till takfoten (ca ${sv2(hgt / 1000)} m över golvet på den våningen) – det kräver högre reglar eller ett mellanbjälklag (reglarna finns med under "Väggar upp till taket"). Öppna sidor (carport) kläs med panel ovanför bärlinan.`,
     });
   }
   if (beam) {
@@ -569,7 +571,75 @@ export function buildRoofLayer(house: House): LayerResult {
   if (maxSpan > 12000 && s.type !== 'platt' && !beam) res.notes.push({ level: 'warn', text: `Spännvidden ${sv2(maxSpan / 1000)} m är stor – kontrollera med takstolstillverkaren eller planera en bärande innervägg.` });
   if (roof.simplified) res.notes.push({ level: 'warn', text: 'Huset har sneda ytterväggar – taket är förenklat till en rektangel runt huset.' });
   if (fp.holes.length) res.notes.push({ level: 'info', text: 'Innergården får inget tak. Tänk på avvattningen mot gården – den behöver egna stuprör och dagvattenbrunn.' });
+  wallsToCeiling(house, roof, res, q, add);
   return res;
+}
+
+/**
+ * Väggar som byggs upp ovanför sin överkant till innertaket: gavelspetsar inifrån och innerväggar
+ * under snedtak (öppet till nock, saxtakstol) samt väggar under ett förlängt tak.
+ * Reglar c/c 600 från väggens överkant upp till en sned syll under innertaket.
+ */
+function wallsToCeiling(
+  house: House,
+  roof: NonNullable<ReturnType<typeof roofModel>>,
+  res: LayerResult,
+  q: (group: string, item: string, unit: QtyLine['unit'], qty: number, note?: string) => void,
+  add: (name: string, a: P3, b: P3, d: number, side: Point, color?: string) => void,
+) {
+  const infills = wallInfills(house, roof);
+  if (!infills.length) return;
+  const tally = new Map<string, { n: number; len: number }>();
+  const count = (name: string, len: number) => {
+    const t = tally.get(name) ?? { n: 0, len: 0 };
+    t.n++;
+    t.len += len;
+    tally.set(name, t);
+  };
+  for (const x of infills) {
+    const d = studDepth(x.wall);
+    const outer = !!x.inward;
+    const studName = outer ? `Gavelregel 45×${d}` : `Regel 45×${d} (innervägg upp till innertaket)`;
+    const plateName = `Sned syll 45×${d}`;
+    const L = x.profile.at(-1)!.s;
+    const zAt = (s: number) => {
+      const i = Math.min(x.profile.length - 2, Math.max(0, x.profile.findIndex((p) => p.s >= s) - 1));
+      const a = x.profile[i];
+      const b = x.profile[i + 1];
+      return a.z + ((b.z - a.z) * (s - a.s)) / Math.max(1, b.s - a.s);
+    };
+    const at = (s: number, z: number): P3 => ({ x: x.a.x + x.dir.x * s, y: x.a.y + x.dir.y * s, z });
+    // Reglar c/c 600 (överkanten 40 mm under profilen, som ligger strax ovanför innertaket)
+    const n = Math.max(2, Math.ceil(L / 600) + 1);
+    for (let k = 0; k < n; k++) {
+      const s = Math.min(L - 22.5, Math.max(22.5, (k * L) / (n - 1)));
+      const top = zAt(s) - 40 - 45;
+      if (top - x.bottom < 150) continue;
+      add(studName, at(s, x.bottom), at(s, top), d, x.dir, COLORS.tra);
+      count(studName, top - x.bottom);
+    }
+    // Sned syll längs överkanten – en bit per lutning
+    const pts = x.profile.filter((p, i, arr) => {
+      if (i === 0 || i === arr.length - 1) return true;
+      const s1 = (p.z - arr[i - 1].z) / Math.max(1, p.s - arr[i - 1].s);
+      const s2 = (arr[i + 1].z - p.z) / Math.max(1, arr[i + 1].s - p.s);
+      return Math.abs(s1 - s2) > 1e-3;
+    });
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (a.z - x.bottom < 150 && b.z - x.bottom < 150) continue;
+      add(plateName, at(a.s, Math.max(x.bottom, a.z - 62.5)), at(b.s, Math.max(x.bottom, b.z - 62.5)), d, x.dir, COLORS.tra);
+      count(plateName, Math.hypot(b.s - a.s, b.z - a.z));
+    }
+  }
+  for (const [name, t] of tally)
+    if (name.startsWith('Sned')) q('Väggar upp till taket', name, 'm', t.len / 1000);
+    else q('Väggar upp till taket', name, 'st', t.n, `totalt ${sv(t.len / 1000)} m`);
+  res.notes.push({
+    level: 'info',
+    text: 'Gavlar och innerväggar byggs upp till innertaket (snedtak eller förlängt tak): reglar c/c 600 från väggens överkant till en sned syll under innertaket. Höga gavelväggar kan behöva stagas mot vindlast – låt konstruktör kontrollera.',
+  });
 }
 
 /** Inåtgående hörn i husets kontur = kilrännor i taket */

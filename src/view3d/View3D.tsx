@@ -20,6 +20,7 @@ import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, saveQuality, SUN_DIR, type Quality } from './Look';
+import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -200,6 +201,9 @@ export default function View3D() {
         {roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id)) && (
           <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
         )}
+
+        {/* Innertak, väggar upp till taket och synliga balkar */}
+        {roof && show.innervagg && !cut && (walk || floor.id === top.id) && <Ceilings house={house} model={roof} floors={visible} />}
 
         <CameraRig token={camToken} center={b.center} size={b.size} baseY={baseY} />
         {world ? (
@@ -420,7 +424,7 @@ function FloorGroup({
           holes={stairsBelow}
           floorId={floor.id}
           dim={!active}
-          double={!!walk}
+          ceiling={!lowest && show.innervagg}
           material={r.tag?.floorMat ? getMaterial(house, r.tag.floorMat) : null}
         />
       ))}
@@ -552,6 +556,9 @@ function FoundationMesh({ f, selected, floorId }: { f: import('../model/types').
   );
 }
 
+/** Vitt innertak sett underifrån (golvets yta vänd nedåt) */
+const underCeiling = new THREE.MeshStandardMaterial({ color: '#f6f5f1', roughness: 0.95, side: THREE.BackSide });
+
 function RoomFloor({
   room,
   selected,
@@ -559,9 +566,9 @@ function RoomFloor({
   floorId,
   dim,
   material,
-  double,
+  ceiling,
 }: {
-  double?: boolean;
+  ceiling?: boolean;
   room: Room;
   selected: boolean;
   holes: Point[][];
@@ -606,6 +613,7 @@ function RoomFloor({
   const color = selected ? '#bcd2f7' : roomTypeInfo(room.type).color;
 
   return (
+    <>
     <mesh
       geometry={geo}
       rotation={[-Math.PI / 2, 0, 0]}
@@ -620,11 +628,14 @@ function RoomFloor({
       }}
     >
       {material && !selected ? (
-        <primitive object={threeMaterial(material, { rotation: room.tag?.floorRot, double })} attach="material" />
+        <primitive object={threeMaterial(material, { rotation: room.tag?.floorRot })} attach="material" />
       ) : (
-        <meshStandardMaterial color={color} roughness={0.85} side={double ? THREE.DoubleSide : THREE.FrontSide} />
+        <meshStandardMaterial color={color} roughness={0.85} />
       )}
     </mesh>
+    {/* Innertak för våningen under: samma yta, vit, sedd underifrån */}
+    {ceiling && <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, -JOIST * MM, 0]} material={underCeiling} receiveShadow />}
+    </>
   );
 }
 
