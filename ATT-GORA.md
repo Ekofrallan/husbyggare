@@ -59,6 +59,8 @@ I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
 
 - [ ] **Trappa som kommer upp genom en vägg eller ett räcke: öppning automatiskt.** När trappan kommer upp runt ett hörn (som L-trappan i Drömhus) och dess väg upp går igenom en vägg på våningen ovanför, ska väggen brytas där automatiskt, som en dörröppning. Går trappan upp genom ett räcke ska räcket försvinna där trappan passerar, och fortsätta på båda sidor om den. Även gå-läget ska släppa igenom där.
 
+- [ ] **Marken ska försvinna vid en trappa ner till källaren.** När en trappa går ner i källaren (t.ex. en utvändig källartrappa eller en trappa vid en souterrängvägg) ligger gräset/marken kvar ovanpå den i 3D. Marken ska få ett hål där trappan går ner, med en kant eller stödmur runt nedgången, så att man ser trappan och kan gå ner i den i gå-läget.
+
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 - [ ] **Bättre material:** trägolv, kakel och puts med yta som fångar ljuset (ojämnhet, glans, relief), inte bara en platt bild.
