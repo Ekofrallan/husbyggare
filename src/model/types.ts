@@ -35,7 +35,14 @@ export interface Wall {
   height: number;
   /** Bärande vägg – viktigt för stomme och grund senare */
   bearing: boolean;
+  /** Innervägg av betong (gjuten eller prefab) i stället för regelvägg – t.ex. i källaren */
+  concrete?: boolean;
 }
+
+/** Tjocklek för en betonginnervägg */
+export const CONCRETE_WALL = 200;
+/** Är väggen en betonginnervägg? */
+export const isConcrete = (w: Wall) => w.kind === 'innervagg' && !!w.concrete;
 
 export type OpeningKind = 'dorr' | 'fonster' | 'skjutdorr' | 'garageport' | 'oppning';
 

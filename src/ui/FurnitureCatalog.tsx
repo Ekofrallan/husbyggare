@@ -10,7 +10,7 @@ export function FurnitureCatalog() {
   return (
     <section>
       <h3>Möbler</h3>
-      <p className="note">Klicka på en möbel och sedan i ritningen. Q/E vrider, Alt ställer fritt utan att fästa mot vägg.</p>
+      <p className="note">Klicka på en möbel och sedan i ritningen – klicka igen för att ställa ut fler av samma sort. Q/E vrider, Alt ställer fritt utan att fästa mot vägg. Esc släpper möbeln, Esc igen eller V (Markera) avslutar.</p>
       {cats.map((c) => (
         <div key={c}>
           <h4 className="cat">{FURN_CAT_LABEL[c]}</h4>

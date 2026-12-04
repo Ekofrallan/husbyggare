@@ -194,3 +194,9 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Byggordning och tidslinje: projektering, bygglov/startbesked och tio byggskeden med tider räknade ur husets storlek, som tidsdiagram; varje skede visar lagrens arbetsordning
 - [x] Alla varningar och råd från lagren på ett ställe (plus rum utan typ, nästan raka väggar och förenklat tak)
 - [x] Checklista för bygglov, tekniskt samråd/startbesked, kontrollplan och slutbesked, anpassad efter huset (källare, trappa, räcken, FTX), bockarna sparas i husfilen (house.checklist)
+
+### Betongväggar, källartrappa och möbler (2026-12-04)
+- [x] Betonginnerväggar i källaren: knappen "Betongvägg" i vägg-verktyget (bara i källaren) eller Stomme → Betongvägg på en innervägg. 200 mm, bärande från början, randig grå på ritningen, betong i 3D (om rummet inte har en egen väggfärg). Stommen ritar ett betongblock med hål för dörrar och fönster och räknar betong, armering, formsättning och förstärkt platta i stället för reglar, gips och isolering. El får en notis om ingjutna dosor och rör
+- [x] Marken (gräset) har hål över källaren och där en källartrappa går ner utanför huset. En utvändig nedgång får låga stödmurar i betong längs sidorna (inte i den övre änden eller mot källarväggen), och gå-läget går ner i trappan (src/model/ground.ts)
+- [x] Möbelverktyget ligger kvar efter att en möbel ställts ut, så att man kan ställa ut flera i rad. Esc släpper möbeln, Esc igen eller V avslutar
+- [x] Takbjälkar (limträ/stål) vid släptak går i ett stycke från nocken ner till den lägre delens yttervägg, med varning om mellanbalk när spannet blir över 7 m

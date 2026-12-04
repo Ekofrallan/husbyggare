@@ -12,6 +12,7 @@ import { furnCorners, toPlan } from '../model/furniture';
 import { wallDir, wallLength } from '../model/ops';
 import { buildingFootprint, detectRooms, type Room } from '../model/rooms';
 import type { ElDevice, ElKind, Floor, House, Point, RoomType, Wall } from '../model/types';
+import { isConcrete } from '../model/types';
 import { buildPlumbing } from './plumbing';
 import { r1, type CPart, type LayerResult, type QtyLine, type V3 } from './types';
 
@@ -460,6 +461,11 @@ export function buildElectrical(house: House): LayerResult {
   res.notes.push({ level: 'info', text: 'Elinstallationer får bara utföras av ett registrerat elinstallationsföretag (Elsäkerhetsverket). Själv får man bara göra enklare arbeten, t.ex. byta strömbrytare eller lampor.' });
   res.notes.push({ level: 'info', text: 'Alla grupper för uttag och belysning i en ny bostad ska ha jordfelsbrytare för personskydd (30 mA).' });
   res.notes.push({ level: 'info', text: `Antalet uttag följer en tumregel (ungefär ett dubbeluttag per 4 m² i bostadsrum). Gruppförteckningen är en uppskattning: ${lightGroups} belysning, ${outletGroups} allmänna uttag${kitchenGroups ? `, ${kitchenGroups} kök` : ''}${dedicated.length ? `, ${dedicated.join(', ')}` : ''}.` });
+  if (house.floors.some((f) => f.walls.some(isConcrete)))
+    res.notes.push({
+      level: 'info',
+      text: 'Uttag och brytare på betongväggar: dosor och VP-rör gjuts in när väggen gjuts (eller fräses ur i efterhand), annars dras kablarna utanpå i kanal.',
+    });
   res.notes.push({ level: 'info', text: 'Förbered gärna för framtiden: tomrör till parkeringen för laddbox, och plats i centralen för värmepump och solceller.' });
   if (noSwitch.length) res.notes.push({ level: 'info', text: `Rum utan strömbrytare: ${[...new Set(noSwitch)].join(', ')}. Lägg till en med El-verktyget, eller styr lamporna från rummet bredvid.` });
   for (const w of warns) res.notes.push({ level: 'warn', text: w });

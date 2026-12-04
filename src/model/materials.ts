@@ -243,6 +243,7 @@ export const BUILTIN_MATERIALS: MaterialDef[] = [
   B('vagg-vit', 'Vit', 'vagg', 1000, '#f7f5f1', solid('#f7f5f1', 0.015)),
   B('vagg-bruten-vit', 'Bruten vit', 'vagg', 1000, '#efe9dc', solid('#efe9dc', 0.015)),
   B('vagg-ljusgra', 'Ljusgrå', 'vagg', 1000, '#d9d8d4', solid('#d9d8d4', 0.015)),
+  B('vagg-betong', 'Betong', 'vagg', 2000, '#b3b1ab', solid('#b3b1ab', 0.09)),
   B('vagg-salvia', 'Salviagrön', 'vagg', 1000, '#b8c4ad', solid('#b8c4ad', 0.015)),
   B('vagg-duvbla', 'Duvblå', 'vagg', 1000, '#a9b9c8', solid('#a9b9c8', 0.015)),
   B('vagg-terrakotta', 'Terrakotta', 'vagg', 1000, '#c78b6d', solid('#c78b6d', 0.015)),

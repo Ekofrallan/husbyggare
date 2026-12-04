@@ -30,6 +30,8 @@ const RULES: Rule[] = [
   [/Kantelement/i, 450, 150],
   [/300 mm/i, 270, 60, 'm²'],
   [/Cellplast|EPS/i, 90, 25, 'm²'],
+  [/Formsättning/i, 120, 350, 'm²'],
+  [/Förstärkt platta/i, 350, 300, 'm'],
   [/Betong/i, 1900, 900, 'm³'],
   [/Armeringsnät/i, 450, 100],
   [/Kantarmering/i, 15, 10],

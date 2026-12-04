@@ -61,6 +61,7 @@ import { getMaterial, materialUrl } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import { wallPolygons } from '../model/wallgeom';
 import type { Floor, Opening, Point, Wall } from '../model/types';
+import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { activeFloor, useStore } from '../store';
 import { electricPoints, type ElPoint } from '../construction/electrical';
 import { addElDevice, moveElPoint, removeElPoint, snapElPoint } from '../model/elops';
@@ -112,6 +113,16 @@ export function PlanEditor() {
   const tool = useStore((s) => s.tool);
   const selection = useStore((s) => s.selection);
   const wallKind = useStore((s) => s.wallKind);
+  const wallConcrete = useStore((s) => s.wallConcrete);
+  /** Nyritade väggar blir betongväggar om man valt Betongvägg */
+  const asDrawn = (before: Floor, after: Floor): Floor => {
+    if (!wallConcrete || wallKind !== 'innervagg') return after;
+    const old = new Set(before.walls.map((w) => w.id));
+    return {
+      ...after,
+      walls: after.walls.map((w) => (!old.has(w.id) && w.kind === 'innervagg' ? { ...w, concrete: true, thickness: CONCRETE_WALL, bearing: true } : w)),
+    };
+  };
   const view = useStore((s) => s.view);
   const viewport = useStore((s) => s.viewport);
   const st = useStore.getState;
@@ -234,7 +245,7 @@ export function PlanEditor() {
   const placeWallTo = (p: Point) => {
     if (!chain) return;
     if (dist(p, chain.last) < 50) return;
-    st().apply((f) => addWalls(f, [[chain.last, p]], wallKind));
+    st().apply((f) => asDrawn(f, addWalls(f, [[chain.last, p]], wallKind)));
     setTyped('');
     if (samePoint(p, chain.start)) endChain();
     else setChain({ start: chain.start, last: p });
@@ -352,6 +363,7 @@ export function PlanEditor() {
         break;
       case 'Escape':
         if (st().placeEl) st().setPlaceEl(null);
+        else if (st().tool === 'furniture' && st().placeType) useStore.setState({ placeType: null });
         else if (st().pasting) st().setTool('select');
         else if (chain) endChain();
         else if (rectStart) setRectStart(null);
@@ -460,7 +472,7 @@ export function PlanEditor() {
       if (!rectStart) setRectStart(sn.p);
       else {
         if (Math.abs(sn.p.x - rectStart.x) >= 300 && Math.abs(sn.p.y - rectStart.y) >= 300)
-          st().apply((f) => addRectangle(f, rectStart, sn.p, wallKind));
+          st().apply((f) => asDrawn(f, addRectangle(f, rectStart, sn.p, wallKind)));
         setRectStart(null);
       }
       return;
@@ -469,14 +481,11 @@ export function PlanEditor() {
       if (!placeType) return;
       const def = furnDef(placeType)!;
       const pl = placeFurniture(placeType, raw, placeRot, e.altKey, def.d);
-      let newId: string | null = null;
+      // Verktyget och möbeltypen ligger kvar, så att man kan ställa ut flera i rad
       st().apply((f) => {
         const r = addFurniture(f, placeType, pl.center, pl.rotation);
-        newId = r?.id ?? null;
         return r ? r.floor : f;
       });
-      st().setTool('select');
-      if (newId) st().setSelection({ kind: 'furniture', id: newId });
       return;
     }
     if (tool === 'stair') {
@@ -822,6 +831,11 @@ export function PlanEditor() {
               <image href={materialUrl(m)} width={m.tile} height={m.tile} preserveAspectRatio="none" />
             </pattern>
           ))}
+          {/* Betongvägg: grått med snedstreck, som på en arkitektritning */}
+          <pattern id="betongHatch" patternUnits="userSpaceOnUse" width={120} height={120} patternTransform="rotate(45)">
+            <rect width={120} height={120} fill="#8d8a84" />
+            <line x1={0} y1={0} x2={0} y2={120} stroke="#5d5a55" strokeWidth={22} />
+          </pattern>
           <pattern
             id="gridMinor"
             width={gridMinor * view.scale}
@@ -944,7 +958,7 @@ export function PlanEditor() {
               <polygon
                 key={`f-${w.id}`}
                 points={polyPts(poly)}
-                fill={w.kind === 'yttervagg' ? '#59616c' : w.kind === 'kallvagg' ? '#8f969f' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#a7adb5'}
+                fill={isConcrete(w) ? 'url(#betongHatch)' : w.kind === 'yttervagg' ? '#59616c' : w.kind === 'kallvagg' ? '#8f969f' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#a7adb5'}
               />
             ) : null;
           })}

@@ -37,6 +37,9 @@ export function floorElevations(h: House): Map<string, number> {
   return out;
 }
 
+/** Ligger våningen under mark (källare)? */
+export const isBasement = (h: House, f: Floor) => (floorElevations(h).get(f.id) ?? 0) < 0;
+
 export function defaultFloorName(level: number) {
   if (level === 0) return 'Plan 1';
   if (level > 0) return `Plan ${level + 1}`;

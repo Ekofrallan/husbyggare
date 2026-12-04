@@ -1,6 +1,6 @@
 // Planritning: väggar, öppningar, rumstexter och måttkedjor på utsidan.
 import { formatArea } from '../editor/format';
-import { isOuterKind } from '../model/types';
+import { isConcrete, isOuterKind } from '../model/types';
 import { shiftedWall } from '../model/wallshift';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { add, dot, leftNormal, mul } from '../model/geometry';
@@ -37,7 +37,7 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
   for (const w of sorted) {
     const poly = polys.get(w.id);
     if (!poly) continue;
-    const fill = w.kind === 'yttervagg' ? '#8a8a8a' : w.kind === 'kallvagg' ? '#b0b0b0' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#c4c4c4';
+    const fill = isConcrete(w) ? '#6e6e6e' : w.kind === 'yttervagg' ? '#8a8a8a' : w.kind === 'kallvagg' ? '#b0b0b0' : w.kind === 'racke' || w.kind === 'oppen' ? '#ffffff' : '#c4c4c4';
     // Tunn kant i samma färg täcker hårfina skarvar mellan väggbitar i PDF-läsare
     prims.push({ t: 'poly', pts: poly, closed: true, fill, stroke: fill, width: 0.12, layer: layerOf(w), join: 'round', cad: false });
   }

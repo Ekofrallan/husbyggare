@@ -7,7 +7,8 @@ import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/se
 import { WALL_PRESETS } from '../model/defaults';
 import { FOUNDATION_KINDS } from '../model/foundations';
 import type { WallKind } from '../model/types';
-import { useStore, type Tool, type ViewMode } from '../store';
+import { activeFloor, useStore, type Tool, type ViewMode } from '../store';
+import { isBasement } from '../model/levels';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
   { id: 'select', label: 'Markera', key: 'V', icon: '↖' },
@@ -30,6 +31,8 @@ const VIEW_MODES: { id: ViewMode; label: string }[] = [
 export function Toolbar() {
   const tool = useStore((s) => s.tool);
   const wallKind = useStore((s) => s.wallKind);
+  const wallConcrete = useStore((s) => s.wallConcrete);
+  const basement = useStore((s) => isBasement(s.house, activeFloor(s)));
   const doorKind = useStore((s) => s.doorKind);
   const foundationKind = useStore((s) => s.foundationKind);
   const canUndo = useStore((s) => s.past.length > 0);
@@ -110,10 +113,19 @@ export function Toolbar() {
       {(tool === 'wall' || tool === 'rect') && (
         <div className="group">
           {(Object.keys(WALL_PRESETS) as WallKind[]).map((k) => (
-            <button key={k} className={wallKind === k ? 'active' : ''} onClick={() => s().setWallKind(k)}>
+            <button key={k} className={wallKind === k && !wallConcrete ? 'active' : ''} onClick={() => s().setWallKind(k)}>
               {WALL_PRESETS[k].label}
             </button>
           ))}
+          {basement && (
+            <button
+              className={wallKind === 'innervagg' && wallConcrete ? 'active' : ''}
+              onClick={() => s().setWallKind('innervagg', true)}
+              title="Innervägg av betong, 200 mm – gjuten eller av betongelement"
+            >
+              Betongvägg
+            </button>
+          )}
         </div>
       )}
 

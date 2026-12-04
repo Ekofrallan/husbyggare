@@ -10,6 +10,7 @@ import { shiftedWall } from '../model/wallshift';
 import { defaultStart, doorStart, isPassable } from '../model/walkstart';
 import { MM } from './build';
 import { withStairOpenings } from '../model/stairpass';
+import { groundCut, GROUND_WALL, onGround } from '../model/ground';
 
 /**
  * Gå-läget (förstapersonsvy): man går omkring i huset i ögonhöjd.
@@ -97,9 +98,15 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
       }
   }
 
-  // Marken runt huset (i nivå med bottenvåningen; inte där det finns källare)
-  const cellar = floors.filter((f) => (elev.get(f.id) ?? 0) < -100).flatMap((f) => buildingFootprint(f).outer);
-  surfaces.push({ inside: (p) => !cellar.some((c) => pointInPolygon(p, c)), top: Math.max(lowest, 0) - 1, bottom: -1e9 });
+  // Marken runt huset (i nivå med bottenvåningen; inte över källaren eller i en nedgång till källaren)
+  const gc = groundCut(house);
+  surfaces.push({ inside: (p) => onGround(gc, p), top: Math.max(lowest, 0) - 1, bottom: -1e9 });
+  // Stödmurarna runt en utvändig källartrappa
+  for (const w of gc.walls) {
+    const o = GROUND_WALL.thickness / 2;
+    const sh = (p: Point) => ({ x: p.x + w.out.x * o, y: p.y + w.out.y * o });
+    segs.push({ a: sh(w.a), b: sh(w.b), half: o, z0: w.z0, z1: w.z1 });
+  }
 
   // Start: den valda startpunkten (entrén), annars utanför ytterdörren, annars mitt i det största rummet
   let start = house.walkStart ?? null;

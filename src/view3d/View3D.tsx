@@ -11,7 +11,7 @@ import { JOIST, roomTypeInfo } from '../model/defaults';
 import { floorAbove, floorBelow, floorElevations, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import type { Floor, Point } from '../model/types';
-import { isOuterKind } from '../model/types';
+import { isConcrete, isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
@@ -24,6 +24,7 @@ import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
+import { groundCut, GROUND_WALL } from '../model/ground';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
 import { scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
@@ -85,6 +86,8 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
         const o = at(-sgn);
         return !r && indoor(o) ? matOf(house, o!.tag?.wallMat, DEFAULT_MAT.vagg) : facade;
       }
+      // Betongväggar syns som betong, om man inte valt en egen väggfärg för rummet
+      if (isConcrete(w)) return matOf(house, r?.tag?.wallMat, 'vagg-betong');
       if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, DEFAULT_MAT.vagg);
       return isOuterKind(w.kind) ? facade : inner;
     };
@@ -163,19 +166,7 @@ export default function View3D() {
           <object3D attach="target" position={[b.center[0], 0, b.center[1]]} />
         </directionalLight>
 
-        <mesh
-          visible={floor.level >= 0 && !show.grund && !show.va && !show.vent}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[b.center[0], -0.01, b.center[1]]}
-          receiveShadow
-          material={mat.ground}
-          onClick={(e) => {
-            e.stopPropagation();
-            useStore.getState().setSelection(null);
-          }}
-        >
-          <planeGeometry args={[200, 200]} />
-        </mesh>
+        <Ground house={house} center={b.center} visible={floor.level >= 0 && !show.grund && !show.va && !show.vent} />
 
         {construction && (
           <>
@@ -561,6 +552,78 @@ function FoundationMesh({ f, selected, floorId }: { f: import('../model/types').
         />
       ))}
     </>
+  );
+}
+
+/**
+ * Marken (gräset): en stor yta runt huset med hål över källaren och där en källartrappa går ner,
+ * och låga stödmurar runt en utvändig nedgång.
+ */
+function Ground({ house, center, visible }: { house: House; center: [number, number]; visible: boolean }) {
+  const cut = useMemo(() => groundCut(house), [house]);
+  const geo = useMemo(() => {
+    const S = 100000; // 100 m åt varje håll
+    const cx = center[0] / MM;
+    const cy = center[1] / MM;
+    const outer: Point[] = [
+      { x: cx - S, y: cy - S },
+      { x: cx + S, y: cy - S },
+      { x: cx + S, y: cy + S },
+      { x: cx - S, y: cy + S },
+    ];
+    const v = (p: Point) => new THREE.Vector2(p.x, p.y);
+    const holes = cut.cellars.map((c) => (polygonArea(c) > 0 ? c.slice().reverse() : c));
+    const all = [...outer, ...holes.flat()];
+    const tris = THREE.ShapeUtils.triangulateShape(outer.map(v), holes.map((h) => h.map(v)));
+    let pieces = tris.map((t) => t.map((i) => all[i]));
+    for (const c of cut.stairs) pieces = pieces.flatMap((p) => convexMinus(p, c));
+    const pos: number[] = [];
+    for (const p of pieces)
+      for (let i = 1; i + 1 < p.length; i++) {
+        let [A, B, C] = [p[0], p[i], p[i + 1]];
+        if ((B.x - A.x) * -(C.y - A.y) - -(B.y - A.y) * (C.x - A.x) < 0) [B, C] = [C, B];
+        for (const q of [A, B, C]) pos.push(q.x * MM, -q.y * MM, 0);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  }, [cut, center]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const wallMat = useMemo(() => colorMaterial('#b9b8b2'), []);
+  return (
+    <group visible={visible}>
+      <mesh
+        geometry={geo}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, -0.01, 0]}
+        receiveShadow
+        material={mat.ground}
+        onClick={(e) => {
+          e.stopPropagation();
+          useStore.getState().setSelection(null);
+        }}
+      />
+      {cut.walls.map((w, i) => {
+        const t = GROUND_WALL.thickness;
+        const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+        const mx = (w.a.x + w.b.x) / 2 + (w.out.x * t) / 2;
+        const my = (w.a.y + w.b.y) / 2 + (w.out.y * t) / 2;
+        const ang = Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x);
+        return (
+          <mesh
+            key={i}
+            position={[mx * MM, ((w.z0 + w.z1) / 2) * MM, my * MM]}
+            rotation={[0, -ang, 0]}
+            material={wallMat}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[(L + 2 * t) * MM, (w.z1 - w.z0) * MM, t * MM]} />
+          </mesh>
+        );
+      })}
+    </group>
   );
 }
 

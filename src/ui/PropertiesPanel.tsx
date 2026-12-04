@@ -3,7 +3,7 @@ import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
 import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
-import { floorAbove, floorElevations, floorHeight, floorToFloor, stairGeometry } from '../model/levels';
+import { floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, stairGeometry } from '../model/levels';
 import {
   deleteOpening,
   deleteStair,
@@ -19,6 +19,7 @@ import {
 } from '../model/ops';
 import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
 import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
+import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { NumberField, TextField } from './fields';
@@ -292,7 +293,7 @@ function WallProps({ w }: { w: Wall }) {
                 : w.kind === 'racke'
                   ? floorHeight({ ...activeFloor(useStore.getState()), walls: activeFloor(useStore.getState()).walls.filter((x) => x.kind !== 'racke') })
                   : w.height;
-            apply((f) => updateWall(f, w.id, { kind, thickness: p.thickness, bearing: p.bearing, height }));
+            apply((f) => updateWall(f, w.id, { kind, thickness: p.thickness, bearing: p.bearing, height, concrete: false }));
           }}
         >
           {Object.entries(WALL_PRESETS).map(([k, p]) => (
@@ -302,6 +303,24 @@ function WallProps({ w }: { w: Wall }) {
           ))}
         </select>
       </label>
+      {w.kind === 'innervagg' && (w.concrete || isBasement(useStore.getState().house, activeFloor(useStore.getState()))) && (
+        <label className="field">
+          <span>Stomme</span>
+          <select
+            value={w.concrete ? 'betong' : 'regel'}
+            onChange={(e) => {
+              e.target.blur();
+              const concrete = e.target.value === 'betong';
+              apply((f) =>
+                updateWall(f, w.id, concrete ? { concrete: true, thickness: CONCRETE_WALL, bearing: true } : { concrete: false, thickness: WALL_PRESETS.innervagg.thickness }),
+              );
+            }}
+          >
+            <option value="regel">Regelvägg (trä och gips)</option>
+            <option value="betong">Betongvägg</option>
+          </select>
+        </label>
+      )}
       <NumberField
         label="Längd (centrumlinje)"
         value={wallLength(w) / 1000}
@@ -334,6 +353,13 @@ function WallProps({ w }: { w: Wall }) {
           />
           Bärande vägg
         </label>
+      )}
+      {isConcrete(w) && (
+        <p className="note">
+          Betongvägg: gjuts på plats eller ställs upp av betongelement och står på en förstärkt del av källargolvet. Den kan bära
+          bjälklaget ovanför. Ytan spacklas och målas direkt – ingen gips. El och rör läggs i ingjutna rör eller utanpå väggen, så
+          planera uttag och brytare innan den gjuts.
+        </p>
       )}
       {w.kind === 'kallvagg' && (
         <p className="note">

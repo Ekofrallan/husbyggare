@@ -20,7 +20,6 @@ flyttas in i `PLAN.md`.
   - Soffbord framför soffan och matta under soffgruppen.
   - Bokhyllor i rad.
   - Badrum: kommod med handfat mot väggen, och WC med rätt fritt utrymme runt sig (tillgänglighet).
-- [ ] **Stanna kvar i möbelmenyn efter att en möbel placerats**, så att man kan ställa ut flera i rad utan att välja om.
 
 ### Rum
 - [ ] **Dela upp ett rum i zoner med olika rumstyper**, till exempel kök och vardagsrum i en öppen planlösning.
@@ -53,8 +52,6 @@ I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
   - I 3D syns fristående plansteg utan sättsteg.
   - Räcke eller ledstång på den fria sidan behövs enligt BBR.
 
-- [ ] **Marken ska försvinna vid en trappa ner till källaren.** När en trappa går ner i källaren (t.ex. en utvändig källartrappa eller en trappa vid en souterrängvägg) ligger gräset/marken kvar ovanpå den i 3D. Marken ska få ett hål där trappan går ner, med en kant eller stödmur runt nedgången, så att man ser trappan och kan gå ner i den i gå-läget.
-
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 - [ ] **Bättre material:** trägolv, kakel och puts med yta som fångar ljuset (ojämnhet, glans, relief), inte bara en platt bild.
@@ -69,7 +66,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
   - Mindre knappar med tydliga ikoner.
 
 ### Väggar och tak
-- [ ] **Betonginnerväggar i källaren.** En egen väggtyp (t.ex. "Betongvägg", ca 150–200 mm) som man kan välja för innerväggar i källaren. Den ska synas som betong i 2D och 3D, kunna vara bärande, räknas med i stommens mängder (betong, armering, formsättning eller prefab/lättklinker) i stället för reglar, och inte få installationsskikt för el och rör på samma sätt som en regelvägg.
 - [ ] **Oisolerade ytterväggar ska följa ytterlinjen med ytterväggarna.** I dag är både den oisolerade väggen (12 cm)
       och ytterväggen (30 cm) centrerade på samma linje, så fasaden får ett hack där de möts. Väggens utsida ska gå
       i liv med ytterväggarnas utsida. Det går att lösa som för innerväggar vid hörn, alltså med en sidoförskjutning

@@ -6,6 +6,7 @@ import { floorBelow, floorElevations, sortedFloors } from '../model/levels';
 import { wallDir, wallLength } from '../model/ops';
 import { wallShift } from '../model/wallshift';
 import type { Floor, House, Wall } from '../model/types';
+import { isConcrete } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
 const CC = 600;
@@ -32,6 +33,9 @@ export function buildFraming(house: House): LayerResult {
   let openPosts = 0;
   let openLen = 0;
   let coldArea = 0;
+  let concreteVol = 0; // m³
+  let concreteArea = 0; // m² (en sida)
+  let concreteLen = 0; // m
 
   for (const floor of sortedFloors(house)) {
     const base = elev.get(floor.id) ?? 0;
@@ -58,6 +62,15 @@ export function buildFraming(house: House): LayerResult {
           res.parts.push({ layer: 'stomme', name: 'Stolpe limträ 115 × 115', color: COLORS.limtra, shape: { t: 'beam', a: { x: p.x, y: p.y, z: base }, b: { x: p.x, y: p.y, z: base + w.height - 225 }, across: 115, thick: 115, side: { x: nn.x, y: nn.y, z: 0 } } });
         }
         res.parts.push({ layer: 'stomme', name: 'Bärlina limträ 90 × 225', color: COLORS.limtra, shape: { t: 'beam', a: { x: w.a.x, y: w.a.y, z: base + w.height - 112 }, b: { x: w.b.x, y: w.b.y, z: base + w.height - 112 }, across: 90, thick: 225, side: { x: nn.x, y: nn.y, z: 0 } } });
+        continue;
+      }
+      if (isConcrete(w)) {
+        // Betongvägg: ett gjutet block, med hål för dörrar och fönster
+        const c = concreteParts(floor, w, base);
+        res.parts.push(...c.parts);
+        concreteVol += c.volume;
+        concreteArea += c.area;
+        concreteLen += wallLength(w) / 1000;
         continue;
       }
       const r = wallParts(floor, w, base);
@@ -114,6 +127,17 @@ export function buildFraming(house: House): LayerResult {
     q('Innerväggar', 'Gipsskiva 13 mm (båda sidor)', 'm²', I * 2 * 1.08);
     q('Innerväggar', 'Mineralull 70 mm (ljudisolering)', 'm²', I * 0.92);
   }
+  if (concreteVol > 0) {
+    const G = 'Betongväggar';
+    q(G, 'Betong innervägg C25/30', 'm³', concreteVol * 1.05, 'Gjuten på plats – eller betongelement/lättklinkerblock i samma storlek');
+    q(G, 'Armering (uppskattning 50 kg/m³ betong)', 'kg', concreteVol * 50);
+    q(G, 'Formsättning (båda sidor)', 'm²', concreteArea * 2, 'Behövs inte med betongelement');
+    q(G, 'Förstärkt platta under betongvägg', 'm', concreteLen, 'Källargolvet görs tjockare och armeras under väggen');
+    res.notes.push({
+      level: 'info',
+      text: 'Betongväggar: el och rör kan inte dras i väggen i efterhand. Planera uttag, brytare och rör innan gjutning (ingjutna rör och dosor), eller dra dem utanpå. Bärande betongväggar dimensioneras av konstruktör.',
+    });
+  }
   q('Infästning', 'Spik, skruv, vinkelbeslag (uppskattning)', 'st', Math.ceil(studs / 10), 'förpackningar');
 
   res.summary = `${studs} reglar, ${sv(A)} m² yttervägg, ${sv(I)} m² innervägg`;
@@ -142,6 +166,43 @@ interface WallResult {
   glulam: number;
   studs: number;
   netArea: number;
+}
+
+/** Betongvägg: väggen delas i block runt öppningarna (bröstning under fönster, överstycke över) */
+function concreteParts(floor: Floor, w: Wall, base: number) {
+  const L = wallLength(w);
+  const H = w.height;
+  const u = wallDir(w);
+  const n = leftNormal(u);
+  const a0 = add(w.a, mul(n, wallShift(floor, w)));
+  const side = { x: n.x, y: n.y, z: 0 };
+  const parts: CPart[] = [];
+  let area = 0;
+  const block = (s0: number, s1: number, z0: number, z1: number) => {
+    if (s1 - s0 < 5 || z1 - z0 < 5) return;
+    const zm = base + (z0 + z1) / 2;
+    const p0 = add(a0, mul(u, s0));
+    const p1 = add(a0, mul(u, s1));
+    parts.push({
+      layer: 'stomme',
+      name: `Betongvägg ${w.thickness} mm`,
+      color: COLORS.betong,
+      shape: { t: 'beam', a: { x: p0.x, y: p0.y, z: zm }, b: { x: p1.x, y: p1.y, z: zm }, across: w.thickness, thick: z1 - z0, side },
+    });
+    area += ((s1 - s0) * (z1 - z0)) / 1e6;
+  };
+  const ops = floor.openings.filter((o) => o.wallId === w.id).sort((a, b) => a.offset - b.offset);
+  let s = 0;
+  for (const o of ops) {
+    const o0 = Math.max(0, o.offset - o.width / 2);
+    const o1 = Math.min(L, o.offset + o.width / 2);
+    block(s, o0, 0, H);
+    block(o0, o1, 0, o.sill); // bröstning
+    block(o0, o1, Math.min(H, o.sill + o.height), H); // överstycke
+    s = Math.max(s, o1);
+  }
+  block(s, L, 0, H);
+  return { parts, area, volume: area * (w.thickness / 1000) };
 }
 
 function wallParts(floor: Floor, w: Wall, base: number): WallResult {

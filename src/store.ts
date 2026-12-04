@@ -36,6 +36,8 @@ interface State {
   tool: Tool;
   selection: Selection;
   wallKind: WallKind;
+  /** Vägg-verktyget ritar betonginnerväggar (bara i källaren) */
+  wallConcrete: boolean;
   view: View;
   viewport: { w: number; h: number };
   viewMode: ViewMode;
@@ -60,7 +62,7 @@ interface State {
   addFloor: (where: 'above' | 'below') => void;
   deleteFloor: (id: string) => void;
   setSelection: (s: Selection) => void;
-  setWallKind: (k: WallKind) => void;
+  setWallKind: (k: WallKind, concrete?: boolean) => void;
   /** Kopierad dörr/fönster (Ctrl+C) */
   clipOpening: Opening | null;
   /** Klistrar in kopian: dörr-/fönsterverktyget sätter ut kopior av clipOpening */
@@ -146,6 +148,7 @@ export const useStore = create<State>((set, get) => ({
   tool: 'select',
   selection: null,
   wallKind: 'yttervagg',
+  wallConcrete: false,
   view: { scale: 0.08, ox: 400, oy: 300 },
   viewport: { w: 800, h: 600 },
   viewMode: 'split',
@@ -193,7 +196,7 @@ export const useStore = create<State>((set, get) => ({
     if (house === s.house) return;
     set({ house, floorId: validFloor(house, s.floorId), past: [...s.past.slice(-HISTORY), s.house], future: [], selection: null });
   },
-  setWallKind: (wallKind) => set({ wallKind }),
+  setWallKind: (wallKind, concrete = false) => set({ wallKind, wallConcrete: concrete && wallKind === 'innervagg' }),
   foundationKind: 'kallplatta',
   setFoundationKind: (foundationKind) => set({ foundationKind, tool: 'grund' }),
   clipOpening: null,
