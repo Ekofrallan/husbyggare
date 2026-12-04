@@ -158,6 +158,10 @@ export function buildRoofLayer(house: House): LayerResult {
     // ---------- Bärande nockbalk (limträ/stål) med takbjälkar ----------
     let rafterD = 220;
     let beamW = 0;
+    // Släptak med takbjälkar: bjälken fortsätter i ett stycke ner över den lägre delen till dess yttervägg
+    // (övervåningens kant kan vara ett räcke, som inte bär något)
+    const slideOf = (sg: number) => (beam && s.type === 'sadel' && wing.slide ? wing.slide[sg < 0 ? 0 : 1] : 0);
+    const rafterSpan = half + Math.max(slideOf(-1), slideOf(1));
     if (beam) {
       const ridgeZ = H + half * tan;
       const rlB = s.type === 'valm' ? Math.max(0, L / 2 - half) : L / 2;
@@ -178,8 +182,8 @@ export function buildRoofLayer(house: House): LayerResult {
         beamW = h > 500 ? 165 : 115;
         name = `Nockbalk limträ GL30c ${beamW} × ${h}`;
       }
-      rafterD = half > 5000 ? 315 : half > 4000 ? 245 : 220;
-      maxRafter = Math.max(maxRafter, half);
+      rafterD = rafterSpan > 5000 ? 315 : rafterSpan > 4000 ? 245 : 220;
+      maxRafter = Math.max(maxRafter, rafterSpan);
       if (len > 50) {
         res.parts.push({
           layer: 'tak',
@@ -248,8 +252,10 @@ export function buildRoofLayer(house: House): LayerResult {
       if (beam) {
         // Takbjälkar från hammarbandet upp till nockbalken – på den sida där en flygel ansluter tar kortsparrarna över
         const ridgeZ = H + half * tan;
-        for (const sg of opening ? [-opening.side] : [-1, 1])
-          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * (half + o), H - o * tan), P(t, (sg * beamW) / 2, ridgeZ - (beamW / 2) * tan), rafterD, a);
+        for (const sg of opening ? [-opening.side] : [-1, 1]) {
+          const out = half + slideOf(sg) + o;
+          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * out, H - (out - half) * tan), P(t, (sg * beamW) / 2, ridgeZ - (beamW / 2) * tan), rafterD, a);
+        }
         if (opening) cut++;
         continue;
       }
@@ -283,7 +289,7 @@ export function buildRoofLayer(house: House): LayerResult {
       }
     }
     // Släptak: sparrar från väggen ut över den lägre delen, i takstolarnas förlängning
-    if (wing.slide && s.type === 'sadel') {
+    if (wing.slide && s.type === 'sadel' && !beam) {
       for (const [sg, sl] of [
         [-1, wing.slide[0]],
         [1, wing.slide[1]],
@@ -527,7 +533,9 @@ export function buildRoofLayer(house: House): LayerResult {
       ? 'Nockbalk, pelare och takbjälkar dimensioneras av konstruktör för husets snözon och vindlast – måtten här är en första uppskattning.'
       : 'Takstolarna dimensioneras av tillverkaren för husets snözon och vindlast – ange orten vid beställning.',
   });
-  if (beam && maxRafter > 5000)
+  if (beam && maxRafter > 7000)
+    res.notes.push({ level: 'warn', text: `Takbjälkarna spänner ${sv2(maxRafter / 1000)} m från nocken ner till den lägre delens yttervägg – det är för långt för en bjälke. Det behövs en mellanbalk (åsbalk) med pelare under takfallet, eller fackverk. Låt konstruktör välja.` });
+  else if (beam && maxRafter > 5000)
     res.notes.push({ level: 'warn', text: `Takbjälkarna spänner ${sv2(maxRafter / 1000)} m från vägg till nock – det kräver limträbjälkar (ca 66 × 315) eller en mellanbalk (åsbalk) på vardera sidan. Låt konstruktör välja.` });
   if (truss === 'fackverk' && s.type !== 'platt') res.notes.push({ level: 'info', text: 'Vinden ska ventileras (luftspalt vid takfoten och nock/gavelventiler) för att undvika fukt och mögel.' });
   if (truss !== 'fackverk' && s.type !== 'platt') res.notes.push({ level: 'info', text: 'Vid lutande innertak behövs en luftspalt mellan isolering och råspont (t.ex. 45 mm) för att ventilera bort fukt.' });
