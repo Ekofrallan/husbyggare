@@ -80,6 +80,9 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
     const indoor = (r: Room | null | undefined) => !!r && r.type !== 'ute' && r.type !== 'carport';
     const side = (sgn: number) => {
       const r = at(sgn);
+      // Egen färg på just den här sidan av väggen
+      const own = sgn > 0 ? w.paint?.left : w.paint?.right;
+      if (own && getMaterial(house, own)) return getMaterial(house, own)!;
       // Oisolerade väggar och stolpar: fasadpanel mot carport och ute, men rummets väggfärg inne i huset
       // (t.ex. en öppning med stolpar mellan två rum, eller ut mot ett luftrum)
       if (w.kind === 'kallvagg' || w.kind === 'oppen') {
@@ -499,7 +502,14 @@ function BoxMesh({
     return (
       <mesh
         geometry={geometry}
-        material={Array.isArray(materials) ? materials[0] : materials}
+        material={
+          // Hörnbitar: ovansida/undersida (grupp 0) som väggarnas ovansida, sidorna (grupp 1) i väggsidans material
+          Array.isArray(materials)
+            ? b.prismSide
+              ? [mat.top, b.prismSide === 1 ? materials[4] : materials[5]]
+              : materials[0]
+            : materials
+        }
         position={[0, b.prism.h0 * MM, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         castShadow

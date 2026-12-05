@@ -1,6 +1,6 @@
 # Starta/uppdatera:  docker compose up -d --build
 # Appen nås på http://<datorns namn>:3002 (t.ex. över Tailscale).
-# Husen sparas i mappen ./data (hus/, historik/ och papperskorg/).
+# Husen sparas i mappen ./data (hus/, historik/, papperskorg/ och bilder/ till egna material).
 services:
   husbyggare:
     build: .

@@ -5,7 +5,9 @@ import { openSidePosts, solidSpans } from '../model/stairpass';
 // Koordinater i 3D (meter): x = planens x, z = planens y, y = uppåt.
 import { add, dist, mul } from '../model/geometry';
 import { wallDir, wallLength } from '../model/ops';
-import { wallShifts } from '../model/wallshift';
+import { wallHalves, wallShifts } from '../model/wallshift';
+import { wallPolygons } from '../model/wallgeom';
+import { pointKey } from '../model/geometry';
 import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
 import { stairGeometry } from '../model/levels';
@@ -28,6 +30,8 @@ export interface Box {
   part: 'wall' | 'door' | 'glass' | 'frame' | 'stair';
   /** Fri form i stället för låda: polygon i planen (mm) som sträcks upp från h0 till h1 (mm). pos/size/rotY används då inte. */
   prism?: { pts: Point[]; h0: number; h1: number };
+  /** Hörnbit (prisma) vid ett snett hörn: vilken sida av väggen den hör till (1 = vänster, -1 = höger) – ger rätt material */
+  prismSide?: 1 | -1;
   /** Bara fasadskiktet visas: den här sidan (1 = vänster om a→b, -1 = höger) är vindskyddet inåt */
   plainSide?: 1 | -1;
   kind?: Wall['kind'];
@@ -68,6 +72,7 @@ function wallBox(
  */
 export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0): Box[] {
   const boxes: Box[] = [];
+  const miters = obliqueCorners(floor);
   for (const w of floor.walls) {
     const L = wallLength(w);
     // Glapp i räcken och öppna sidor (t.ex. där en trappa kommer upp)
@@ -85,11 +90,23 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
     }
     // extraTop fyller ut bjälklaget upp till våningen ovanför
     const H = Math.min(w.height + (typeof extraTop === 'number' ? extraTop : extraTop(w)), cut ?? Infinity) - (w.kind === 'innervagg' ? 2 : 0);
-    const e = w.thickness / 2; // förläng ändarna så att hörnen fylls
+    // Förläng ändarna så att räta hörn fylls. Vid sneda hörn slutar väggen i noden och en hörnbit
+    // (gerad som en geringsfog) fyller i stället ut hörnet.
+    const e = w.thickness / 2;
+    const mA = miters.get(`${w.id}:a`);
+    const mB = miters.get(`${w.id}:b`);
     const ops = floor.openings
       .filter((o) => o.wallId === w.id)
       .sort((a, b) => a.offset - b.offset);
-    let s = -e;
+    for (const [m, at] of [
+      [mA, 'a'],
+      [mB, 'b'],
+    ] as const)
+      if (m)
+        m.forEach((pts, k) =>
+          boxes.push({ key: `${w.id}-mit${at}${k}`, pos: [0, 0, 0], size: [0, 0, 0], rotY: 0, wallId: w.id, kind: w.kind, part: 'wall', prism: { pts, h0: 0, h1: H }, prismSide: k === 0 ? 1 : -1 }),
+        );
+    let s = mA ? 0 : -e;
     let i = 0;
     const push = (b: Box | null) => b && boxes.push(b);
     for (const o of ops) {
@@ -103,7 +120,7 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
       s = o1;
       i++;
     }
-    push(wallBox(w, `${w.id}-s${i}`, s, L + e, 0, H, w.thickness, {}));
+    push(wallBox(w, `${w.id}-s${i}`, s, L + (mB ? 0 : e), 0, H, w.thickness, {}));
   }
   // Innerväggar som är förskjutna i sidled (för att gå i liv med en yttervägg)
   const shifts = wallShifts(floor);
@@ -116,6 +133,51 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
       b.pos = [b.pos[0] + n.x * sh * MM, b.pos[1], b.pos[2] + n.y * sh * MM];
     }
   return boxes;
+}
+
+/**
+ * Sneda hörn: noder där exakt två väggar möts i en vinkel som inte är rät (eller rak).
+ * Ger för varje sådan vägg-ände två trianglar i planen – [vänster, höger] sett från a mot b – mellan
+ * väggens rätvinkliga ände och den gerade hörnpunkten. Nyckel: "<väggid>:a" eller "<väggid>:b".
+ */
+function obliqueCorners(floor: Floor): Map<string, [Point[], Point[]]> {
+  const out = new Map<string, [Point[], Point[]]>();
+  const solid = floor.walls.filter((w) => w.kind !== 'racke' && w.kind !== 'oppen' && wallLength(w) >= 1);
+  const at = new Map<string, { w: Wall; atA: boolean }[]>();
+  for (const w of floor.walls) {
+    if (wallLength(w) < 1) continue;
+    for (const atA of [true, false]) {
+      const k = pointKey(atA ? w.a : w.b);
+      if (!at.has(k)) at.set(k, []);
+      at.get(k)!.push({ w, atA });
+    }
+  }
+  let polys: Map<string, Point[]> | null = null;
+  for (const ends of at.values()) {
+    if (ends.length !== 2 || !ends.every((e) => solid.includes(e.w))) continue;
+    const [u1, u2] = ends.map((e) => wallDir(e.w));
+    const c = Math.abs(u1.x * u2.y - u1.y * u2.x);
+    const d = Math.abs(u1.x * u2.x + u1.y * u2.y);
+    if (c < 0.02 || d < 0.02) continue; // rakt eller rätvinkligt: lådorna räcker
+    polys ??= wallPolygons(floor);
+    for (const { w, atA } of ends) {
+      const poly = polys.get(w.id);
+      if (!poly) continue;
+      const N = atA ? w.a : w.b;
+      const n = leftNormal(wallDir(w));
+      const hv = wallHalves(floor, w);
+      const Lb = add(N, mul(n, hv.left));
+      const Rb = add(N, mul(n, -hv.right));
+      // Polygonens hörn: [A_höger, B_höger, B, B_vänster, A_vänster, A]
+      const leftC = atA ? poly[4] : poly[3];
+      const rightC = atA ? poly[0] : poly[1];
+      out.set(`${w.id}:${atA ? 'a' : 'b'}`, [
+        [N, Lb, leftC],
+        [N, rightC, Rb],
+      ]);
+    }
+  }
+  return out;
 }
 
 /** Öppen sida: stolpar och bärlina */

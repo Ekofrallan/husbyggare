@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { uploadImage } from '../io/server';
 import { allMaterials, CATEGORY_LABEL, imageToMaterial, materialUrl, type MaterialDef } from '../model/materials';
 import { newId } from '../model/ops';
 import type { MatCategory } from '../model/types';
@@ -97,14 +98,18 @@ export function MaterialImportDialog({
     }
   };
 
-  const save = () => {
+  const save = async () => {
     if (!preview) return;
     const id = newId('mat');
+    // Bilden sparas på servern om den finns (annars i huset, vilket tar plats i webbläsaren)
+    setBusy(true);
+    const url = (await uploadImage(preview.dataUrl)) ?? preview.dataUrl;
+    setBusy(false);
     useStore.getState().applyHouse((h) => ({
       ...h,
       materials: [
         ...(h.materials ?? []),
-        { id, name: name.trim() || 'Eget material', category: cat, tile: Math.max(50, tileCm * 10), dataUrl: preview.dataUrl, color: preview.color },
+        { id, name: name.trim() || 'Eget material', category: cat, tile: Math.max(50, tileCm * 10), dataUrl: url, color: preview.color },
       ],
     }));
     onCreated(id);

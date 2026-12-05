@@ -210,3 +210,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Rumstypen Garage (uppvärmt): ligger på husets isolerade platta, räknas i Atemp och energiberäkningen men inte i boytan, får värme, frånluft (10 l/s) och fler eluttag. Garagegolv (målad betong) i materiallistan. Varning om garaget har oisolerade väggar eller öppna sidor
 - [x] Välja var norr är (`house.north`, `src/model/north.ts`): reglage i husets panel, kompassnål i ritytans hörn, solen i 3D vrids med, norrpilen på planritningarna vrids (utan "antaget") och fasadritningarna får rätt väderstreck i namnet (även nordost, sydväst osv.)
 - [x] Egna rader i kostnadskalkylen (`house.cost.extra`): namn och fast belopp, t.ex. tomt eller offerter. Räknas in i totalen men inte i osäkerhetsmarginalen eller priset per m² boyta, och följer med i Excel-exporten
+
+### Sex snabba förbättringar (2026-12-05)
+- [x] Måla en enskild vägg (`wall.paint`): markera väggen och välj färg för varje sida som vetter mot ett rum. ∅ = rummets väggfärg
+- [x] Invändiga rumsmått på de utskrivna planritningarna: varje väggs längd inne i rummet (mellan färdiga väggytor, mm), skriven längs väggen
+- [x] Måttkedjor utanför huset även i ritytan (hörn, öppningar och totalmått, samma beräkning som på ritningarna). Knappen "Måttkedjor" slår av och på
+- [x] Varning i verktygsraden när samma hus är öppet på en annan dator eller flik (servern håller reda på vilka som har huset öppet, `/api/presence`), och om de har osparade ändringar
+- [x] Bilder till egna material sparas som filer på servern (`data/bilder/`, `/api/images`) i stället för inuti huset – huset och webbläsarens utrymme blir mycket mindre. Gamla inbakade bilder flyttas vid nästa sparning. "Spara fil" bakar in bilderna igen så att filen fungerar utan servern
+- [x] Snygga hörn vid sneda väggar i 3D: där två väggar möts i en vinkel som inte är rät slutar väggarna i hörnet och en gerad hörnbit fyller ut (med rätt färg på varje sida)

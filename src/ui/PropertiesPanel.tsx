@@ -15,6 +15,7 @@ import {
   updateOpening,
   updateWall,
   upsertRoomTag,
+  wallDir,
   wallLength,
 } from '../model/ops';
 import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
@@ -28,6 +29,7 @@ import { FurnitureCatalog } from './FurnitureCatalog';
 import { BuildPanel } from './BuildPanel';
 import { RoofSection } from './RoofSection';
 import { MaterialPicker } from './MaterialPicker';
+import { leftNormal } from '../model/geometry';
 import { furnDef } from '../model/furniture';
 import { doorStart, isPassable } from '../model/walkstart';
 import { DEFAULT_MAT } from '../model/materials';
@@ -380,6 +382,7 @@ function WallProps({ w }: { w: Wall }) {
           högt och inte gå att klättra på (BBR 8:23). Markera rummet på andra sidan och välj typen Luftrum för att ta bort golvet.
         </p>
       )}
+      <WallPaint w={w} />
       <p className="note">
         Längden ändras genom att väggens slutpunkt flyttas. Dra väggen i ritningen för att flytta hela väggen.
       </p>
@@ -407,6 +410,41 @@ function WallProps({ w }: { w: Wall }) {
         Ta bort vägg
       </button>
     </section>
+  );
+}
+
+/** Egen färg på en enskild vägg: en väljare för varje sida som vetter mot ett rum */
+function WallPaint({ w }: { w: Wall }) {
+  const floor = useStore(activeFloor);
+  const apply = useStore((s) => s.apply);
+  const rooms = useMemo(() => detectRooms(floor), [floor]);
+  const n = leftNormal(wallDir(w));
+  const mid = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
+  const sides = ([1, -1] as const)
+    .map((sgn) => {
+      const r = roomAt(rooms, { x: mid.x + n.x * sgn * (w.thickness / 2 + 60), y: mid.y + n.y * sgn * (w.thickness / 2 + 60) });
+      return { key: sgn > 0 ? ('left' as const) : ('right' as const), r };
+    })
+    .filter((s) => s.r && s.r.type !== 'ute' && s.r.type !== 'carport');
+  if (!sides.length || w.kind === 'racke' || w.kind === 'oppen') return null;
+  const same = sides.length === 2 && sides[0].r!.name === sides[1].r!.name;
+  return (
+    <>
+      {sides.map(({ key, r }, i) => (
+        <MaterialPicker
+          key={key}
+          label={`Väggens färg mot ${r!.name.toLowerCase()}${same ? (i === 0 ? ' (ena sidan)' : ' (andra sidan)') : ''}`}
+          category="vagg"
+          value={w.paint?.[key] ?? null}
+          allowNone="Som resten av rummet"
+          onChange={(id) => {
+            const paint = { ...w.paint, [key]: id ?? undefined };
+            apply((f) => updateWall(f, w.id, { paint: paint.left || paint.right ? paint : undefined }));
+          }}
+        />
+      ))}
+      <p className="note">Måla en enskild vägg, t.ex. en accentvägg. ∅ betyder att väggen har rummets väggfärg.</p>
+    </>
   );
 }
 

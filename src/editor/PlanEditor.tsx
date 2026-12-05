@@ -26,12 +26,13 @@ import {
 } from '../model/ops';
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { isStairPass, withStairOpenings } from '../model/stairpass';
-import { detectRooms, roomAt } from '../model/rooms';
+import { detectRooms, roomAt, type Room } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
 import { shiftedWall } from '../model/wallshift';
 import { northDeg } from '../model/north';
+import { outerDimSides } from '../drawing/plan';
 import { addFoundation, deleteFoundation, foundationInfo, foundationPoly, hitFoundation, plintPoints, updateFoundation } from '../model/foundations';
 
 /** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
@@ -110,6 +111,13 @@ const HINTS: Record<string, string> = {
 export function PlanEditor() {
   const svgRef = useRef<SVGSVGElement>(null);
   const house = useStore((s) => s.house);
+  // Måttkedjor utanför huset (av/på, sparas i webbläsaren)
+  const [showDims, setShowDims] = useState(() => localStorage.getItem('husbyggare.dims.v1') !== '0');
+  const toggleDims = () =>
+    setShowDims((v) => {
+      localStorage.setItem('husbyggare.dims.v1', v ? '0' : '1');
+      return !v;
+    });
   const floor = useStore(activeFloor);
   const tool = useStore((s) => s.tool);
   const selection = useStore((s) => s.selection);
@@ -1164,6 +1172,7 @@ export function PlanEditor() {
 
         {/* Etiketter i skärmkoordinater */}
         <WallLabels floor={floor} toScreen={toScreen} scale={view.scale} />
+        {showDims && <OuterDims floor={withStairOpenings(house, floor)} rooms={rooms} toScreen={toScreen} scale={view.scale} />}
         {rooms.map((r) => {
           const s = toScreen(r.label);
           return (
@@ -1232,6 +1241,9 @@ export function PlanEditor() {
         {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
       </svg>
 
+      <button className={`dims-toggle${showDims ? ' active' : ''}`} onClick={toggleDims} title="Visa eller dölj måttkedjorna utanför huset (hörn, öppningar och totalmått, i mm)">
+        Måttkedjor
+      </button>
       <div
         className="compass"
         title={`Norr – ändras under "Var är norr?" i panelen till höger (${northDeg(house)}°)`}
@@ -1438,6 +1450,44 @@ function OpeningSymbol({
       {selected && <polygon points={gapPts} fill="none" stroke={stroke} strokeWidth={sw} />}
     </g>
   );
+}
+
+/** Måttkedjor utanför huset, som på en arkitektritning: hörn och öppningar, och totalmåttet längst ut */
+function OuterDims({ floor, rooms, toScreen, scale }: { floor: Floor; rooms: Room[]; toScreen: (p: Point) => Point; scale: number }) {
+  const sides = useMemo(() => outerDimSides(floor, rooms, wallPolygons(floor)), [floor, rooms]);
+  if (scale < 0.015) return null;
+  const out: React.ReactNode[] = [];
+  sides.forEach((s, si) => {
+    const chains = s.xs.length > 2 ? [s.xs, [s.lo, s.hi]] : [[s.lo, s.hi]];
+    chains.forEach((xs, ci) => {
+      // Avstånd ut från husets kant i skärmpixlar
+      const off = (ci === 0 && chains.length > 1 ? 44 : 70) / scale;
+      const line = s.base + s.dir * off;
+      const pt = (along: number, across: number) => toScreen(s.horizontal ? { x: along, y: across } : { x: across, y: along });
+      const a = pt(xs[0], line);
+      const b = pt(xs[xs.length - 1], line);
+      out.push(<line key={`l${si}-${ci}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />);
+      xs.forEach((x, i) => {
+        const p0 = pt(x, s.base + s.dir * (8 / scale));
+        const p1 = pt(x, line + s.dir * (5 / scale));
+        const m = pt(x, line);
+        out.push(<line key={`t${si}-${ci}-${i}`} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} className="ext" />);
+        out.push(<line key={`k${si}-${ci}-${i}`} x1={m.x - 4} y1={m.y + (s.horizontal ? 4 : -4)} x2={m.x + 4} y2={m.y - (s.horizontal ? 4 : -4)} className="tick" />);
+      });
+      for (let i = 0; i + 1 < xs.length; i++) {
+        const len = xs[i + 1] - xs[i];
+        if (len * scale < 34) continue;
+        const m = pt((xs[i] + xs[i + 1]) / 2, line);
+        const tp = s.horizontal ? { x: m.x, y: m.y - 7 } : { x: m.x - 7, y: m.y };
+        out.push(
+          <text key={`x${si}-${ci}-${i}`} transform={`translate(${tp.x} ${tp.y}) rotate(${s.horizontal ? 0 : -90})`} textAnchor="middle">
+            {Math.round(len)}
+          </text>,
+        );
+      }
+    });
+  });
+  return <g className="outer-dims">{out}</g>;
 }
 
 function WallLabels({

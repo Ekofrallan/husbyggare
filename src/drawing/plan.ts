@@ -1,9 +1,9 @@
-// Planritning: väggar, öppningar, rumstexter och måttkedjor på utsidan.
+// Planritning: väggar, öppningar, rumstexter, invändiga rumsmått och måttkedjor på utsidan.
 import { formatArea } from '../editor/format';
 import { isConcrete, isOuterKind } from '../model/types';
 import { shiftedWall } from '../model/wallshift';
 import { foundationPoly, plintPoints } from '../model/foundations';
-import { add, dot, leftNormal, mul } from '../model/geometry';
+import { add, dot, leftNormal, mul, pointInPolygon } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Room } from '../model/rooms';
 import type { Floor, House, Opening, Point, Wall } from '../model/types';
@@ -68,6 +68,7 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
     prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y + P(3.4) }, text: formatArea(r.area), size: 2.5, anchor: 'middle', layer: 'TEXT' });
   }
 
+  prims.push(...roomDimPrims(rooms, P));
   prims.push(...dimensionPrims(floor, rooms, polys, P));
   return { prims, bbox: bboxOf(prims, scale) };
 }
@@ -121,11 +122,59 @@ function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
   return out;
 }
 
-/** Måttkedjor på husets fyra sidor: en kedja med hörn och öppningar, och ett totalmått */
-function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>, P: (n: number) => number): Prim[] {
+/**
+ * Invändiga mått (rumsmått): längden på varje vägg inne i rummet, skriven längs väggen på insidan –
+ * mått mellan färdiga väggytor, i mm.
+ */
+function roomDimPrims(rooms: Room[], P: (n: number) => number): Prim[] {
   const out: Prim[] = [];
+  for (const r of rooms) {
+    if (r.type === 'luftrum' || r.type === 'ute' || r.area < 1.5) continue;
+    const pts = r.inner;
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      if (r.railEdges?.[i]) continue;
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 900) continue;
+      const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // Inåt i rummet (konturen kan gå åt båda hållen)
+      let nn = { x: -u.y, y: u.x };
+      if (!pointInPolygon(add(m, mul(nn, P(3))), pts)) nn = mul(nn, -1);
+      if (!pointInPolygon(add(m, mul(nn, P(3))), pts)) continue;
+      // Texten läses nerifrån eller från höger (som på en ritning)
+      let ang = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+      if (ang > 90) ang -= 180;
+      if (ang <= -90) ang += 180;
+      const vertical = Math.abs(Math.abs(ang) - 90) < 1;
+      if (vertical) ang = -90;
+      const at = add(m, mul(nn, P(vertical ? 1.8 : 2.6)));
+      out.push({ t: 'text', p: at, text: String(Math.round(len)), size: 1.8, anchor: 'middle', rotate: ang, color: '#444', layer: 'MATT' });
+    }
+  }
+  return out;
+}
+
+/** En sida av huset med måttkedja: punkter längs sidan (x eller y) där hörn och öppningar sitter */
+export interface DimSide {
+  horizontal: boolean;
+  /** Husets ytterkant på den här sidan (y för vågräta, x för lodräta) */
+  base: number;
+  /** Utåt: -1 = uppåt/vänster, 1 = nedåt/höger */
+  dir: number;
+  lo: number;
+  hi: number;
+  /** Hörn och öppningskanter längs sidan, sorterade */
+  xs: number[];
+}
+
+/** Måttkedjornas punkter på husets fyra sidor (hörn och öppningar på ytterväggarna) */
+export function outerDimSides(floor: Floor, rooms: Room[], polys: Map<string, Point[]>): DimSide[] {
+  const res: DimSide[] = [];
   const all = [...polys.values()].flat();
-  if (!all.length) return out;
+  if (!all.length) return res;
   const minX = Math.min(...all.map((p) => p.x));
   const maxX = Math.max(...all.map((p) => p.x));
   const minY = Math.min(...all.map((p) => p.y));
@@ -155,10 +204,18 @@ function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>
         marks.push(coord(add(c, mul(u, -o.width / 2))), coord(add(c, mul(u, o.width / 2))));
       }
     }
-    const xs = dedupe(marks.filter((m) => m >= s.lo - 1 && m <= s.hi + 1));
+    res.push({ horizontal: s.horizontal, base: s.base, dir: s.dir, lo: s.lo, hi: s.hi, xs: dedupe(marks.filter((m) => m >= s.lo - 1 && m <= s.hi + 1)) });
+  }
+  return res;
+}
+
+/** Måttkedjor på husets fyra sidor: en kedja med hörn och öppningar, och ett totalmått */
+function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>, P: (n: number) => number): Prim[] {
+  const out: Prim[] = [];
+  for (const s of outerDimSides(floor, rooms, polys)) {
     const line1 = s.base + s.dir * P(9);
     const line2 = s.base + s.dir * P(17);
-    if (xs.length > 2) out.push(...dimChain(xs, line1, s.horizontal, s.base, s.dir, P));
+    if (s.xs.length > 2) out.push(...dimChain(s.xs, line1, s.horizontal, s.base, s.dir, P));
     out.push(...dimChain([s.lo, s.hi], line2, s.horizontal, s.base, s.dir, P));
   }
   return out;

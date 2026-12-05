@@ -8,9 +8,10 @@
 //
 // Husen sparas som data/hus/<id>.json = { id, rev, savedAt, house }.
 // Tidigare versioner läggs i data/historik/<id>/ (de 30 senaste) och borttagna hus i data/papperskorg/.
+// Bilder till egna material sparas i data/bilder/ (namnet är bildens kontrollsumma, så samma bild sparas en gång).
 import { createServer } from 'node:http';
 import { promises as fs, createReadStream } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,10 +22,11 @@ const DIST = path.resolve(process.env.HUSBYGGARE_DIST || path.join(ROOT, 'dist')
 const HOUSES = path.join(DATA, 'hus');
 const HISTORY = path.join(DATA, 'historik');
 const TRASH = path.join(DATA, 'papperskorg');
+const IMAGES = path.join(DATA, 'bilder');
 const KEEP_VERSIONS = 30;
 const MAX_BODY = 50 * 1024 * 1024;
 
-await Promise.all([HOUSES, HISTORY, TRASH].map((d) => fs.mkdir(d, { recursive: true })));
+await Promise.all([HOUSES, HISTORY, TRASH, IMAGES].map((d) => fs.mkdir(d, { recursive: true })));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -104,9 +106,64 @@ function withLock(id, fn) {
   return next;
 }
 
+// Vilka som har ett hus öppet just nu (bara i minnet): hus-id → klient-id → { senast, osparat }
+const presence = new Map();
+const PRESENCE_TTL = 50 * 1000;
+
+function othersOn(id, client) {
+  const m = presence.get(id);
+  if (!m) return { others: 0, dirty: 0 };
+  const now = Date.now();
+  let others = 0;
+  let dirty = 0;
+  for (const [c, p] of m) {
+    if (now - p.last > PRESENCE_TTL) m.delete(c);
+    else if (c !== client) {
+      others++;
+      if (p.dirty) dirty++;
+    }
+  }
+  if (!m.size) presence.delete(id);
+  return { others, dirty };
+}
+
 async function api(req, res, parts) {
   // /api/health
   if (parts[0] === 'health') return send(res, 200, { ok: true });
+  // /api/presence/<id>: "jag har huset öppet" (skickas var 20:e sekund). Svarar med hur många andra som har det öppet.
+  // /api/images: bilder till egna material. POST { dataUrl } → { url }. GET /api/images/<namn>
+  if (parts[0] === 'images') {
+    if (req.method === 'POST' && !parts[1]) {
+      const body = await readBody(req);
+      const m = typeof body.dataUrl === 'string' && body.dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!m) return send(res, 400, { error: 'Inte en bild' });
+      const bytes = Buffer.from(m[2], 'base64');
+      const name = `${createHash('sha1').update(bytes).digest('hex').slice(0, 24)}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+      const file = path.join(IMAGES, name);
+      if (!(await fs.stat(file).catch(() => null))) await fs.writeFile(file, bytes);
+      return send(res, 200, { url: `/api/images/${name}` });
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && parts[1] && /^[a-f0-9]{24}\.(jpg|png|webp)$/.test(parts[1])) {
+      const file = path.join(IMAGES, parts[1]);
+      const st = await fs.stat(file).catch(() => null);
+      if (!st) return send(res, 404, { error: 'Bilden finns inte' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)], 'Content-Length': st.size, 'Cache-Control': 'public, max-age=31536000, immutable' });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(file).pipe(res);
+    }
+    return send(res, 400, { error: 'Fel anrop' });
+  }
+  if (parts[0] === 'presence') {
+    const id = parts[1];
+    if (!id || !validId(id) || req.method !== 'POST') return send(res, 400, { error: 'Fel anrop' });
+    const body = await readBody(req);
+    const client = typeof body.client === 'string' ? body.client.slice(0, 40) : '';
+    if (!client) return send(res, 400, { error: 'Klient saknas' });
+    if (!presence.has(id)) presence.set(id, new Map());
+    if (body.leave) presence.get(id).delete(client);
+    else presence.get(id).set(client, { last: Date.now(), dirty: !!body.dirty });
+    return send(res, 200, othersOn(id, client));
+  }
   if (parts[0] !== 'houses') return send(res, 404, { error: 'Finns inte' });
   const id = parts[1];
 

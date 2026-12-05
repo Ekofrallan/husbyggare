@@ -26,6 +26,9 @@ interface RemoteState {
   available: boolean | null;
   link: Link | null;
   busy: boolean;
+  /** Hur många andra (datorer eller flikar) som har samma hus öppet just nu, och hur många av dem som har osparade ändringar */
+  others: number;
+  othersDirty: number;
 }
 
 const LINK_KEY = 'husbyggare.server.v1';
@@ -39,7 +42,47 @@ function loadLink(): Link | null {
   }
 }
 
-export const useRemote = create<RemoteState>(() => ({ available: null, link: loadLink(), busy: false }));
+export const useRemote = create<RemoteState>(() => ({ available: null, link: loadLink(), busy: false, others: 0, othersDirty: 0 }));
+
+/** Den här flikens id för "vem har huset öppet" */
+const CLIENT = Math.random().toString(36).slice(2, 12);
+let presenceFor: string | null = null;
+
+/** Berätta för servern att vi har huset öppet (och om vi har osparade ändringar). Svaret: hur många andra. */
+async function heartbeat() {
+  const { link, available } = useRemote.getState();
+  if (!available) return;
+  // Bytt hus: säg hej då till det förra
+  if (presenceFor && presenceFor !== link?.id) {
+    void call('POST', `/api/presence/${presenceFor}`, { client: CLIENT, leave: true }).catch(() => {});
+    presenceFor = null;
+  }
+  if (!link || document.visibilityState === 'hidden') {
+    if (!link) useRemote.setState({ others: 0, othersDirty: 0 });
+    return;
+  }
+  presenceFor = link.id;
+  const dirty = isDirty(useStore.getState().house, link);
+  const r = await call<{ others?: number; dirty?: number }>('POST', `/api/presence/${link.id}`, { client: CLIENT, dirty }).catch(() => null);
+  if (r?.status === 200) useRemote.setState({ others: r.data.others ?? 0, othersDirty: r.data.dirty ?? 0 });
+}
+
+function startPresence() {
+  void heartbeat();
+  setInterval(() => void heartbeat(), 20000);
+  // Direkt när man öppnar eller sparar ett annat hus
+  let lastId = useRemote.getState().link?.id;
+  useRemote.subscribe((s) => {
+    if (s.link?.id !== lastId) {
+      lastId = s.link?.id;
+      void heartbeat();
+    }
+  });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void heartbeat());
+  window.addEventListener('pagehide', () => {
+    if (presenceFor) navigator.sendBeacon?.(`/api/presence/${presenceFor}`, new Blob([JSON.stringify({ client: CLIENT, leave: true })], { type: 'application/json' }));
+  });
+}
 
 function setLink(link: Link | null) {
   useRemote.setState({ link });
@@ -80,6 +123,21 @@ export const formatTime = (iso: string) => {
     : d.toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
+/** Ladda upp en bild (data-URL) till servern. Ger bildens adress, eller null om det inte gick. */
+export async function uploadImage(dataUrl: string): Promise<string | null> {
+  if (!useRemote.getState().available || !dataUrl.startsWith('data:')) return null;
+  const r = await call<{ url?: string }>('POST', '/api/images', { dataUrl }).catch(() => null);
+  return r?.status === 200 && r.data.url ? r.data.url : null;
+}
+
+/** Egna material med bilden inbakad i huset flyttas till servern (huset blir mycket mindre) */
+async function imagesToServer(house: House): Promise<House> {
+  const mats = house.materials ?? [];
+  if (!mats.some((m) => m.dataUrl.startsWith('data:'))) return house;
+  const materials = await Promise.all(mats.map(async (m) => (m.dataUrl.startsWith('data:') ? { ...m, dataUrl: (await uploadImage(m.dataUrl)) ?? m.dataUrl } : m)));
+  return { ...house, materials };
+}
+
 /** Hämta ett hus från servern och öppna det */
 export async function openFromServer(id: string) {
   const { status, data } = await call<{ id: string; rev: number; savedAt: string; house: House; error?: string }>('GET', `/api/houses/${id}`);
@@ -117,6 +175,12 @@ export async function saveHouse(asCopy = false) {
   useRemote.setState({ busy: true });
   try {
     let house = useStore.getState().house;
+    // Egna materialbilder sparas som egna filer på servern i stället för inuti huset
+    const moved = await imagesToServer(house);
+    if (moved !== house) {
+      house = moved;
+      useStore.setState({ house });
+    }
     const post = async (h: House) => {
       const res = await call<SaveResult>('POST', '/api/houses', { house: h });
       if (res.status !== 201) throw new Error(res.data.error ?? 'Kunde inte spara.');
@@ -200,6 +264,7 @@ export async function initServer() {
   }
   if (!useRemote.getState().available) return;
   await checkNewer();
+  startPresence();
   let last = Date.now();
   window.addEventListener('focus', () => {
     if (Date.now() - last < 5000) return;

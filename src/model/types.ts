@@ -37,6 +37,8 @@ export interface Wall {
   bearing: boolean;
   /** Innervägg av betong (gjuten eller prefab) i stället för regelvägg – t.ex. i källaren */
   concrete?: boolean;
+  /** Egen färg/material på väggens sidor (vänster/höger sett från a mot b) i stället för rummets väggfärg */
+  paint?: { left?: string; right?: string };
 }
 
 /** Tjocklek för en betonginnervägg */
@@ -156,7 +158,10 @@ export interface CustomMaterial {
   category: MatCategory;
   /** Hur stor yta bilden motsvarar (mm, kvadratisk) */
   tile: number;
-  /** Bilden som data-URL (JPEG, beskuren till kvadrat) */
+  /**
+   * Bilden (JPEG, beskuren till kvadrat): en adress på servern (/api/images/…) eller, utan server,
+   * själva bilden som data-URL
+   */
   dataUrl: string;
   /** Medelfärg (för ikoner och snabb visning) */
   color: string;

@@ -1078,3 +1078,46 @@ input.price.own {
 .add-extra {
   margin-right: 8px;
 }
+
+/* Måttkedjor utanför huset i ritytan */
+.outer-dims line {
+  stroke: #5b6470;
+  stroke-width: 1;
+}
+.outer-dims line.ext {
+  stroke: #9aa1aa;
+  stroke-width: 0.8;
+}
+.outer-dims line.tick {
+  stroke: #2b3036;
+  stroke-width: 1.5;
+}
+.outer-dims text {
+  font-size: 11px;
+  fill: #3a414a;
+  pointer-events: none;
+}
+.dims-toggle {
+  position: absolute;
+  top: 16px;
+  right: 66px;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.dims-toggle.active {
+  background: #e3ecf7;
+  border-color: #8fb0d8;
+}
+
+/* Varning: samma hus öppet på en annan dator */
+.presence-warn {
+  align-self: center;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #fff3cd;
+  border: 1px solid #e0c36a;
+  color: #6b5200;
+  white-space: nowrap;
+  cursor: help;
+}

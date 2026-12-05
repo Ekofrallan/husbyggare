@@ -46,6 +46,8 @@ export function Toolbar() {
   const server = useRemote((r) => r.available);
   const link = useRemote((r) => r.link);
   const busy = useRemote((r) => r.busy);
+  const others = useRemote((r) => r.others);
+  const othersDirty = useRemote((r) => r.othersDirty);
   const house = useStore((x) => x.house);
   const dirty = useMemo(() => isDirty(house, link), [house, link]);
 
@@ -173,6 +175,18 @@ export function Toolbar() {
             <button onClick={() => fileRef.current?.click()}>Öppna…</button>
             <button onClick={() => saveHouseToFile(s().house)}>Spara fil</button>
           </>
+        )}
+        {server && link && others > 0 && (
+          <span
+            className="presence-warn"
+            title={
+              'Samma hus är öppet på en annan dator eller i en annan flik just nu. Ändrar ni båda samtidigt får den som sparar sist ' +
+              'välja mellan att skriva över eller spara en kopia. Prata ihop er, eller låt en i taget rita.'
+            }
+          >
+            ⚠ Öppet på {others === 1 ? 'en annan dator' : `${others} andra datorer`}
+            {othersDirty > 0 ? ' – med osparade ändringar' : ''}
+          </span>
         )}
         {archiveOpen && <OpenDialog onClose={() => setArchiveOpen(false)} />}
         <button onClick={() => setResultOpen(true)} title="Materiallista, kostnadskalkyl, tidslinje, varningar och checklista för bygglov">

@@ -61,10 +61,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 - [ ] **Flytta nocken i sidled**, så att takets "mitt" kan anpassas, till exempel med ett mått eller genom att dra
       i nocken. Taket blir då osymmetriskt, med ett kortare och ett längre takfall.
 
-### Noterat under arbetet
-- [ ] Egna material (bilder) borde sparas på servern i stället för i webbläsaren, där utrymmet tar slut.
-- [ ] Varna när två personer har samma hus öppet samtidigt (i dag frågar appen först när man sparar).
-
 ## Kvarvarande faser
 
 ### Fas 6 – Resultat
@@ -72,14 +68,10 @@ Klar (se PLAN.md). Idéer framåt:
 - [ ] Tidslinjen: kunna flytta faser och sätta ett startdatum, och visa egen insats separat.
 
 ## Mindre förbättringar som noterats tidigare
-- [ ] Snygga hörn vid sneda väggar (geringsfogar).
-- [ ] Måttkedjor på ytterkanten, som på en arkitektritning.
 - [ ] Sektion genom huset på ritningarna.
-- [ ] Invändiga mått (rumsmått) på ritningarna.
 - [ ] Spiraltrappor.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
 - [ ] Bjälkar åt olika håll i olika delar av ett L-format hus.
 - [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
-- [ ] Måla en enskild vägg (i dag gäller väggmaterialet hela rummet).
 - [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna.
