@@ -218,3 +218,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Varning i verktygsraden när samma hus är öppet på en annan dator eller flik (servern håller reda på vilka som har huset öppet, `/api/presence`), och om de har osparade ändringar
 - [x] Bilder till egna material sparas som filer på servern (`data/bilder/`, `/api/images`) i stället för inuti huset – huset och webbläsarens utrymme blir mycket mindre. Gamla inbakade bilder flyttas vid nästa sparning. "Spara fil" bakar in bilderna igen så att filen fungerar utan servern
 - [x] Snygga hörn vid sneda väggar i 3D: där två väggar möts i en vinkel som inte är rät slutar väggarna i hörnet och en gerad hörnbit fyller ut (med rätt färg på varje sida)
+
+### Tidslinjen (2026-12-05)
+- [x] Startdatum för projektet (`house.schedule.start`): tidslinjen visar månader, varje fas får datum och sammanfattningen visar ungefärlig byggstart och inflyttning
+- [x] Ändra en fas (`house.schedule.phases`): egen längd och väntetid före (semester, leveranstid) – faserna efter flyttas med. Återställ per fas eller alla
+- [x] Egen insats per fas: "Vi gör det själva" räknar fasen som 2,5 gånger så lång, visas orange och summeras separat. Datum och egen insats följer med i utskriften

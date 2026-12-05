@@ -3,7 +3,7 @@
 import type { House } from '../model/types';
 import { CHECK_PHASES, checklistFor, type Warning } from './checks';
 import { kr, krRound, type CostSummary } from './prices';
-import type { Phase } from './schedule';
+import { fmtDate, weekDate, type Phase } from './schedule';
 
 const csvCell = (v: string | number) => {
   const s = typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : v;
@@ -71,7 +71,7 @@ ${cost.bySection.map((s) => `<tr><td>${esc(s.title)}</td><td class="n">${kr(s.ma
 <h2>Byggordning och tidslinje</h2>
 <table>${phases
     .map(
-      (p) => `<tr><td style="width:38%"><b>${esc(p.name)}</b><br><small>${esc(p.detail)}</small></td><td class="n">${num(p.weeks)} v</td>
+      (p) => `<tr><td style="width:38%"><b>${esc(p.name)}</b>${p.own ? ' <small>(egen insats)</small>' : ''}<br><small>${house.schedule?.start ? `${fmtDate(weekDate(house.schedule.start, p.start))} – ${fmtDate(weekDate(house.schedule.start, p.start + p.weeks))}. ` : ''}${esc(p.detail)}</small></td><td class="n">${num(p.weeks)} v</td>
 <td style="width:40%"><div class="bar"><i class="${p.pre ? 'pre' : ''}" style="left:${(p.start / total) * 100}%;width:${(p.weeks / total) * 100}%"></i></div></td></tr>`,
     )
     .join('')}</table>

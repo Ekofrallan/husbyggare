@@ -275,6 +275,22 @@ export interface CostSettings {
   extra?: CostExtra[];
 }
 
+/** Tidslinjen: startdatum och egna ändringar per fas */
+export interface ScheduleSettings {
+  /** När projektet börjar (projekteringen), "ÅÅÅÅ-MM-DD" */
+  start?: string;
+  phases?: Record<string, PhaseOverride>;
+}
+
+export interface PhaseOverride {
+  /** Egen längd i veckor (i stället för den uträknade) */
+  weeks?: number;
+  /** Väntetid i veckor innan fasen börjar (t.ex. semester, leveranstid) */
+  delay?: number;
+  /** Vi gör den här fasen själva (egen insats) */
+  own?: boolean;
+}
+
 /** En egen rad i kostnadskalkylen: ett fast belopp i kronor inkl. moms */
 export interface CostExtra {
   id: Id;
@@ -312,4 +328,6 @@ export interface House {
   north?: number;
   /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
   checklist?: Record<string, boolean>;
+  /** Egna val för tidslinjen */
+  schedule?: ScheduleSettings;
 }

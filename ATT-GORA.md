@@ -65,7 +65,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 
 ### Fas 6 – Resultat
 Klar (se PLAN.md). Idéer framåt:
-- [ ] Tidslinjen: kunna flytta faser och sätta ett startdatum, och visa egen insats separat.
 
 ## Mindre förbättringar som noterats tidigare
 - [ ] Sektion genom huset på ritningarna.

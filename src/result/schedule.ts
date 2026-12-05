@@ -4,7 +4,7 @@ import type { LayerId, LayerResult } from '../construction/types';
 import { polygonArea } from '../model/geometry';
 import { sortedFloors } from '../model/levels';
 import { buildingFootprint } from '../model/rooms';
-import type { House } from '../model/types';
+import type { House, PhaseOverride } from '../model/types';
 import type { ResultLine } from './lines';
 
 export interface Phase {
@@ -18,7 +18,26 @@ export interface Phase {
   detail: string;
   /** Arbetsordningen från bygglagren som hör till fasen */
   steps: { layer: string; items: string[] }[];
+  /** Den uträknade längden för en byggfirma (veckor) – innan egna ändringar */
+  auto: number;
+  /** Väntetid före fasen (veckor) */
+  delay: number;
+  /** Egen insats: vi gör fasen själva */
+  own: boolean;
+  /** Längden är ändrad för hand */
+  custom: boolean;
 }
+
+/** Egen insats tar ungefär så här mycket längre tid (kvällar och helger, ovana) */
+export const OWN_FACTOR = 2.5;
+
+/** Datum för en tidpunkt i veckor efter projektstarten */
+export function weekDate(start: string, weeks: number): Date {
+  const d = new Date(start + 'T12:00:00');
+  d.setDate(d.getDate() + Math.round(weeks * 7));
+  return d;
+}
+export const fmtDate = (d: Date) => d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const qtyOf = (lines: ResultLine[], re: RegExp) => lines.filter((l) => re.test(l.item)).reduce((s, l) => s + l.qty, 0);
 /** Arbetsdagar → veckor (5 dagar/vecka), avrundat till halva veckor, minst en halv */
@@ -38,9 +57,16 @@ export function buildSchedule(house: House, layers: Record<LayerId, LayerResult>
 
   const phases: Phase[] = [];
   let t = 0;
-  const push = (p: Omit<Phase, 'start'>, start = t) => {
-    phases.push({ ...p, start });
-    t = Math.max(t, start + p.weeks);
+  // Egna ändringar: längd, väntetid före och egen insats
+  const ov = (id: string): PhaseOverride => house.schedule?.phases?.[id] ?? {};
+  const push = (p: Omit<Phase, 'start' | 'auto' | 'delay' | 'own' | 'custom'>, start0 = t) => {
+    const o = ov(p.id);
+    const own = !!o.own && !p.pre;
+    const weeks = o.weeks ?? (own ? Math.round(p.weeks * OWN_FACTOR * 2) / 2 : p.weeks);
+    const delay = Math.max(0, o.delay ?? 0);
+    const start = start0 + delay;
+    phases.push({ ...p, weeks, start, auto: p.weeks, delay, own, custom: o.weeks !== undefined });
+    t = Math.max(t, start + weeks);
     return start;
   };
   push({ id: 'projektering', name: 'Projektering', weeks: 6, pre: true, detail: 'Bygglovsritningar, nybyggnadskarta, konstruktör, energiberäkning och val av leverantörer.', steps: [] });

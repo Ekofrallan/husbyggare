@@ -8,8 +8,8 @@ import { allWarnings, CHECK_PHASES, checklistFor } from '../result/checks';
 import { downloadText, printHtml, resultCsv, resultHtml } from '../result/export';
 import { livingArea, resultLines } from '../result/lines';
 import { costSummary, defaultPrice, DEFAULT_MARGIN, kr, krRound, priceKey, type CostRow } from '../result/prices';
-import { buildSchedule } from '../result/schedule';
-import type { House, PriceOverride } from '../model/types';
+import { buildSchedule, fmtDate, OWN_FACTOR, weekDate } from '../result/schedule';
+import type { House, PhaseOverride, PriceOverride } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
 
@@ -178,7 +178,7 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
           ) : tab === 'material' ? (
             <MaterialTab cost={cost} />
           ) : tab === 'tid' ? (
-            <TimeTab phases={schedule.phases} total={schedule.totalWeeks} buildWeeks={schedule.buildWeeks} />
+            <TimeTab phases={schedule.phases} total={schedule.totalWeeks} buildWeeks={schedule.buildWeeks} house={house} />
           ) : tab === 'varningar' ? (
             <div className="result-warnings">
               {warnings.length === 0 && <p className="note">Inga varningar – bra jobbat!</p>}
@@ -342,21 +342,81 @@ function MaterialGroup({ group, rows }: { group: string; rows: CostRow[] }) {
   );
 }
 
-function TimeTab({ phases, total, buildWeeks }: { phases: ReturnType<typeof buildSchedule>['phases']; total: number; buildWeeks: number }) {
-  const ticks = [];
-  for (let w = 0; w <= total; w += total > 60 ? 8 : 4) ticks.push(w);
+const setSchedule = (fn: (s: NonNullable<House['schedule']>) => NonNullable<House['schedule']>) =>
+  useStore.getState().applyHouse((h) => ({ ...h, schedule: fn({ ...h.schedule }) }));
+
+/** Ändra en fas i tidslinjen (tomt = tillbaka till det uträknade) */
+const setPhase = (id: string, patch: Partial<PhaseOverride>) =>
+  setSchedule((s) => {
+    const phases = { ...s.phases };
+    const p = { ...phases[id], ...patch };
+    (Object.keys(p) as (keyof PhaseOverride)[]).forEach((k) => (p[k] === undefined || p[k] === false || p[k] === 0) && k !== 'weeks' && delete p[k]);
+    if (p.weeks === undefined) delete p.weeks;
+    if (Object.keys(p).length) phases[id] = p;
+    else delete phases[id];
+    return { ...s, phases: Object.keys(phases).length ? phases : undefined };
+  });
+
+function TimeTab({ phases, total, buildWeeks, house }: { phases: ReturnType<typeof buildSchedule>['phases']; total: number; buildWeeks: number; house: House }) {
+  const start = house.schedule?.start;
+  const ticks: { w: number; label: string }[] = [];
+  if (start) {
+    // En markering per kvartal (eller per månad för korta projekt)
+    const step = total > 70 ? 3 : 1;
+    const d = new Date(start + 'T12:00:00');
+    d.setDate(1);
+    const end = weekDate(start, total);
+    while (d <= end) {
+      const w = (d.getTime() - new Date(start + 'T12:00:00').getTime()) / (7 * 864e5);
+      if (w >= 0) ticks.push({ w, label: d.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' }) });
+      d.setMonth(d.getMonth() + step);
+    }
+  } else for (let w = 0; w <= total; w += total > 60 ? 8 : 4) ticks.push({ w, label: `v ${w}` });
+  const own = phases.filter((p) => p.own);
+  const buildStart = phases.find((p) => !p.pre)?.start ?? 0;
+  const changed = Object.keys(house.schedule?.phases ?? {}).length;
   return (
     <>
+      <div className="result-options">
+        <label className="field">
+          <span>Projektet startar (projekteringen)</span>
+          <input
+            type="date"
+            value={start ?? ''}
+            onChange={(e) => setSchedule((s) => ({ ...s, start: e.target.value || undefined }))}
+          />
+        </label>
+        {changed > 0 && (
+          <button onClick={() => confirm(`Ta bort era ändringar i ${changed} faser och gå tillbaka till de uträknade tiderna?`) && setSchedule((s) => ({ ...s, phases: undefined }))}>
+            Återställ faserna ({changed} ändrade)
+          </button>
+        )}
+      </div>
       <p className="note">
         Ungefärlig ordning och tid för en byggfirma med 2–3 personer på plats: ca {fmt(buildWeeks)} veckor från startbesked till slutbesked
-        ({fmt(total)} veckor med projektering och bygglov). Bygger ni själva på kvällar och helger tar det ofta 2–4 gånger så lång tid.
-        Leveranstider (fönster, takstolar, kök) och väder kan förskjuta.
+        ({fmt(total)} veckor med projektering och bygglov).
+        {start && (
+          <>
+            {' '}
+            Byggstart ca <b>{fmtDate(weekDate(start, buildStart))}</b>, inflyttning (slutbesked) ca <b>{fmtDate(weekDate(start, total))}</b>.
+          </>
+        )}{' '}
+        Klicka på en fas för att ändra längden, lägga in väntetid före (semester, leveranstid) eller markera att ni gör den själva – egen
+        insats räknas som {String(OWN_FACTOR).replace('.', ',')} gånger så lång tid (kvällar och helger). Leveranstider och väder kan förskjuta.
+        {own.length > 0 && (
+          <>
+            {' '}
+            <b>
+              Egen insats: {own.length} faser, ca {fmt(own.reduce((s, p) => s + p.weeks, 0))} veckor.
+            </b>
+          </>
+        )}
       </p>
       <div className="gantt">
         <div className="gantt-scale">
-          {ticks.map((w) => (
-            <span key={w} style={{ left: `${(w / total) * 100}%` }}>
-              v {w}
+          {ticks.map((t) => (
+            <span key={t.w} style={{ left: `${(t.w / total) * 100}%` }}>
+              {t.label}
             </span>
           ))}
         </div>
@@ -364,14 +424,39 @@ function TimeTab({ phases, total, buildWeeks }: { phases: ReturnType<typeof buil
           <details key={p.id} className="gantt-row">
             <summary>
               <span className="gantt-name">
-                <b>{p.name}</b>
-                <small>{fmt(p.weeks)} v</small>
+                <b>
+                  {p.name}
+                  {p.own && <em className="own-tag"> egen insats</em>}
+                </b>
+                <small>
+                  {p.delay > 0 && `+${fmt(p.delay)} v väntan · `}
+                  {fmt(p.weeks)} v{p.custom || p.own ? '*' : ''}
+                </small>
               </span>
               <span className="gantt-track">
-                <i className={p.pre ? 'pre' : ''} style={{ left: `${(p.start / total) * 100}%`, width: `${(p.weeks / total) * 100}%` }} />
+                {p.delay > 0 && <i className="wait" style={{ left: `${((p.start - p.delay) / total) * 100}%`, width: `${(p.delay / total) * 100}%` }} />}
+                <i className={p.pre ? 'pre' : p.own ? 'own' : ''} style={{ left: `${(p.start / total) * 100}%`, width: `${(p.weeks / total) * 100}%` }} />
               </span>
             </summary>
+            {start && (
+              <p className="note">
+                {fmtDate(weekDate(start, p.start))} – {fmtDate(weekDate(start, p.start + p.weeks))}
+              </p>
+            )}
             <p className="note">{p.detail}</p>
+            <div className="phase-edit">
+              <NumberField label="Längd" value={p.weeks} unit="veckor" min={0.5} decimals={1} onCommit={(v) => setPhase(p.id, { weeks: v === p.auto && !p.own ? undefined : v })} />
+              <NumberField label="Väntetid före" value={p.delay} unit="veckor" min={0} decimals={1} onCommit={(v) => setPhase(p.id, { delay: v })} />
+              {!p.pre && (
+                <label className="check">
+                  <input type="checkbox" checked={p.own} onChange={(e) => setPhase(p.id, { own: e.target.checked, weeks: undefined })} />
+                  Vi gör det själva (egen insats)
+                </label>
+              )}
+              {(p.custom || p.delay > 0 || p.own) && (
+                <button onClick={() => setPhase(p.id, { weeks: undefined, delay: undefined, own: undefined })}>Återställ ({fmt(p.auto)} v)</button>
+              )}
+            </div>
             {p.steps.map((s) => (
               <div key={s.layer}>
                 <h4>{s.layer}</h4>

@@ -1121,3 +1121,27 @@ input.price.own {
   white-space: nowrap;
   cursor: help;
 }
+
+/* Tidslinjen: egen insats, väntetid och fältet för att ändra en fas */
+.gantt-track i.own {
+  background: #d08a3c;
+}
+.gantt-track i.wait {
+  background: repeating-linear-gradient(45deg, #e4ded2, #e4ded2 4px, #f6f3ec 4px, #f6f3ec 8px);
+}
+.own-tag {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: #a5641f;
+}
+.phase-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin: 6px 0 10px;
+}
+.phase-edit .field {
+  width: 180px;
+}
