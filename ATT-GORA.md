@@ -64,7 +64,7 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 ## Kvarvarande faser
 
 ### Fas 6 – Resultat
-Klar (se PLAN.md). Idéer framåt:
+Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
 - [ ] Sektion genom huset på ritningarna.
