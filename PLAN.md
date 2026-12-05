@@ -205,3 +205,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Oisolerade ytterväggar längs husets ytterkontur ligger med utsidan i liv med ytterväggarnas utsida (sidoförskjutning i `wallshift.ts`), så fasaden inte får ett hack där de möts. Gäller 2D, 3D, stomme och grundens kontur
 - [x] Infälld skjutdörr (pocket): stommen får en skjutdörrskassett bredvid öppningen och avväxlingen går över både öppning och kassett. Streckad linje i 2D visar var dörrbladet går in. Varningar när väggen är för tunn, för kort, av betong, eller när en vägg, dörr eller ett fönster ligger i vägen. Automatiska eluttag och brytare hamnar inte där
 - [x] Rumsetiketten hamnar inte ovanpå en trappa: den flyttas till den fria del av rummet som ligger längst från väggar och trappor
+
+### Uppvärmt garage, norr och egna kalkylrader (2026-12-05)
+- [x] Rumstypen Garage (uppvärmt): ligger på husets isolerade platta, räknas i Atemp och energiberäkningen men inte i boytan, får värme, frånluft (10 l/s) och fler eluttag. Garagegolv (målad betong) i materiallistan. Varning om garaget har oisolerade väggar eller öppna sidor
+- [x] Välja var norr är (`house.north`, `src/model/north.ts`): reglage i husets panel, kompassnål i ritytans hörn, solen i 3D vrids med, norrpilen på planritningarna vrids (utan "antaget") och fasadritningarna får rätt väderstreck i namnet (även nordost, sydväst osv.)
+- [x] Egna rader i kostnadskalkylen (`house.cost.extra`): namn och fast belopp, t.ex. tomt eller offerter. Räknas in i totalen men inte i osäkerhetsmarginalen eller priset per m² boyta, och följer med i Excel-exporten

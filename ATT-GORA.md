@@ -26,9 +26,6 @@ flyttas in i `PLAN.md`.
       Zongränsen kan ritas som en osynlig linje (en "väggtyp" som inte syns i 3D) eller som ett område i rummet.
       Varje zon får sin egen typ, area, golv och sina egna regler för el, VA och ventilation, till exempel frånluft
       i köksdelen. Rummet syns fortfarande som ett och samma, utan vägg.
-- [ ] **Rumstypen Garage (uppvärmt).** Den ska kunna vara ett eget rum eller en zon, ha värme, räknas in i
-      klimatskalet och Atemp och ligga på husets isolerade platta, till skillnad från den ouppvärmda
-      Carport/garage.
 
 ### Trappor
 I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
@@ -72,7 +69,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 
 ### Fas 6 – Resultat
 Klar (se PLAN.md). Idéer framåt:
-- [ ] Egna rader i kostnadskalkylen (t.ex. tomt, offerter som inte passar någon rad).
 - [ ] Tidslinjen: kunna flytta faser och sätta ett startdatum, och visa egen insats separat.
 
 ## Mindre förbättringar som noterats tidigare
@@ -80,7 +76,6 @@ Klar (se PLAN.md). Idéer framåt:
 - [ ] Måttkedjor på ytterkanten, som på en arkitektritning.
 - [ ] Sektion genom huset på ritningarna.
 - [ ] Invändiga mått (rumsmått) på ritningarna.
-- [ ] Välja var norr är.
 - [ ] Spiraltrappor.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.

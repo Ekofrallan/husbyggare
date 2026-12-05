@@ -31,6 +31,7 @@ import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
 import { shiftedWall } from '../model/wallshift';
+import { northDeg } from '../model/north';
 import { addFoundation, deleteFoundation, foundationInfo, foundationPoly, hitFoundation, plintPoints, updateFoundation } from '../model/foundations';
 
 /** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
@@ -1230,6 +1231,21 @@ export function PlanEditor() {
         )}
         {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
       </svg>
+
+      <div
+        className="compass"
+        title={`Norr – ändras under "Var är norr?" i panelen till höger (${northDeg(house)}°)`}
+      >
+        <svg viewBox="-22 -22 44 44" width={48} height={48}>
+          <circle r={20} fill="rgba(255,255,255,0.9)" stroke="#9aa1aa" strokeWidth={1} />
+          <g transform={`rotate(${northDeg(house)})`}>
+            <polygon points="0,-9 4,8 0,5 -4,8" fill="#2b3036" />
+            <text y={-11} textAnchor="middle" fontSize={9} fontWeight={700} fill="#2b3036">
+              N
+            </text>
+          </g>
+        </svg>
+      </div>
 
       {floor.walls.length === 0 && tool === 'select' && (
         <div className="empty-hint">

@@ -3,7 +3,8 @@ import { formatArea } from '../editor/format';
 import { detectRooms } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
 import type { House } from '../model/types';
-import { buildElevation, SIDES } from './elevations';
+import { buildElevation, sideLabel, SIDES } from './elevations';
+import { northDeg, rotateCW } from '../model/north';
 import { buildPlanDrawing } from './plan';
 import { LW, type Drawing, type Prim } from './primitives';
 
@@ -81,7 +82,7 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
       views: [{ drawing: plan, scale: planScale, x: area.x + (area.w - pw) / 2, y: area.y + (area.h - ph) / 2 }],
       overlay: [
         ...titleBlock(w, h, house.name, `Planritning – ${floor.name}`, planScale, opt, extra),
-        ...northArrow(area.x + area.w - 12, area.y + 14),
+        ...northArrow(area.x + area.w - 12, area.y + 14, house),
         ...scaleBar(area.x + 2, area.y + area.h - 4, planScale),
       ],
     });
@@ -103,14 +104,14 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
     }
   }
   const views: SheetView[] = [];
-  const elOverlay: Prim[] = [...titleBlock(w, h, house.name, 'Fasader', elScale, opt, ['Planens uppåt antas vara norr'])];
+  const elOverlay: Prim[] = [...titleBlock(w, h, house.name, 'Fasader', elScale, opt, house.north === undefined ? ['Planens uppåt antas vara norr'] : [])];
   elevs.forEach((d, i) => {
     const cx = area.x + (i % 2) * cellW;
     const cy = area.y + Math.floor(i / 2) * cellH;
     const dw = (d.bbox.maxX - d.bbox.minX) / elScale;
     const dh = (d.bbox.maxY - d.bbox.minY) / elScale;
     views.push({ drawing: d, scale: elScale, x: cx + (cellW - dw) / 2, y: cy + (cellH - 8 - dh) / 2 });
-    elOverlay.push({ t: 'text', p: { x: cx + cellW / 2, y: cy + cellH - 3 }, text: SIDES[i].label, size: 3.5, bold: true, anchor: 'middle', layer: 'TEXT' });
+    elOverlay.push({ t: 'text', p: { x: cx + cellW / 2, y: cy + cellH - 3 }, text: sideLabel(house, SIDES[i].id), size: 3.5, bold: true, anchor: 'middle', layer: 'TEXT' });
   });
   sheets.push({ w, h, paper: opt.paper, title: 'Fasader', views, overlay: elOverlay });
 
@@ -165,12 +166,18 @@ function titleBlock(w: number, h: number, houseName: string, title: string, scal
   return out;
 }
 
-function northArrow(x: number, y: number): Prim[] {
-  return [
-    { t: 'poly', pts: [{ x, y: y - 8 }, { x: x + 3.5, y: y + 4 }, { x, y: y + 1.5 }, { x: x - 3.5, y: y + 4 }], closed: true, fill: '#000', layer: 'TEXT' },
-    { t: 'text', p: { x, y: y - 10 }, text: 'N', size: 4, bold: true, anchor: 'middle', layer: 'TEXT' },
-    { t: 'text', p: { x, y: y + 8.5 }, text: '(antaget)', size: 2, anchor: 'middle', color: '#555', layer: 'TEXT' },
+function northArrow(x: number, y: number, house: House): Prim[] {
+  const deg = northDeg(house);
+  const P = (dx: number, dy: number) => {
+    const r = rotateCW({ x: dx, y: dy }, deg);
+    return { x: x + r.x, y: y + r.y };
+  };
+  const out: Prim[] = [
+    { t: 'poly', pts: [P(0, -8), P(3.5, 4), P(0, 1.5), P(-3.5, 4)], closed: true, fill: '#000', layer: 'TEXT' },
+    { t: 'text', p: { x: P(0, -11).x, y: P(0, -11).y + 1.4 }, text: 'N', size: 4, bold: true, anchor: 'middle', layer: 'TEXT' },
   ];
+  if (house.north === undefined) out.push({ t: 'text', p: { x, y: y + 9.5 }, text: '(antaget)', size: 2, anchor: 'middle', color: '#555', layer: 'TEXT' });
+  return out;
 }
 
 function scaleBar(x: number, y: number, scale: number): Prim[] {

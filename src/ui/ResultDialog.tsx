@@ -1,6 +1,8 @@
 // Fas 6 – Resultat: materiallista, kostnadskalkyl, byggordning och tidslinje, samlade varningar och
 // checklista för bygglov, startbesked och kontrollplan – allt på ett ställe.
 import { useEffect, useMemo, useState } from 'react';
+import type { CostExtra } from '../model/types';
+import { newId } from '../model/ops';
 import { computeConstruction } from '../construction';
 import { allWarnings, CHECK_PHASES, checklistFor } from '../result/checks';
 import { downloadText, printHtml, resultCsv, resultHtml } from '../result/export';
@@ -16,6 +18,39 @@ type Tab = 'kostnad' | 'material' | 'tid' | 'varningar' | 'checklista';
 const fmt = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
 const setCost = (fn: (c: NonNullable<House['cost']>) => NonNullable<House['cost']>) =>
   useStore.getState().applyHouse((h) => ({ ...h, cost: fn({ ...h.cost }) }));
+
+/** En egen rad i kostnadskalkylen: namn och belopp som går att ändra, och en knapp för att ta bort den */
+function ExtraRow({ x }: { x: CostExtra }) {
+  const [name, setName] = useState(x.name);
+  useEffect(() => setName(x.name), [x.name]);
+  const update = (patch: Partial<CostExtra>) => setCost((c) => ({ ...c, extra: (c.extra ?? []).map((e) => (e.id === x.id ? { ...e, ...patch } : e)) }));
+  return (
+    <tr className="extra-row">
+      <td colSpan={3}>
+        <input
+          className="extra-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => name.trim() !== x.name && update({ name: name.trim() || 'Egen rad' })}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        />
+      </td>
+      <td className="num">
+        <PriceInput value={x.amount} def={x.amount} onCommit={(v) => update({ amount: v })} />
+      </td>
+      <td className="num">
+        {kr(x.amount)}{' '}
+        <button
+          className="link"
+          title="Ta bort raden"
+          onClick={() => setCost((c) => ({ ...c, extra: (c.extra ?? []).filter((e) => e.id !== x.id) }))}
+        >
+          ✕
+        </button>
+      </td>
+    </tr>
+  );
+}
 
 /** Litet prisfält i tabellen: sparar när man lämnar fältet eller trycker Enter */
 function PriceInput({ value, def, onCommit, disabled }: { value: number; def: number; onCommit: (v: number) => void; disabled?: boolean }) {
@@ -118,8 +153,8 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
             </b>
           </div>
           <div>
-            <small>Per m² boyta ({fmt(area)} m²)</small>
-            <b>{area > 0 ? kr(cost.total / area) : '–'}</b>
+            <small>Per m² boyta ({fmt(area)} m²{cost.own ? ', utan egna rader' : ''})</small>
+            <b>{area > 0 ? kr((cost.total - cost.own) / area) : '–'}</b>
           </div>
           <div>
             <small>Byggtid (efter startbesked)</small>
@@ -225,6 +260,26 @@ function CostTab({ cost, house }: { cost: ReturnType<typeof costSummary>; house:
             </tbody>
           );
         })}
+        <tbody>
+          <tr className="grp">
+            <td colSpan={4}>Egna rader – t.ex. tomt, offerter eller annat som inte finns ovan</td>
+            <td className="num">{kr(cost.own)}</td>
+          </tr>
+          {cost.extra.map((x) => (
+            <ExtraRow key={x.id} x={x} />
+          ))}
+          <tr>
+            <td colSpan={5}>
+              <button
+                className="add-extra"
+                onClick={() => setCost((c) => ({ ...c, extra: [...(c.extra ?? []), { id: newId('k'), name: 'Egen rad', amount: 0 }] }))}
+              >
+                + Lägg till egen rad
+              </button>
+              <small> Ett fast belopp inkl. moms. Räknas in i totalen men inte i osäkerhetsmarginalen.</small>
+            </td>
+          </tr>
+        </tbody>
         <tfoot>
           <tr className="tot">
             <td colSpan={2}>Totalt</td>

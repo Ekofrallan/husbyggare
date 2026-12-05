@@ -53,6 +53,7 @@ export const ROOM_TYPES: { id: RoomType; label: string; color: string }[] = [
   { id: 'kontor', label: 'Kontor', color: '#e3ecd6' },
   { id: 'uterum', label: 'Uterum (ouppvärmt)', color: '#e2eedb' },
   { id: 'luftrum', label: 'Luftrum (inget golv, öppet ner)', color: '#ffffff' },
+  { id: 'garage', label: 'Garage (uppvärmt)', color: '#d6d9dd' },
   { id: 'carport', label: 'Carport / garage (ouppvärmt)', color: '#dedbd4' },
   { id: 'ute', label: 'Innergård / ute', color: '#c4d4ad' },
   { id: 'ovrigt', label: 'Rum', color: '#efece6' },

@@ -71,6 +71,8 @@ function outletCount(type: RoomType, area: number): number {
       return 1;
     case 'carport':
       return 2; // t.ex. motorvärmare/laddning och ett allmänt uttag
+    case 'garage':
+      return Math.max(3, Math.ceil(area / 10)); // arbetsbänk, laddning och allmänna uttag
     default:
       return 0; // badrum, wc, tvätt: egna regler
   }

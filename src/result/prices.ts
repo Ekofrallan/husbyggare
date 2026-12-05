@@ -1,7 +1,7 @@
 // À-priser för kostnadskalkylen. Ungefärliga svenska priser 2026 i kronor per enhet INKL. moms,
 // tänkta som en första uppskattning för ett småhus – inte offerter. Material och arbete hålls isär så att
 // man ser vad man sparar på egen insats. Egna priser sparas i husfilen (house.cost.prices).
-import type { House, PriceOverride } from '../model/types';
+import type { House, PriceOverride, CostExtra } from '../model/types';
 import type { ResultLine } from './lines';
 
 export interface Price {
@@ -15,6 +15,7 @@ type Rule = [RegExp, number, number, string?];
 // Ordningen spelar roll: första regeln som passar gäller (mer specifika först).
 const RULES: Rule[] = [
   // Namn som annars skulle fångas av en bredare regel
+  [/Garagegolv/i, 250, 300, 'm²'],
   [/Kabel 5G/i, 30, 30],
   [/Kilrännor/i, 3000, 4000],
   [/Lösull/i, 450, 250, 'm³'],
@@ -233,6 +234,9 @@ export interface CostSummary {
   low: number;
   high: number;
   unknown: number;
+  /** Egna rader (fasta belopp) och deras summa – ingår i total */
+  extra: CostExtra[];
+  own: number;
 }
 
 /** Kostnadskalkyl för alla rader */
@@ -254,7 +258,11 @@ export function costSummary(house: House, lines: ResultLine[]): CostSummary {
   }
   const mat = rows.reduce((s, r) => s + r.mat, 0);
   const arb = rows.reduce((s, r) => s + r.arb, 0);
-  const total = mat + arb;
+  // Egna rader är fasta belopp (t.ex. tomt eller offert): de räknas in i totalen men inte i osäkerhetsmarginalen
+  const extra = house.cost?.extra ?? [];
+  const own = extra.reduce((s, x) => s + (x.amount || 0), 0);
+  if (extra.length) sec.set('egna', { section: 'egna', title: 'Egna rader', mat: 0, arb: 0, sum: own });
+  const total = mat + arb + own;
   const margin = costMargin(house);
   return {
     rows,
@@ -263,9 +271,11 @@ export function costSummary(house: House, lines: ResultLine[]): CostSummary {
     arb,
     total,
     margin,
-    low: total * (1 - margin / 100),
-    high: total * (1 + margin / 100),
+    low: (total - own) * (1 - margin / 100) + own,
+    high: (total - own) * (1 + margin / 100) + own,
     unknown: rows.filter((r) => !r.price.known).length,
+    extra,
+    own,
   };
 }
 

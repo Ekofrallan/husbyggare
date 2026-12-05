@@ -23,6 +23,7 @@ import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { NumberField, TextField } from './fields';
+import { compassName, northDeg, planBearing } from '../model/north';
 import { FurnitureCatalog } from './FurnitureCatalog';
 import { BuildPanel } from './BuildPanel';
 import { RoofSection } from './RoofSection';
@@ -570,6 +571,13 @@ function RoomProps({ r }: { r: Room }) {
           isolerade platta. Lägg ut en grund under den med Grund-verktyget. Väggarna kan vara oisolerade eller öppna sidor med stolpar.
         </p>
       )}
+      {r.type === 'garage' && (
+        <p className="note">
+          Uppvärmt garage: ligger på husets isolerade platta och räknas in i Atemp och energiberäkningen, men inte i boytan. Det får
+          värme och frånluft. Väggarna ut ska vara vanliga isolerade ytterväggar och porten en isolerad garageport. Väggen mot
+          bostaden bör vara tät (brandcell), med en tät dörr.
+        </p>
+      )}
       {r.type === 'luftrum' && (
         <p className="note">
           Luftrum: här finns inget golv, så rummet på våningen under blir öppet ända upp hit. Väggarna mot resten av våningen bör
@@ -634,6 +642,24 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
   return (
     <section>
       <TextField label="Husets namn" value={house.name} onCommit={(name) => applyHouse((h) => ({ ...h, name }))} />
+      <label className="field">
+        <span>Var är norr? (vridning medurs från uppåt i ritningen)</span>
+        <span className="north-row">
+          <input
+            type="range"
+            min={0}
+            max={355}
+            step={5}
+            value={northDeg(house)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              applyHouse((h) => ({ ...h, north: v }));
+            }}
+          />
+          <b>{northDeg(house)}°</b>
+          <span className="muted">{house.north === undefined ? 'uppåt antas' : `uppåt = ${compassName(planBearing(house, { x: 0, y: -1 }))}`}</span>
+        </span>
+      </label>
       <FloorSection floor={floor} />
       <h3>Utsida</h3>
       <MaterialPicker

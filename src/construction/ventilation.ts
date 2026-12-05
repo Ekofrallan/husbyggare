@@ -62,7 +62,7 @@ export const energySettings = (h: House) => ({
 });
 
 /** Minsta frånluft (l/s) per rumstyp */
-const EXHAUST: Partial<Record<RoomType, number>> = { kok: 10, badrum: 15, wc: 10, tvatt: 10, kladkammare: 3 };
+const EXHAUST: Partial<Record<RoomType, number>> = { kok: 10, badrum: 15, wc: 10, tvatt: 10, kladkammare: 3, garage: 10 };
 const DRY: RoomType[] = ['vardagsrum', 'sovrum', 'kontor', 'ovrigt'];
 
 /** U-värden (W/m²K) för en modern villa – ungefärliga */
@@ -592,6 +592,17 @@ export function buildVentilation(house: House): LayerResult {
       level: 'info',
       text: `${uterum.map((x) => x.r.name).join(', ')} är ouppvärmt: ingen värme eller ventilation, och räknas inte in i Atemp. Väggen, fönstren och dörren mellan huset och uterummet ska vara lika välisolerade som en vanlig yttervägg – det är där klimatskalet går.`,
     });
+  // Uppvärmt garage: en del av klimatskalet
+  for (const [fi, rs] of allRooms.entries())
+    for (const r of rs.filter((x) => x.type === 'garage')) {
+      const cold = floors[fi].walls.filter((w) => r.wallIds?.includes(w.id) && (w.kind === 'kallvagg' || w.kind === 'oppen'));
+      res.notes.push({
+        level: cold.length ? 'warn' : 'info',
+        text: cold.length
+          ? `${r.name} är uppvärmt men har oisolerade väggar eller öppna sidor. Ett uppvärmt garage ska ha isolerade ytterväggar (välj väggtyp Yttervägg) och en isolerad garageport – annars går värmen rakt ut.`
+          : `${r.name} är uppvärmt: det räknas in i Atemp och energiberäkningen, ligger på husets isolerade platta och får värme och frånluft (avgaser och fukt). Välj en isolerad garageport. Garaget räknas inte som boyta.`,
+      });
+    }
   if (set.heat === 'bergvarme') res.notes.push({ level: 'info', text: 'Bergvärme kräver anmälan/tillstånd hos kommunen för borrhålet (ofta 100–200 m djupt).' });
   if (atticLen > 0) res.notes.push({ level: 'info', text: 'Kanaler på kall vind ska isoleras (minst 100 mm) så att de inte kondenserar eller kyler tilluften.' });
   if (!exhaustRooms.some((x) => x.r.type !== 'kladkammare' && EXHAUST[x.r.type])) res.notes.push({ level: 'info', text: 'Inga våtrum eller kök är markerade – frånluften har lagts i det största rummet. Ange rumstyper så blir ventilationen rätt.' });

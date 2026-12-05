@@ -85,6 +85,7 @@ export type RoomType =
   | 'uterum'
   | 'luftrum'
   | 'carport'
+  | 'garage'
   | 'ute'
   | 'ovrigt';
 
@@ -265,6 +266,15 @@ export interface CostSettings {
   margin?: number;
   /** Vi bygger själva: arbetskostnaden räknas inte med */
   noLabor?: boolean;
+  /** Egna rader som inte passar någon annan rad, t.ex. tomt eller en offert (fast belopp) */
+  extra?: CostExtra[];
+}
+
+/** En egen rad i kostnadskalkylen: ett fast belopp i kronor inkl. moms */
+export interface CostExtra {
+  id: Id;
+  name: string;
+  amount: number;
 }
 
 /** Var gå-läget börjar: en punkt i planen (mm) på en våning, och åt vilket håll man tittar (radianer) */
@@ -293,6 +303,8 @@ export interface House {
   walkStart?: WalkStart;
   /** Kostnadskalkylens egna priser och marginal */
   cost?: CostSettings;
+  /** Var norr är: grader medurs från uppåt i planen (0 eller saknas = uppåt är norr) */
+  north?: number;
   /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
   checklist?: Record<string, boolean>;
 }

@@ -19,7 +19,8 @@ import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
-import { loadQuality, Look, saveQuality, SUN_DIR, type Quality } from './Look';
+import { loadQuality, Look, saveQuality, type Quality } from './Look';
+import { sunDir } from '../model/north';
 import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
@@ -135,6 +136,8 @@ export default function View3D() {
   const resetCamera = () => setCamToken((t) => t + 1);
   useEffect(resetCamera, [house.name, floor.walls.length > 0]);
 
+  // Solen står i söder – vriden efter var norr är
+  const sun = sunDir(house);
   return (
     <div className="view3d">
       <Canvas
@@ -146,11 +149,11 @@ export default function View3D() {
         }}
       >
         {!nice && <color attach="background" args={['#e9eef2']} />}
-        <Look quality={quality} />
+        <Look quality={quality} sun={sun} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
         <hemisphereLight args={['#ffffff', '#b9c9a3', nice ? 0.4 : 0.9]} />
         <directionalLight
-          position={[b.center[0] + SUN_DIR[0], SUN_DIR[1], b.center[1] + SUN_DIR[2]]}
+          position={[b.center[0] + sun[0], sun[1], b.center[1] + sun[2]]}
           intensity={nice ? 2 : 1.6}
           castShadow
           shadow-mapSize={nice ? [4096, 4096] : [2048, 2048]}

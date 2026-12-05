@@ -17,6 +17,7 @@ export function resultCsv(house: House, cost: CostSummary): string {
   ];
   for (const r of cost.rows)
     rows.push([r.line.sectionTitle, r.line.group, r.line.item, r.line.qty, r.line.unit, r.price.mat, r.price.arb, r.mat, r.arb, r.sum, [r.line.note, r.price.own ? 'eget pris' : r.price.known ? '' : 'pris saknas'].filter(Boolean).join(' · ')]);
+  for (const x of cost.extra) rows.push(['Egna rader', '', x.name, 1, 'st', '', '', '', '', x.amount, 'eget belopp']);
   rows.push([]);
   rows.push(['Summa', '', '', '', '', '', '', cost.mat, cost.arb, cost.total, '']);
   rows.push([`Osäkerhetsmarginal ± ${cost.margin} %`, '', '', '', '', '', '', '', '', `${Math.round(cost.low)} – ${Math.round(cost.high)}`, '']);

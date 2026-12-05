@@ -1,8 +1,10 @@
-// Fasadritningar: huset sett rakt från ett väderstreck. Planens uppåt antas vara norr.
+// Fasadritningar: huset sett rakt från var och en av planens fyra sidor. Namnet (mot söder osv.)
+// följer var norr är (house.north).
 // Koordinater: x = längs fasaden (mm), y = -höjd (mm), så att marken ligger på y = 0.
 import { add, dot, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
+import { compassName, planBearing } from '../model/north';
 import { JOIST } from '../model/defaults';
 import { floorAbove, floorElevations, sortedFloors } from '../model/levels';
 import { detectRooms } from '../model/rooms';
@@ -18,6 +20,12 @@ export const SIDES: { id: Side; label: string; toViewer: Point; right: Point }[]
   { id: 'norr', label: 'Fasad mot norr', toViewer: { x: 0, y: -1 }, right: { x: -1, y: 0 } },
   { id: 'vaster', label: 'Fasad mot väster', toViewer: { x: -1, y: 0 }, right: { x: 0, y: 1 } },
 ];
+
+/** Fasadens namn efter väderstreck, med hänsyn till var norr är */
+export function sideLabel(house: House, side: Side) {
+  const S = SIDES.find((s) => s.id === side)!;
+  return `Fasad mot ${compassName(planBearing(house, S.toViewer))}`;
+}
 
 const fmtLevel = (mm: number) => `${mm < 0 ? '−' : '+'}${(Math.abs(mm) / 1000).toFixed(2).replace('.', ',')}`;
 

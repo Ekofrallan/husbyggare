@@ -1036,3 +1036,45 @@ input.price.own {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Kompassnål i ritytans hörn (var norr är) */
+.compass {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  pointer-events: auto;
+  line-height: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
+}
+.north-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.north-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+.north-row .muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Egna rader i kostnadskalkylen */
+.extra-row .extra-name {
+  width: 100%;
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.extra-row button.link {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 4px;
+}
+.add-extra {
+  margin-right: 8px;
+}

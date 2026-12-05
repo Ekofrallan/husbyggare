@@ -48,6 +48,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let garage = 0;
   let floorDry = 0;
   let floorWet = 0;
+  let floorGarage = 0;
   let wallWet = 0;
   let kitchens = 0;
   let baths = 0;
@@ -70,7 +71,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
     }
     for (const r of detectRooms(f)) {
       if (!isFloorRoom(r)) continue;
-      if (WET.has(r.type)) {
+      if (r.type === 'garage') floorGarage += r.area;
+      else if (WET.has(r.type)) {
         floorWet += r.area;
         wallWet += (r.perimeter / 1000) * 2.4;
       } else floorDry += r.area;
@@ -88,6 +90,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
   add('Golv och ytskikt', 'Golv i torra rum (parkett/laminat inkl. underlag och lister)', 'm²', floorDry * 1.05, '5 % spill');
+  add('Golv och ytskikt', 'Garagegolv: slipad och målad betong (epoxi), med fall mot brunn', 'm²', floorGarage, 'Uppvärmt garage');
   add('Golv och ytskikt', 'Klinker på golv i våtrum', 'm²', floorWet * 1.1, '10 % spill');
   add('Golv och ytskikt', 'Kakel på väggar i våtrum', 'm²', wallWet * 1.1, 'Väggar upp till ca 2,4 m, 10 % spill');
   add('Golv och ytskikt', 'Spackling och målning av väggar och tak', 'm²', floorDry * 3.6, 'Ungefär 3,6 m² väggar och tak per m² golv');
@@ -116,6 +119,6 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
 export function livingArea(house: House): number {
   return sortedFloors(house)
     .flatMap((f) => detectRooms(f))
-    .filter((r) => isFloorRoom(r) && r.type !== 'uterum')
+    .filter((r) => isFloorRoom(r) && r.type !== 'uterum' && r.type !== 'garage')
     .reduce((s, r) => s + r.area, 0);
 }

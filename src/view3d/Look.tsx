@@ -24,7 +24,7 @@ export const saveQuality = (q: Quality) => localStorage.setItem(KEY, q);
 /** Solens riktning (samma som det riktade ljuset i scenen) */
 export const SUN_DIR: [number, number, number] = [15, 25, 10];
 
-export function Look({ quality }: { quality: Quality }) {
+export function Look({ quality, sun = SUN_DIR }: { quality: Quality; sun?: [number, number, number] }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
 
@@ -46,7 +46,7 @@ export function Look({ quality }: { quality: Quality }) {
   if (quality !== 'snygg') return null;
   return (
     <>
-      <Sky distance={4000} sunPosition={SUN_DIR} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />
+      <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />
       <EffectComposer multisampling={0} enableNormalPass={false}>
         {/* Mjuka skuggor där saker möts: hörn, golvlister, under möbler */}
         <N8AO aoRadius={0.8} distanceFalloff={0.6} intensity={3} quality="medium" halfRes depthAwareUpsampling />
