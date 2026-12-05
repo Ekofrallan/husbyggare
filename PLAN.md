@@ -223,3 +223,6 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Startdatum för projektet (`house.schedule.start`): tidslinjen visar månader, varje fas får datum och sammanfattningen visar ungefärlig byggstart och inflyttning
 - [x] Ändra en fas (`house.schedule.phases`): egen längd och väntetid före (semester, leveranstid) – faserna efter flyttas med. Återställ per fas eller alla
 - [x] Egen insats per fas: "Vi gör det själva" räknar fasen som 2,5 gånger så lång, visas orange och summeras separat. Datum och egen insats följer med i utskriften
+
+### Flyttad nock (2026-12-05)
+- [x] Osymmetriskt sadeltak (`house.roof.ridgeShift`): ett reglage per flygel under "Nockens riktning" flyttar nocken i sidled. Den längre sidan behåller den valda lutningen, den kortare blir brantare och nocken högre. Takytor, gavlar, fackverkstakstolar, nockbalk med pelare och takbjälkar följer med. Varning över 50°. Går inte med sax-/vindstakstolar, vid kilrännor eller släptak (appen säger varför)

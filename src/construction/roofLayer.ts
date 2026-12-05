@@ -3,7 +3,7 @@ import { getMaterial } from '../model/materials';
 import { polygonArea } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
-import { isBeamTruss, junctionMode, polyArea3, roofModel, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
+import { isBeamTruss, junctionMode, polyArea3, roofModel, sadelProfile, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
 import { wallInfills } from '../model/ceiling';
@@ -58,6 +58,7 @@ export function buildRoofLayer(house: House): LayerResult {
   let leanCount = 0;
   let slideRafters = 0;
   const leanPitches = new Set<number>();
+  const shifted: { d: number; steep: number }[] = [];
 
   /**
    * Takstol för öppen vind (vind) eller saxtakstol. only = 0 → hela takstolen,
@@ -154,16 +155,22 @@ export function buildRoofLayer(house: House): LayerResult {
       return;
     }
     spans.push(W);
-    const topAt = (ac: number) => H + half * tan - Math.abs(ac) * tan;
+    // Nockens läge och lutning på var sida (flyttad nock på sadeltak, annars mitt i)
+    const prof = s.type === 'sadel' ? sadelProfile(wing, H, s.pitch) : { d: 0, top: H + half * tan, tMinus: tan, tPlus: tan };
+    const d = prof.d;
+    const top = prof.top;
+    const tanOf = (sg: number) => (sg < 0 ? prof.tMinus : prof.tPlus);
+    const topAt = (ac: number) => (ac < d ? H + (ac + half) * prof.tMinus : H + (half - ac) * prof.tPlus);
+    if (d) shifted.push({ d: Math.abs(d), steep: (Math.atan(Math.max(prof.tMinus, prof.tPlus)) * 180) / Math.PI });
     // ---------- Bärande nockbalk (limträ/stål) med takbjälkar ----------
     let rafterD = 220;
     let beamW = 0;
     // Släptak med takbjälkar: bjälken fortsätter i ett stycke ner över den lägre delen till dess yttervägg
     // (övervåningens kant kan vara ett räcke, som inte bär något)
     const slideOf = (sg: number) => (beam && s.type === 'sadel' && wing.slide ? wing.slide[sg < 0 ? 0 : 1] : 0);
-    const rafterSpan = half + Math.max(slideOf(-1), slideOf(1));
+    const rafterSpan = half + Math.abs(d) + Math.max(slideOf(-1), slideOf(1));
     if (beam) {
-      const ridgeZ = H + half * tan;
+      const ridgeZ = top;
       const rlB = s.type === 'valm' ? Math.max(0, L / 2 - half) : L / 2;
       const len = 2 * rlB;
       const maxSpan = truss === 'stal' ? 10000 : 8000;
@@ -189,7 +196,7 @@ export function buildRoofLayer(house: House): LayerResult {
           layer: 'tak',
           name,
           color: truss === 'stal' ? COLORS.stal : COLORS.limtra,
-          shape: { t: 'beam', a: P(-rlB, 0, ridgeZ - h / 2), b: P(rlB, 0, ridgeZ - h / 2), across: beamW, thick: h, side: { x: c.x, y: c.y, z: 0 } },
+          shape: { t: 'beam', a: P(-rlB, d, ridgeZ - h / 2), b: P(rlB, d, ridgeZ - h / 2), across: beamW, thick: h, side: { x: c.x, y: c.y, z: 0 } },
         } as CPart);
         ridgeBeams.push({ name, len });
         // Pelare: i gavlarna (inte där flygeln går in i en annan flygel) och mellan spannen
@@ -201,7 +208,7 @@ export function buildRoofLayer(house: House): LayerResult {
             layer: 'tak',
             name: nm,
             color: truss === 'stal' ? COLORS.stal : COLORS.limtra,
-            shape: { t: 'beam', a: P(al, 0, pz0), b: P(al, 0, pz1), across: pw, thick: pw, side: { x: c.x, y: c.y, z: 0 } },
+            shape: { t: 'beam', a: P(al, d, pz0), b: P(al, d, pz1), across: pw, thick: pw, side: { x: c.x, y: c.y, z: 0 } },
           } as CPart);
         for (const e of [0, 1] as const) {
           if (wing.cut[e]) continue;
@@ -251,10 +258,11 @@ export function buildRoofLayer(house: House): LayerResult {
       const opening = openJunction ? (openings.get(wing) ?? []).find((op) => Math.abs(t - op.tc) < op.halfB) : undefined;
       if (beam) {
         // Takbjälkar från hammarbandet upp till nockbalken – på den sida där en flygel ansluter tar kortsparrarna över
-        const ridgeZ = H + half * tan;
+        const ridgeZ = top;
         for (const sg of opening ? [-opening.side] : [-1, 1]) {
           const out = half + slideOf(sg) + o;
-          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * out, H - (out - half) * tan), P(t, (sg * beamW) / 2, ridgeZ - (beamW / 2) * tan), rafterD, a);
+          const ts = tanOf(sg);
+          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * out, H - (out - half) * ts), P(t, d + (sg * beamW) / 2, ridgeZ - (beamW / 2) * ts), rafterD, a);
         }
         if (opening) cut++;
         continue;
@@ -275,17 +283,22 @@ export function buildRoofLayer(house: House): LayerResult {
         openTruss(P, a, t, half, H, 0, '', COLORS.tra);
         continue;
       }
-      const ridge = P(t, 0, H + half * tan);
-      add('Överram 45×170', P(t, -(half + o), H - o * tan), ridge, 170, a);
-      add('Överram 45×170', ridge, P(t, half + o, H - o * tan), 170, a);
+      const ridge = P(t, d, top);
+      add('Överram 45×170', P(t, -(half + o), H - o * prof.tMinus), ridge, 170, a);
+      add('Överram 45×170', ridge, P(t, half + o, H - o * prof.tPlus), 170, a);
       {
         add('Underram 45×145', P(t, -half, H), P(t, half, H), 145, a);
-        const p1 = P(t, -W / 6, H);
-        const p2 = P(t, W / 6, H);
-        add('Diagonal 45×95', P(t, -W / 3, topAt(W / 3)), p1, 95, a);
+        // Knutpunkter i tredjedelar av varje sida (med nocken mitt i blir det som en vanlig fackverkstakstol)
+        const Lm = half + d;
+        const Lp = half - d;
+        const uL = -half + Lm / 3;
+        const uR = half - Lp / 3;
+        const p1 = P(t, -half + (2 * Lm) / 3, H);
+        const p2 = P(t, half - (2 * Lp) / 3, H);
+        add('Diagonal 45×95', P(t, uL, topAt(uL)), p1, 95, a);
         add('Diagonal 45×95', p1, ridge, 95, a);
         add('Diagonal 45×95', ridge, p2, 95, a);
-        add('Diagonal 45×95', p2, P(t, W / 3, topAt(W / 3)), 95, a);
+        add('Diagonal 45×95', p2, P(t, uR, topAt(uR)), 95, a);
       }
     }
     // Släptak: sparrar från väggen ut över den lägre delen, i takstolarnas förlängning
@@ -310,7 +323,7 @@ export function buildRoofLayer(house: House): LayerResult {
         for (const sc of [-1, 1]) add('Valmsparre 45×220', P(sa * (L / 2 + o), sc * (half + o), H - o * tan), P(sa * rl, 0, top), 220, { x: c.x * sc, y: c.y * sc }, COLORS.traMork);
     }
     if (s.type === 'sadel' || s.type === 'valm') {
-      add('Nock', P(-rl - (s.type === 'sadel' ? o : 0), 0, H + half * tan + 70), P(rl + (s.type === 'sadel' ? o : 0), 0, H + half * tan + 70), 45, c, COLORS.traMork);
+      add('Nock', P(-rl - (s.type === 'sadel' ? o : 0), d, top + 70), P(rl + (s.type === 'sadel' ? o : 0), d, top + 70), 45, c, COLORS.traMork);
     }
     // Hängrännor (ungefärligt – överlappande flyglar räknas bara en gång)
     const share = wi === 0 ? 1 : 0.6;
@@ -578,6 +591,13 @@ export function buildRoofLayer(house: House): LayerResult {
   if (!metal && !papp && s.pitch < 14 && s.type !== 'platt') res.notes.push({ level: 'warn', text: `Takpannor på ${s.pitch}° är för flackt – de flesta pannor kräver minst 14–22°. Välj plåt eller papp, eller öka lutningen.` });
   if (maxSpan > 12000 && s.type !== 'platt' && !beam) res.notes.push({ level: 'warn', text: `Spännvidden ${sv2(maxSpan / 1000)} m är stor – kontrollera med takstolstillverkaren eller planera en bärande innervägg.` });
   if (roof.simplified) res.notes.push({ level: 'warn', text: 'Huset har sneda ytterväggar – taket är förenklat till en rektangel runt huset.' });
+  if (shifted.length) {
+    const steep = Math.round(Math.max(...shifted.map((x) => x.steep)));
+    res.notes.push({
+      level: steep > 50 ? 'warn' : 'info',
+      text: `Osymmetriskt sadeltak: nocken är flyttad ${sv2(Math.max(...shifted.map((x) => x.d)) / 1000)} m från mitten. Den längre sidan har ${s.pitch}° lutning, den kortare blir brantare (${steep}°) och nocken högre. Takstolarna blir osymmetriska och beställs efter ritning från takstolsfabriken.${steep > 50 ? ' Över ca 50° blir det svårt att lägga och gå på taket – fundera på att flytta nocken mindre.' : ''}`,
+    });
+  }
   if (fp.holes.length) res.notes.push({ level: 'info', text: 'Innergården får inget tak. Tänk på avvattningen mot gården – den behöver egna stuprör och dagvattenbrunn.' });
   wallsToCeiling(house, roof, res, q, add);
   return res;

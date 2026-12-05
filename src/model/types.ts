@@ -127,6 +127,11 @@ export interface RoofSettings {
   junction?: 'genomgaende' | 'oppen';
   /** Egen nockriktning per flygel: at = flygelns mittpunkt, alongX = nocken går vänster–höger i planen */
   ridges?: { at: Point; alongX: boolean }[];
+  /**
+   * Nocken flyttad i sidled per flygel (bara sadeltak): at = flygelns mittpunkt, mm = hur långt från mitten,
+   * tvärs nocken (positivt = nedåt i planen om nocken går vänster–höger, annars åt höger)
+   */
+  ridgeShift?: { at: Point; mm: number }[];
   /** Övervåningens tak fortsätter ut över lägre delar som ligger i samma linje (ett långt obrutet tak) */
   extendUpper?: boolean;
   /** Limträ-/stålbalk: takbjälkarna syns under innertaket (standard), annars slätt innertak där bara nockbalken syns */

@@ -77,6 +77,26 @@ export interface Wing {
   lean?: 1 | -1;
   /** Egen taklutning (grader) – pulpettak mot fasad hålls under fönstren på våningen ovanför */
   pitch?: number;
+  /** Nockens läge tvärs flygeln, från mitten (mm, längs c i wingFrame) – osymmetriskt sadeltak */
+  shift?: number;
+  /** Den flyttning användaren valt (även om den inte gick att använda) */
+  shiftWanted?: number;
+}
+
+/** Varför en flyttad nock inte kan användas för takstolstypen (null = det går) */
+export const shiftBlockedByTruss = (t: TrussType) => (t === 'sax' || t === 'vind' ? 'Flyttad nock går inte med saxtakstolar eller inredningsbar vind – välj fackverk eller nockbalk.' : null);
+
+/**
+ * Sadeltakets profil för en flygel: nockens läge d (tvärs, från mitten), nockhöjden och lutningen på
+ * var sida (tan). Den längre sidan har den valda lutningen, den kortare blir brantare.
+ */
+export function sadelProfile(w: Wing, H: number, pitchDeg: number) {
+  const t = Math.tan(((w.pitch ?? pitchDeg) * Math.PI) / 180);
+  const r = w.rect;
+  const half = (w.alongX ? r.maxY - r.minY : r.maxX - r.minX) / 2;
+  const d = w.shift ?? 0;
+  const top = H + (half + Math.abs(d)) * t;
+  return { d, top, half, tMinus: (top - H) / (half + d), tPlus: (top - H) / (half - d) };
 }
 
 /**
@@ -325,6 +345,13 @@ export function roofModel(house: House): RoofModel | null {
         best.ridgeSet = true;
       }
     }
+    // Flyttad nock (osymmetriskt sadeltak)
+    if (s.type === 'sadel')
+      for (const ov of s.ridgeShift ?? []) {
+        const cands = base.filter((w) => ov.at.x >= w.rect.minX && ov.at.x <= w.rect.maxX && ov.at.y >= w.rect.minY && ov.at.y <= w.rect.maxY);
+        const best = cands.sort((a, b) => Math.hypot(a.key.x - ov.at.x, a.key.y - ov.at.y) - Math.hypot(b.key.x - ov.at.x, b.key.y - ov.at.y))[0];
+        if (best && ov.mm) best.shiftWanted = ov.mm;
+      }
     return { f, i, higher, eave, base };
   });
 
@@ -435,6 +462,14 @@ export function roofModel(house: House): RoofModel | null {
       }
     }
     const ws = [...joinWings(base.filter((w) => !w.lean)), ...base.filter((w) => w.lean)];
+    // Flyttad nock bara på fristående flyglar med vanliga takstolar eller nockbalk (inte där flyglar
+    // möts i kilrännor, vid släptak eller pulpettak mot fasad)
+    for (const w of ws) {
+      if (!w.shiftWanted || shiftBlockedByTruss(s.truss) || w.lean || w.slide || w.cut[0] || w.cut[1] || ws.some((x) => x.joinedTo.includes(w))) continue;
+      const half = (w.alongX ? w.rect.maxY - w.rect.minY : w.rect.maxX - w.rect.minX) / 2;
+      const max = Math.max(0, half - 400);
+      w.shift = Math.max(-max, Math.min(max, w.shiftWanted));
+    }
     wings.push(...ws);
     polys.push(...ws.flatMap((w) => wingPolys(w, eave, s).map((p) => ({ ...p, wing: w }))));
   });
@@ -510,6 +545,17 @@ function wingPolys(w: Wing, H: number, s: RoofSettings): RoofPoly[] {
 
   switch (s.type) {
     case 'sadel': {
+      if (w.shift) {
+        // Osymmetriskt: nocken flyttad tvärs flygeln
+        const { d, top, tMinus, tPlus } = sadelProfile(w, H, s.pitch);
+        const out = [
+          roof(P(e0, half + o, H - o * tPlus), P(e1, half + o, H - o * tPlus), P(e1, d, top), P(e0, d, top)),
+          roof(P(e1, -half - o, H - o * tMinus), P(e0, -half - o, H - o * tMinus), P(e0, d, top), P(e1, d, top)),
+        ];
+        if (!w.cut[1]) out.push(wall(P(L2, -half, H), P(L2, half, H), P(L2, d, top)));
+        if (!w.cut[0]) out.push(wall(P(-L2, half, H), P(-L2, -half, H), P(-L2, d, top)));
+        return out;
+      }
       const top = H + half * t;
       // Släptak: takfallet fortsätter längre ut på en eller båda sidor
       const [s0, s1] = w.slide ?? [0, 0];

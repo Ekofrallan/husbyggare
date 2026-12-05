@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { crookedWalls, straightenWalls } from '../model/ops';
-import { isBeamTruss, junctionMode, ROOF_TYPES, roofModel, roofSettings, TRUSS_TYPES } from '../model/roof';
+import { isBeamTruss, junctionMode, ROOF_TYPES, roofModel, roofSettings, sadelProfile, shiftBlockedByTruss, TRUSS_TYPES, type Wing } from '../model/roof';
 import type { RoofSettings, RoofType, TrussType } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
@@ -174,12 +174,61 @@ function RidgeDirections() {
                 Auto
               </button>
             )}
+            {r.type === 'sadel' && <RidgeShift w={w} wings={model.wings} />}
           </div>
         );
       })}
       <p className="note">
         Automatiskt går nocken längs flygelns långsida. Vänder du den blir gavlarna på långsidorna och nocken högre.
+        {r.type === 'sadel' && ' Med reglaget flyttar du nocken i sidled: det ena takfallet blir längre (med den valda lutningen) och det andra kortare och brantare.'}
       </p>
+    </div>
+  );
+}
+
+/** Flytta nocken i sidled (osymmetriskt sadeltak) för en flygel */
+function RidgeShift({ w, wings }: { w: Wing; wings: Wing[] }) {
+  const house = useStore((s) => s.house);
+  const r = roofSettings(house);
+  const half = (w.alongX ? w.rect.maxY - w.rect.minY : w.rect.maxX - w.rect.minX) / 2;
+  const max = Math.max(0, Math.floor((half - 400) / 100) * 100);
+  const wanted = w.shiftWanted ?? 0;
+  const setShift = (mm: number) =>
+    useStore.getState().applyHouse((h) => {
+      const s = roofSettings(h);
+      const near = (p: { x: number; y: number }) => Math.hypot(p.x - w.key.x, p.y - w.key.y) < 600;
+      const ridgeShift = (s.ridgeShift ?? []).filter((x) => !near(x.at));
+      if (mm) ridgeShift.push({ at: { x: Math.round(w.key.x), y: Math.round(w.key.y) }, mm });
+      return { ...h, roof: { ...s, ridgeShift } };
+    });
+  const blockedTruss = shiftBlockedByTruss(r.truss);
+  const joined = w.cut[0] || w.cut[1] || wings.some((x) => x.joinedTo.includes(w));
+  const blocked = blockedTruss ?? (joined ? 'Flygeln möter en annan flygel i en kilränna – där måste nocken ligga mitt i.' : w.slide ? 'Taket fortsätter ner över en lägre del (släptak) – där måste nocken ligga mitt i.' : null);
+  if (max <= 0) return null;
+  const [neg, pos] = w.alongX ? ['uppåt', 'nedåt'] : ['åt vänster', 'åt höger'];
+  const m = (v: number) => (Math.abs(v) / 1000).toFixed(1).replace('.', ',');
+  const prof = sadelProfile(w, w.eave, r.pitch);
+  const steep = Math.round((Math.atan(Math.max(prof.tMinus, prof.tPlus)) * 180) / Math.PI);
+  return (
+    <div style={{ flex: '1 1 100%', marginTop: 4 }}>
+      <small>
+        Nockens läge: {wanted === 0 ? 'mitt i' : `${m(wanted)} m ${wanted < 0 ? neg : pos} från mitten`}
+        {w.shift ? ` – kortare sidan ${steep}°` : ''}
+      </small>
+      <div className="row" style={{ alignItems: 'center', gap: 6 }}>
+        <input
+          type="range"
+          min={-max}
+          max={max}
+          step={100}
+          value={Math.max(-max, Math.min(max, wanted))}
+          onChange={(e) => setShift(Number(e.target.value))}
+          style={{ flex: 1 }}
+          title={`Dra för att flytta nocken ${neg} eller ${pos}`}
+        />
+        {wanted !== 0 && <button onClick={() => setShift(0)}>Mitt i</button>}
+      </div>
+      {wanted !== 0 && blocked && <p className="note" style={{ color: "#b45309" }}>{blocked}</p>}
     </div>
   );
 }

@@ -57,10 +57,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
   - Dela upp den långa högerpanelen i flikar: hus, våning, tak, bygg.
   - Mindre knappar med tydliga ikoner.
 
-### Väggar och tak
-- [ ] **Flytta nocken i sidled**, så att takets "mitt" kan anpassas, till exempel med ett mått eller genom att dra
-      i nocken. Taket blir då osymmetriskt, med ett kortare och ett längre takfall.
-
 ## Kvarvarande faser
 
 ### Fas 6 – Resultat
