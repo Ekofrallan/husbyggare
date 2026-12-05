@@ -81,7 +81,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[Math.min(page, svgs.length - 1)] }} />
 
         <p className="note">
-          PDF:en innehåller planritning och fasader i skala – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
+          PDF:en innehåller planritningar, fasader och sektioner i skala – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
           papperet. DXF-filen innehåller planritningen i skala 1:1 (millimeter) och kan öppnas i arkitektens CAD-program.
           Planens uppåt antas vara norr.
         </p>

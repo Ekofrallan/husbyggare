@@ -56,7 +56,7 @@ export const CHECKLIST: CheckItem[] = [
   { id: 'bl-detaljplan', phase: 'bygglov', text: 'Kontrollera detaljplanen: byggrätt, högsta höjd, avstånd till tomtgräns och eventuell utformning', hint: 'Finns hos kommunen. Utanför detaljplan kan förhandsbesked behövas.' },
   { id: 'bl-karta', phase: 'bygglov', text: 'Beställ nybyggnadskarta från kommunen', hint: 'Grund för situationsplanen. Leveranstiden kan vara flera veckor.' },
   { id: 'bl-situationsplan', phase: 'bygglov', text: 'Situationsplan: huset utsatt på nybyggnadskartan med mått till tomtgräns, höjder och infart' },
-  { id: 'bl-ritningar', phase: 'bygglov', text: 'Planritningar, fasadritningar och sektionsritning i skala', hint: 'Plan och fasader kan tas ut under "Ritningar…". Sektion behöver tas fram av arkitekt/ritare.' },
+  { id: 'bl-ritningar', phase: 'bygglov', text: 'Planritningar, fasadritningar och sektionsritning i skala', hint: 'Plan, fasader och två enkla sektioner (A–A och B–B genom husets mitt) kan tas ut under "Ritningar…". Arkitekt/ritare kompletterar med detaljer.' },
   { id: 'bl-ka', phase: 'bygglov', text: 'Anlita en certifierad kontrollansvarig (KA) och anmäl hen i ansökan' },
   { id: 'bl-ansokan', phase: 'bygglov', text: 'Skicka in bygglovsansökan (oftast via kommunens e-tjänst) och betala avgiften' },
   { id: 'bl-grannar', phase: 'bygglov', text: 'Grannar hörs om ni avviker från detaljplanen – prata gärna med dem i förväg' },

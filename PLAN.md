@@ -82,7 +82,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Förhandsvisning i appen (knappen "Ritningar…")
 
 ### Kända förbättringar (ritningar)
-- [ ] Sektion genom huset
+- [x] Sektion genom huset (se nedan)
 - [ ] Invändiga mått (rumsmått)
 - [ ] Välja var norr är
 - [ ] Fasader för hus som inte är rektangulära (taket följer fortfarande omskrivande rektangel)
@@ -226,3 +226,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Flyttad nock (2026-12-05)
 - [x] Osymmetriskt sadeltak (`house.roof.ridgeShift`): ett reglage per flygel under "Nockens riktning" flyttar nocken i sidled. Den längre sidan behåller den valda lutningen, den kortare blir brantare och nocken högre. Takytor, gavlar, fackverkstakstolar, nockbalk med pelare och takbjälkar följer med. Varning över 50°. Går inte med sax-/vindstakstolar, vid kilrännor eller släptak (appen säger varför)
+
+### Sektioner på ritningarna (2026-12-05)
+- [x] Nytt ritningsblad "Sektioner" (`src/drawing/section.ts`) med sektion A–A och B–B nära husets mitt, en i varje riktning. Snittet flyttas automatiskt om det skulle gå längs en nock eller en vägg
+- [x] Sektionen visar snittade väggar (med dörr- och fönsteröppningar), grundplatta och bjälklag, takfall med takpaket, gavlar, lutande innertak, rumsnamn med rumshöjd (RH) och höjdmarkeringar (golv, takfot, nock)
+- [x] Snittlinjerna med bokstav och pil ritas på planritningarna

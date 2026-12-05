@@ -6,7 +6,8 @@ import type { House } from '../model/types';
 import { buildElevation, sideLabel, SIDES } from './elevations';
 import { northDeg, rotateCW } from '../model/north';
 import { buildPlanDrawing } from './plan';
-import { LW, type Drawing, type Prim } from './primitives';
+import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { buildSection, sectionLines, sectionMarkPrims } from './section';
 
 export type Paper = 'A3' | 'A4';
 export const PAPER: Record<Paper, { w: number; h: number }> = { A3: { w: 420, h: 297 }, A4: { w: 297, h: 210 } };
@@ -55,7 +56,14 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
   const fits = (d: Drawing, s: number, aw: number, ah: number) =>
     (d.bbox.maxX - d.bbox.minX) / s <= aw && (d.bbox.maxY - d.bbox.minY) / s <= ah;
   const drawFloors = floors.filter((f) => f.walls.length > 0);
-  const plansAt = (s: number) => drawFloors.map((f) => buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture }));
+  const cuts = sectionLines(house);
+  // Planritningar med snittlinjerna för sektionerna utritade
+  const plansAt = (s: number) =>
+    drawFloors.map((f) => {
+      const d = buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture });
+      const prims = [...d.prims, ...cuts.flatMap((c) => sectionMarkPrims(house, c, s))];
+      return { prims, bbox: bboxOf(prims, s) };
+    });
   let planScale = opt.scale ?? SCALES[SCALES.length - 1];
   let plans = plansAt(planScale);
   if (!opt.scale) {
@@ -114,6 +122,33 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
     elOverlay.push({ t: 'text', p: { x: cx + cellW / 2, y: cy + cellH - 3 }, text: sideLabel(house, SIDES[i].id), size: 3.5, bold: true, anchor: 'middle', layer: 'TEXT' });
   });
   sheets.push({ w, h, paper: opt.paper, title: 'Fasader', views, overlay: elOverlay });
+
+  // --- Sektioner A–A och B–B bredvid varandra ---
+  if (cuts.length) {
+    const secW = area.w / 2;
+    let secScale = opt.scale ?? SCALES[SCALES.length - 1];
+    let secs = cuts.map((c) => buildSection(house, c, secScale));
+    if (!opt.scale) {
+      for (const s of SCALES) {
+        const ds = cuts.map((c) => buildSection(house, c, s));
+        if (ds.every((d) => fits(d, s, secW - 8, area.h - 14))) {
+          secScale = s;
+          secs = ds;
+          break;
+        }
+      }
+    }
+    const secViews: SheetView[] = [];
+    const secOverlay: Prim[] = [...titleBlock(w, h, house.name, 'Sektioner', secScale, opt, ['Snittlinjerna syns på planritningarna'])];
+    secs.forEach((d, i) => {
+      const cx = area.x + i * secW;
+      const dw = (d.bbox.maxX - d.bbox.minX) / secScale;
+      const dh = (d.bbox.maxY - d.bbox.minY) / secScale;
+      secViews.push({ drawing: d, scale: secScale, x: cx + (secW - dw) / 2, y: area.y + (area.h - 10 - dh) / 2 });
+      secOverlay.push({ t: 'text', p: { x: cx + secW / 2, y: area.y + area.h - 3 }, text: `Sektion ${cuts[i].id}–${cuts[i].id}`, size: 3.5, bold: true, anchor: 'middle', layer: 'TEXT' });
+    });
+    sheets.push({ w, h, paper: opt.paper, title: 'Sektioner', views: secViews, overlay: secOverlay });
+  }
 
   return sheets;
 }

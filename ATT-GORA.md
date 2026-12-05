@@ -63,7 +63,7 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
-- [ ] Sektion genom huset på ritningarna.
+- [ ] Välja själv var sektionerna går (i dag läggs de automatiskt nära husets mitt), och visa trappor i sektionen.
 - [ ] Spiraltrappor.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
