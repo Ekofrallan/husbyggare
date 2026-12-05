@@ -30,11 +30,6 @@ flyttas in i `PLAN.md`.
       klimatskalet och Atemp och ligga på husets isolerade platta, till skillnad från den ouppvärmda
       Carport/garage.
 
-### Dörrar
-- [ ] **Infälld skjutdörr: komplettera.** Den finns redan (Dörr → Skjutdörr → modell "Inbyggd i väggen (pocket)")
-      och syns i 2D och 3D, men skjutdörrskassetten saknas i stommen och i materiallistan. Väggen behöver vara minst
-      ca 95 mm och fri från el och rör där dörrbladet går in.
-
 ### Trappor
 I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
 - [ ] **Trappa med utrymme under: bärande vangstycken.** Stegen vilar på två snedställda bärande vangstycken
@@ -66,10 +61,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
   - Mindre knappar med tydliga ikoner.
 
 ### Väggar och tak
-- [ ] **Oisolerade ytterväggar ska följa ytterlinjen med ytterväggarna.** I dag är både den oisolerade väggen (12 cm)
-      och ytterväggen (30 cm) centrerade på samma linje, så fasaden får ett hack där de möts. Väggens utsida ska gå
-      i liv med ytterväggarnas utsida. Det går att lösa som för innerväggar vid hörn, alltså med en sidoförskjutning
-      av väggen (se `wallshift.ts`).
 - [ ] **Flytta nocken i sidled**, så att takets "mitt" kan anpassas, till exempel med ett mått eller genom att dra
       i nocken. Taket blir då osymmetriskt, med ett kortare och ett längre takfall.
 
@@ -91,7 +82,6 @@ Klar (se PLAN.md). Idéer framåt:
 - [ ] Invändiga mått (rumsmått) på ritningarna.
 - [ ] Välja var norr är.
 - [ ] Spiraltrappor.
-- [ ] Rumsetiketten kan hamna ovanpå trappan.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
 - [ ] Bjälkar åt olika håll i olika delar av ett L-format hus.

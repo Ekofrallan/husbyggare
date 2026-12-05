@@ -200,3 +200,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Marken (gräset) har hål över källaren och där en källartrappa går ner utanför huset. En utvändig nedgång får låga stödmurar i betong längs sidorna (inte i den övre änden eller mot källarväggen), och gå-läget går ner i trappan (src/model/ground.ts)
 - [x] Möbelverktyget ligger kvar efter att en möbel ställts ut, så att man kan ställa ut flera i rad. Esc släpper möbeln, Esc igen eller V avslutar
 - [x] Takbjälkar (limträ/stål) vid släptak går i ett stycke från nocken ner till den lägre delens yttervägg, med varning om mellanbalk när spannet blir över 7 m
+
+### Kallväggar, infälld skjutdörr och rumsetiketter (2026-12-05)
+- [x] Oisolerade ytterväggar längs husets ytterkontur ligger med utsidan i liv med ytterväggarnas utsida (sidoförskjutning i `wallshift.ts`), så fasaden inte får ett hack där de möts. Gäller 2D, 3D, stomme och grundens kontur
+- [x] Infälld skjutdörr (pocket): stommen får en skjutdörrskassett bredvid öppningen och avväxlingen går över både öppning och kassett. Streckad linje i 2D visar var dörrbladet går in. Varningar när väggen är för tunn, för kort, av betong, eller när en vägg, dörr eller ett fönster ligger i vägen. Automatiska eluttag och brytare hamnar inte där
+- [x] Rumsetiketten hamnar inte ovanpå en trappa: den flyttas till den fria del av rummet som ligger längst från väggar och trappor

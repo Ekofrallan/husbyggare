@@ -1377,6 +1377,10 @@ function OpeningSymbol({
         )}
         <line x1={tail.x} y1={tail.y} x2={tip.x} y2={tip.y} stroke={stroke} strokeWidth={px(1)} />
         <polyline points={`${head1.x},${head1.y} ${tip.x},${tip.y} ${head2.x},${head2.y}`} fill="none" stroke={stroke} strokeWidth={px(1)} />
+        {o.model === 'pocket' && (
+          // Infälld: streckad linje i väggen där dörrbladet går in (kassetten)
+          <line x1={pa(dirSign, 0).x} y1={pa(dirSign, 0).y} x2={pa(dirSign * 3, 0).x} y2={pa(dirSign * 3, 0).y} stroke={stroke} strokeWidth={sw} strokeDasharray={`${px(5)} ${px(3)}`} />
+        )}
       </g>
     );
   }

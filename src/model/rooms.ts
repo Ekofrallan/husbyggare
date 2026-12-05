@@ -19,6 +19,7 @@ import {
 import type { Floor, Point, RoomTag, RoomType, Wall } from './types';
 import { wallHalves } from './wallshift';
 import { wallDir } from './ops';
+import { floorToFloor, stairGeometry } from './levels';
 
 export interface Room {
   /** Rumsetikettens id om den finns, annars ett beräknat id */
@@ -153,7 +154,7 @@ export function detectRooms(floor: Floor): Room[] {
 }
 
 /** Alla slutna ytor i väggnätet (rum har positiv area, ytterkonturen negativ) */
-function traceFaces(floor: Floor): Corner[][] {
+export function traceFaces(floor: Floor): Corner[][] {
   const nodes = new Map<string, { p: Point; adj: HalfEdge[] }>();
   const node = (p: Point) => {
     const k = pointKey(p);
@@ -218,7 +219,40 @@ function traceFaces(floor: Floor): Corner[][] {
   return out;
 }
 
+/** Avstånd från punkten till polygonens kant */
+function edgeDist(p: Point, poly: Point[]) {
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) d = Math.min(d, projectOnSegment(p, poly[i], poly[(i + 1) % poly.length]).dist);
+  return d;
+}
+
+/**
+ * En plats för rumsetiketten som inte ligger på en trappa: den punkt i rummet som har längst
+ * till både väggarna och trapporna (ungefär), sökt i ett rutnät.
+ */
+function labelBesideStairs(inner: Point[], stairs: Point[][], fallback: Point): Point {
+  const xs = inner.map((p) => p.x);
+  const ys = inner.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const step = Math.max(100, Math.max(x1 - x0, y1 - y0) / 30);
+  let best = fallback;
+  let bestD = -1;
+  for (let x = x0 + step / 2; x < x1; x += step)
+    for (let y = y0 + step / 2; y < y1; y += step) {
+      const p = { x, y };
+      if (!pointInPolygon(p, inner) || stairs.some((s) => pointInPolygon(p, s))) continue;
+      const d = Math.min(edgeDist(p, inner), ...stairs.map((s) => edgeDist(p, s)));
+      if (d > bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+  return best;
+}
+
 function finishRooms(floor: Floor, rooms: Room[]): Room[] {
+  const stairs = (floor.stairs ?? []).map((s) => stairGeometry(s, floorToFloor(floor)).outline);
+  const onStair = (p: Point) => stairs.some((s) => pointInPolygon(p, s));
   // Koppla etiketter till minsta rummet som innehåller dem
   const bySize = rooms.slice().sort((a, b) => a.area - b.area);
   for (const tag of floor.roomTags) {
@@ -227,9 +261,11 @@ function finishRooms(floor: Floor, rooms: Room[]): Room[] {
       r.tag = tag;
       r.name = tag.name;
       r.type = tag.type;
-      if (pointInPolygon(tag.at, r.inner)) r.label = tag.at;
+      if (pointInPolygon(tag.at, r.inner) && !onStair(tag.at)) r.label = tag.at;
     }
   }
+  // Rumsetiketten ska inte hamna ovanpå en trappa
+  for (const r of rooms) if (onStair(r.label)) r.label = labelBesideStairs(r.inner, stairs, r.label);
   for (const r of rooms) {
     r.key = r.tag ? r.tag.id : `auto_${pointKey(r.label)}`;
     if (!r.tag) r.name = roomTypeInfo(r.type).label;

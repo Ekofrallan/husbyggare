@@ -1,10 +1,13 @@
 // Förskjutning av innerväggar i sidled: en innervägg som fortsätter rakt ut från ett hörn i en
 // yttervägg läggs så att väggarnas insidor går i liv på den sida där väggen är "fri" – annars blir
 // det ett hack på ca 10 cm där den tunnare innerväggen tar vid.
+// Oisolerade ytterväggar (kallväggar) längs husets ytterkontur läggs på samma sätt med utsidan i liv
+// med ytterväggarnas utsida.
 import { add, cross, leftNormal, mul, pointKey } from './geometry';
 import { wallDir, wallLength } from './ops';
 import type { Floor, Point, Wall } from './types';
 import { isOuterKind } from './types';
+import { traceFaces } from './rooms';
 
 const cache = new WeakMap<Floor, Map<string, number>>();
 
@@ -47,6 +50,24 @@ export function wallShifts(floor: Floor): Map<string, number> {
       const free = d === u ? freeRel : -freeRel;
       out.set(w.id, (free * (E.w.thickness - w.thickness)) / 2);
       break;
+    }
+  }
+  // Oisolerade ytterväggar längs husets ytterkontur: utsidan i liv med ytterväggarnas utsida
+  for (const face of traceFaces(floor)) {
+    if (face.length < 3) continue;
+    const n = face.length;
+    let area2 = 0;
+    for (let i = 0; i < n; i++) area2 += face[i].p.x * face[(i + 1) % n].p.y - face[(i + 1) % n].p.x * face[i].p.y;
+    if (area2 / 2 > -1e5) continue; // bara ytterkonturer (där är vänster om färdriktningen = ute)
+    const T = Math.max(0, ...face.filter((c) => c.wall.kind === 'yttervagg').map((c) => c.wall.thickness));
+    if (!T) continue;
+    for (let i = 0; i < n; i++) {
+      const w = face[i].wall;
+      if (w.kind !== 'kallvagg' || w.thickness >= T || out.has(w.id)) continue;
+      const d = { x: face[(i + 1) % n].p.x - face[i].p.x, y: face[(i + 1) % n].p.y - face[i].p.y };
+      const u = wallDir(w);
+      const outLeft = d.x * u.x + d.y * u.y > 0 ? 1 : -1;
+      out.set(w.id, (outLeft * (T - w.thickness)) / 2);
     }
   }
   cache.set(floor, out);

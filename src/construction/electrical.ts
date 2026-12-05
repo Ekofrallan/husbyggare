@@ -6,6 +6,7 @@
 // – kablar i VP-rör: i bjälklaget eller installationsskiktet och ner i väggarna
 // Automatiska punkter kan tas bort eller flyttas, och egna punkter läggas till (Floor.el).
 import { add, dist, leftNormal, mul, normalize, pointInPolygon, projectOnSegment, sub } from '../model/geometry';
+import { pocketRange } from './framing';
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { JOIST } from '../model/defaults';
 import { furnCorners, toPlan } from '../model/furniture';
@@ -133,6 +134,12 @@ function autoPoints(ctx: Ctx): ElPoint[] {
     // Dubbeldörrar: två dörrar vars handtag möter varandra räknas som en öppning
     const mainDoors = doors.filter((d, i) => !doors.some((o, j) => j < i && o.w.id === d.w.id && Math.abs(o.latch - d.latch) < 100));
     const tall = (f.furniture ?? []).filter((fu) => fu.h > 1200);
+    // Delar av väggar där en infälld skjutdörr går in (inga uttag där)
+    const pockets = f.openings.flatMap((o) => {
+      const pr = pocketRange(o);
+      const w = pr && f.walls.find((x) => x.id === o.wallId);
+      return pr && w ? [{ c: add(w.a, mul(wallDir(w), (pr[0] + pr[1]) / 2)), r: (pr[1] - pr[0]) / 2 + 150 }] : [];
+    });
     for (const room of rooms[fi]) {
       push({ kind: 'lampa', name: `${room.name}: takuttag (DCL)`, at: room.label, along: { x: 1, y: 0 }, n: { x: 0, y: 0 }, z: FH(fi), fi });
 
@@ -154,7 +161,7 @@ function autoPoints(ctx: Ctx): ElPoint[] {
       const want = outletCount(room.type, room.area);
       if (want) {
         const pts = spreadOnWalls(room.inner, want, (p) =>
-          doors.some((d) => dist(p, d.center) < d.width / 2 + 200) || tall.some((fu) => pointInPolygon(p, furnCorners(fu))),
+          doors.some((d) => dist(p, d.center) < d.width / 2 + 200) || pockets.some((k) => dist(p, k.c) < k.r) || tall.some((fu) => pointInPolygon(p, furnCorners(fu))),
         );
         for (const { p, along, n } of pts) push({ kind: 'uttag', name: `${room.name}: vägguttag`, at: p, along, n, z: EL_DEFAULT_Z.uttag, fi });
       }
@@ -492,7 +499,12 @@ export function doorsOf(f: Floor): Door[] {
 /** Alla öppningar (dörrar och fönster) per vägg som spann längs väggen */
 function openingSpans(f: Floor): Map<string, { off: number; width: number }[]> {
   const m = new Map<string, { off: number; width: number }[]>();
-  for (const o of f.openings) m.set(o.wallId, [...(m.get(o.wallId) ?? []), { off: o.offset, width: o.width }]);
+  for (const o of f.openings) {
+    m.set(o.wallId, [...(m.get(o.wallId) ?? []), { off: o.offset, width: o.width }]);
+    // Där en infälld skjutdörr går in i väggen får det inte sitta något
+    const pr = pocketRange(o);
+    if (pr) m.get(o.wallId)!.push({ off: (pr[0] + pr[1]) / 2, width: pr[1] - pr[0] });
+  }
   return m;
 }
 

@@ -5,7 +5,7 @@ import { add, dist, leftNormal, mul } from '../model/geometry';
 import { floorBelow, floorElevations, sortedFloors } from '../model/levels';
 import { wallDir, wallLength } from '../model/ops';
 import { wallShift } from '../model/wallshift';
-import type { Floor, House, Wall } from '../model/types';
+import type { Floor, House, Opening, Wall } from '../model/types';
 import { isConcrete } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
@@ -64,6 +64,7 @@ export function buildFraming(house: House): LayerResult {
         res.parts.push({ layer: 'stomme', name: 'Bärlina limträ 90 × 225', color: COLORS.limtra, shape: { t: 'beam', a: { x: w.a.x, y: w.a.y, z: base + w.height - 112 }, b: { x: w.b.x, y: w.b.y, z: base + w.height - 112 }, across: 90, thick: 225, side: { x: nn.x, y: nn.y, z: 0 } } });
         continue;
       }
+      for (const t of pocketChecks(floor, w)) res.notes.push({ level: 'warn', text: t });
       if (isConcrete(w)) {
         // Betongvägg: ett gjutet block, med hål för dörrar och fönster
         const c = concreteParts(floor, w, base);
@@ -205,6 +206,51 @@ function concreteParts(floor: Floor, w: Wall, base: number) {
   return { parts, area, volume: area * (w.thickness / 1000) };
 }
 
+/** Infälld skjutdörr (pocket): var dörrbladet går in i väggen [från, till] längs väggen, mm från a */
+export function pocketRange(o: Opening): [number, number] | null {
+  if (o.kind !== 'skjutdorr' || o.model !== 'pocket') return null;
+  const o0 = o.offset - o.width / 2;
+  const o1 = o.offset + o.width / 2;
+  // hingeAtStart: dörren skjuts upp mot väggens startpunkt
+  return o.hingeAtStart ? [o0 - o.width, o0] : [o1, o1 + o.width];
+}
+
+/** Kontroller för infällda skjutdörrar i väggen */
+function pocketChecks(floor: Floor, w: Wall): string[] {
+  const L = wallLength(w);
+  const u = wallDir(w);
+  const out: string[] = [];
+  const ops = floor.openings.filter((o) => o.wallId === w.id);
+  for (const o of ops) {
+    const r = pocketRange(o);
+    if (!r) continue;
+    const [p0, p1] = r;
+    if (w.thickness < 95)
+      out.push(`En infälld skjutdörr sitter i en vägg som bara är ${w.thickness} mm. Kassetten behöver en vägg på minst ca 95 mm (regel 70 + gips).`);
+    if (isConcrete(w)) out.push('En infälld skjutdörr kan inte sitta i en betongvägg – kassetten behöver en regelvägg.');
+    if (p0 < 0 || p1 > L) {
+      const have = Math.max(0, p0 < 0 ? p0 + o.width : L - p0);
+      out.push(
+        `En infälld skjutdörr på ${floor.name} får inte plats att gå in i väggen: dörrbladet behöver ${Math.round(o.width)} mm hel vägg bredvid öppningen, men väggen räcker bara ${Math.round(have)} mm innan den tar slut eller en annan vägg ansluter. Vänd dörren åt andra hållet, flytta den eller välj en vägghängd skjutdörr.`,
+      );
+      continue;
+    }
+    if (ops.some((x) => x !== o && x.offset + x.width / 2 > p0 && x.offset - x.width / 2 < p1))
+      out.push('En annan dörr eller ett fönster ligger där den infällda skjutdörren ska gå in i väggen.');
+    // En annan vägg som ansluter mitt på den del där dörrbladet går in
+    const joins = floor.walls.some((x) => {
+      if (x === w) return false;
+      return [x.a, x.b].some((p) => {
+        const s = (p.x - w.a.x) * u.x + (p.y - w.a.y) * u.y;
+        const d = Math.abs((p.x - w.a.x) * u.y - (p.y - w.a.y) * u.x);
+        return d < 5 && s > p0 + 20 && s < p1 - 20;
+      });
+    });
+    if (joins) out.push(`En vägg ansluter där en infälld skjutdörr på ${floor.name} ska gå in i väggen – där måste väggen vara fri.`);
+  }
+  return out;
+}
+
 function wallParts(floor: Floor, w: Wall, base: number): WallResult {
   const L = wallLength(w);
   const H = w.height;
@@ -238,8 +284,10 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
   // öppning i stommen: en avväxling över alltihop och inga reglar emellan
   const groups: { o0: number; o1: number; top: number; items: typeof ops }[] = [];
   for (const o of ops) {
-    const o0 = o.offset - o.width / 2;
-    const o1 = o.offset + o.width / 2;
+    // En infälld skjutdörr tar dubbla bredden i stommen: öppningen plus kassetten bredvid
+    const pr = pocketRange(o);
+    const o0 = Math.max(0, Math.min(o.offset - o.width / 2, pr?.[0] ?? Infinity));
+    const o1 = Math.min(L, Math.max(o.offset + o.width / 2, pr?.[1] ?? -Infinity));
     const oTop = Math.min(o.sill + o.height, H - T * (w.bearing ? 2 : 1) - 50);
     const g = groups.at(-1);
     if (g && o0 - g.o1 < 4 * T) {
@@ -282,6 +330,15 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
       const a0 = o.offset - o.width / 2;
       const a1 = o.offset + o.width / 2;
       out.netArea -= o.width * o.height;
+      // Skjutdörrskassett: stålprofiler med trä som dörrbladet glider in mellan
+      const pr = pocketRange(o);
+      if (pr) {
+        const [p0, p1] = [Math.max(0, pr[0]), Math.min(L, pr[1])];
+        const h = Math.min(o.height + 40, oTop);
+        if (p1 - p0 > 50) {
+          out.parts.push({ layer: 'stomme', name: 'Skjutdörrskassett (stål)', color: COLORS.stal, shape: { t: 'beam', a: along(p0, h / 2), b: along(p1, h / 2), across: Math.min(D, 70), thick: h, side } });
+        }
+      }
       // Under fönster: kortlingar och bröstningsregel
       if (o.kind === 'fonster' && o.sill > 100) {
         for (let s = Math.ceil(a0 / CC) * CC; s < a1; s += CC) stud(s, T, o.sill - T, 'Kortling');
