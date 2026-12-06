@@ -68,6 +68,8 @@ import { activeFloor, useStore } from '../store';
 import { electricPoints, type ElPoint } from '../construction/electrical';
 import { addElDevice, moveElPoint, removeElPoint, snapElPoint } from '../model/elops';
 import { hitNode, hitOpening, hitWall, openingPlacement, snapOpeningOffset } from './hit';
+import { ToolOptions } from './ToolOptions';
+import { addZone, deleteZone, hitZone, updateZone, zoneEndOnWall } from '../model/zones';
 import { snap, type SnapResult } from './snap';
 import { formatArea, formatM } from './format';
 
@@ -80,7 +82,8 @@ type Drag =
   | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
   | { kind: 'foundation'; id: string; start: Point; a: Point; b: Point; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
-  | { kind: 'furnRotate'; id: string; center: Point; moved: boolean };
+  | { kind: 'furnRotate'; id: string; center: Point; moved: boolean }
+  | { kind: 'zoneEnd'; id: string; end: 'a' | 'b'; moved: boolean };
 
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
@@ -95,16 +98,18 @@ const HINTS: Record<string, string> = {
   wallNext: 'Klicka för nästa hörn · skriv längd i meter + Enter · Esc, högerklick eller dubbelklick avslutar.',
   rect: 'Klicka i ett hörn och sedan i motsatt hörn – fyra väggar skapas.',
   rectNext: 'Klicka i motsatt hörn. Esc avbryter.',
-  door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj slagdörr eller skjutdörr uppe i verktygsfältet.',
+  door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj sort nere till vänster.',
   window: 'Klicka på en vägg för att sätta ett fönster.',
   paste: 'Klicka på en vägg för att klistra in kopian – klicka igen för fler. Peka på den sida en dörr ska öppnas mot. Esc avslutar.',
   furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider 90°, Shift+Q/E 15°.',
   furniturePick: 'Välj en möbel i katalogen till höger.',
   el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
   elPlace: 'Klicka för att sätta ut. Uttag och strömbrytare fäster mot närmaste vägg på den sida du pekar. Esc avbryter.',
-  grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort uppe i verktygsfältet.',
+  grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort nere till vänster.',
   grundNext: 'Klicka i motsatt hörn. Esc avbryter.',
   grundUpper: 'Grund läggs på nedersta våningen – byt våning med PgDn.',
+  zon: 'Klicka på en vägg där zongränsen ska börja och sedan på väggen mitt emot. Gränsen delar rummet i två zoner som får egen typ, area och golv – men det blir ingen vägg.',
+  zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
 
@@ -174,6 +179,8 @@ export function PlanEditor() {
   const [chain, setChain] = useState<{ start: Point; last: Point } | null>(null);
   const [rectStart, setRectStart] = useState<Point | null>(null);
   const [grundStart, setGrundStart] = useState<Point | null>(null);
+  const [zoneStart, setZoneStart] = useState<Point | null>(null);
+  const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const foundationKind = useStore((s) => s.foundationKind);
   const lowestFloor = sortedFloors(house)[0]?.id === floor.id;
   const [typed, setTyped] = useState('');
@@ -198,6 +205,8 @@ export function PlanEditor() {
   useEffect(() => {
     setChain(null);
     setRectStart(null);
+    setZoneStart(null);
+    setZoneMsg(null);
     setTyped('');
   }, [tool]);
 
@@ -281,6 +290,7 @@ export function PlanEditor() {
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
     if (sel.kind === 'foundation') st().apply((f) => deleteFoundation(f, sel.id));
     if (sel.kind === 'furniture') st().apply((f) => deleteFurniture(f, sel.id));
+    if (sel.kind === 'zone') st().apply((f) => deleteZone(f, sel.id));
     if (sel.kind === 'el') {
       const p = elPoints.find((x) => x.key === sel.key);
       if (p) st().apply((f) => removeElPoint(f, p));
@@ -377,6 +387,7 @@ export function PlanEditor() {
         else if (chain) endChain();
         else if (rectStart) setRectStart(null);
         else if (grundStart) setGrundStart(null);
+        else if (zoneStart) setZoneStart(null);
         else if (st().selection) st().setSelection(null);
         else st().setTool('select');
         break;
@@ -410,6 +421,10 @@ export function PlanEditor() {
       case 'g':
       case 'G':
         st().setTool('grund');
+        break;
+      case 'z':
+      case 'Z':
+        st().setTool('zon');
         break;
       case 'PageUp':
       case 'PageDown': {
@@ -445,6 +460,7 @@ export function PlanEditor() {
     if (e.button === 2) {
       endChain();
       setRectStart(null);
+      setZoneStart(null);
       return;
     }
     if (e.button !== 0) return;
@@ -475,6 +491,38 @@ export function PlanEditor() {
         }
         setGrundStart(null);
       }
+      return;
+    }
+    if (tool === 'zon') {
+      // Klick på en befintlig zongräns markerar den
+      if (!zoneStart) {
+        const hz = hitZone(floor, raw, px(5));
+        if (hz && !zoneEndOnWall(floor, sn.p)) {
+          st().setSelection({ kind: 'zone', id: hz.id });
+          return;
+        }
+        if (!zoneEndOnWall(floor, sn.p) && !hitZone(floor, sn.p, 60)) {
+          setZoneMsg('Zongränsen ska börja på en vägg (eller på en annan zongräns).');
+          return;
+        }
+        setZoneMsg(null);
+        setZoneStart(sn.p);
+        return;
+      }
+      if (dist(sn.p, zoneStart) < 300) return;
+      if (!zoneEndOnWall(floor, sn.p) && !hitZone(floor, sn.p, 60)) {
+        setZoneMsg('Zongränsen ska sluta på en vägg (eller på en annan zongräns) – annars delas inte rummet.');
+        return;
+      }
+      let id = '';
+      st().apply((f) => {
+        const r = addZone(f, zoneStart, sn.p);
+        id = r.id;
+        return r.floor;
+      });
+      setZoneStart(null);
+      setZoneMsg(null);
+      st().setSelection({ kind: 'zone', id });
       return;
     }
     if (tool === 'rect') {
@@ -560,6 +608,17 @@ export function PlanEditor() {
       }
     }
 
+    // Ände på markerad zongräns
+    if (sel0?.kind === 'zone') {
+      const z = floor.zones?.find((x) => x.id === sel0.id);
+      const end = z && (dist(raw, z.a) < px(8) ? 'a' : dist(raw, z.b) < px(8) ? 'b' : null);
+      if (z && end) {
+        st().beginTransient();
+        drag.current = { kind: 'zoneEnd', id: z.id, end, moved: false };
+        return;
+      }
+    }
+
     // Markera
     const node = hitNode(floor, raw, px(8));
     if (node) {
@@ -603,6 +662,11 @@ export function PlanEditor() {
       drag.current = { kind: 'wall', start: raw, normal: leftNormal(wallDir(wall)), nodes, chainIds: chainWalls.map((w) => w.id), breakNodes, moved: false };
       return;
     }
+    const zone = hitZone(floor, raw, px(4));
+    if (zone) {
+      st().setSelection({ kind: 'zone', id: zone.id });
+      return;
+    }
     const room = roomAt(rooms, raw);
     // En egen grund under ett rum markeras med Grund-verktyget; utanför huset (eller i en innergård) går det direkt
     const fnd = lowestFloor && (!room || room.type === 'ute') ? hitFoundation(floor, raw) : undefined;
@@ -632,6 +696,14 @@ export function PlanEditor() {
       const sn = snap(raw, base, view.scale, { exclude: d.from, ghost: e.altKey ? null : ghost });
       d.moved = d.moved || !samePoint(sn.p, d.from);
       st().transient((f) => moveNodes(f, [{ from: d.from, to: sn.p }]));
+      setHover({ raw, snap: sn });
+      return;
+    }
+    if (d?.kind === 'zoneEnd') {
+      const base = activeFloorOf(st().transientBase);
+      const sn = snap(raw, base, view.scale, {});
+      d.moved = true;
+      st().transient((f) => updateZone(f, d.id, { [d.end]: { x: Math.round(sn.p.x), y: Math.round(sn.p.y) } }));
       setHover({ raw, snap: sn });
       return;
     }
@@ -752,7 +824,7 @@ export function PlanEditor() {
       return;
     }
     if (!d || d.kind === 'pan') return;
-    if (d.moved) st().endTransient(d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -788,6 +860,8 @@ export function PlanEditor() {
             ? placeEl
               ? HINTS.elPlace
               : HINTS.el
+            : tool === 'zon'
+              ? (zoneMsg ?? (zoneStart ? HINTS.zonNext : HINTS.zon))
             : tool === 'grund'
               ? !lowestFloor
                 ? HINTS.grundUpper
@@ -945,6 +1019,36 @@ export function PlanEditor() {
               strokeDasharray={`${px(5)} ${px(3)}`}
             />
           ))}
+
+          {/* Zongränser: streckade linjer (ingen vägg) */}
+          {(floor.zones ?? []).map((z) => {
+            const sel = selection?.kind === 'zone' && selection.id === z.id;
+            return (
+              <g key={z.id}>
+                <line x1={z.a.x} y1={z.a.y} x2={z.b.x} y2={z.b.y} stroke="#ffffff" strokeOpacity={0.8} strokeWidth={px(sel ? 6 : 4)} />
+                <line
+                  x1={z.a.x}
+                  y1={z.a.y}
+                  x2={z.b.x}
+                  y2={z.b.y}
+                  stroke={sel ? '#2f6fde' : '#6b7480'}
+                  strokeWidth={px(sel ? 2.5 : 1.5)}
+                  strokeDasharray={`${px(8)} ${px(5)}`}
+                />
+              </g>
+            );
+          })}
+          {tool === 'zon' && zoneStart && previewEnd && (
+            <line
+              x1={zoneStart.x}
+              y1={zoneStart.y}
+              x2={previewEnd.x}
+              y2={previewEnd.y}
+              stroke="#2f6fde"
+              strokeWidth={px(2)}
+              strokeDasharray={`${px(8)} ${px(5)}`}
+            />
+          )}
 
           {/* Väggar: kontur och fyllning */}
           {/* Först kontur på alla, sedan fyllning ovanpå – då syns bara ytterkonturen, inte skarvarna */}
@@ -1214,6 +1318,17 @@ export function PlanEditor() {
             return <circle key={`brk${i}`} className="break-pt" cx={s.x} cy={s.y} r={5} />;
           })}
         {hoverNode && tool === 'select' && <SnapMarker s={toScreen(hoverNode)} kind="endpoint" />}
+        {/* Handtag på markerad zongräns */}
+        {selection?.kind === 'zone' &&
+          (() => {
+            const z = floor.zones?.find((x) => x.id === selection.id);
+            if (!z) return null;
+            return [z.a, z.b].map((p, i) => {
+              const s = toScreen(p);
+              return <circle key={`zh${i}`} cx={s.x} cy={s.y} r={6} fill="#fff" stroke="#2f6fde" strokeWidth={2} />;
+            });
+          })()}
+        {tool === 'zon' && zoneStart && previewEnd && <MeasureLabel a={zoneStart} b={previewEnd} toScreen={toScreen} />}
         {tool === 'el' && (
           <g className="el-layer">
             {elPoints.map((p) => {
@@ -1270,6 +1385,7 @@ export function PlanEditor() {
         </div>
       )}
 
+      <ToolOptions />
       <div className="statusbar">
         <span className="hint">{hint}</span>
         {typed && <span className="typed">Längd: {typed} m ⏎</span>}

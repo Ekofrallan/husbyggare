@@ -21,12 +21,6 @@ flyttas in i `PLAN.md`.
   - Bokhyllor i rad.
   - Badrum: kommod med handfat mot väggen, och WC med rätt fritt utrymme runt sig (tillgänglighet).
 
-### Rum
-- [ ] **Dela upp ett rum i zoner med olika rumstyper**, till exempel kök och vardagsrum i en öppen planlösning.
-      Zongränsen kan ritas som en osynlig linje (en "väggtyp" som inte syns i 3D) eller som ett område i rummet.
-      Varje zon får sin egen typ, area, golv och sina egna regler för el, VA och ventilation, till exempel frånluft
-      i köksdelen. Rummet syns fortfarande som ett och samma, utan vägg.
-
 ### Fönster
 - [ ] **Fönster som sträcker sig över flera våningar**, till exempel ett högt glasparti i ett rum med dubbel
       takhöjd eller vid en trappa.
@@ -61,13 +55,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 - [ ] **Bättre material:** trägolv, kakel och puts med yta som fångar ljuset (ojämnhet, glans, relief), inte bara en platt bild.
 - [ ] **Fotorealistisk bild:** en knapp som räknar fram en enda mycket verklighetstrogen bild (som en arkitekts visualisering). Tar några sekunder till minuter.
 - [ ] Riktiga 3D-möbler – se Mindre förbättringar längre ner.
-
-### Gränssnitt
-- [ ] **Städa upp gränssnittet**, eftersom det börjar bli många menyer och knappar. Idéer:
-  - Gruppera verktygen: rita (vägg, rum, grund), öppningar (dörr, fönster), inredning (möbler, trappa, el).
-  - Visa verktygets underval (väggtyp, dörrtyp, grundtyp) på ett ställe.
-  - Dela upp den långa högerpanelen i flikar: hus, våning, tak, bygg.
-  - Mindre knappar med tydliga ikoner.
 
 ## Kvarvarande faser
 

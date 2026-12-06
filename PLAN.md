@@ -234,3 +234,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Eget läge för sektionerna (`house.sections`): reglage i "Ritningar…" för A–A och B–B, knappen Auto går tillbaka till automatiskt (2026-12-06)
 - [x] Trappor i sektionen: steg som snittet går igenom ritas fyllda med steghöjderna, steg bakom snittet som tunna konturer. Rumsnamnet flyttas bort från trappan
 - [x] Delar av en våning som inte har någon våning ovanför får innertak och rumshöjd efter taket (t.ex. rum i dubbel höjd)
+
+### Zoner och städat gränssnitt (2026-12-06)
+- [x] Zongränser (`floor.zones`, verktyget Zon, tangent Z): en osynlig streckad linje från vägg till vägg delar ett stort rum i zoner. Varje zon blir ett eget rum med typ, area och golv och får egna regler för el, VA och ventilation (t.ex. frånluft i köksdelen). Ingen vägg byggs, och inga uttag eller don hamnar längs gränsen. Omkretsen räknas bara längs riktiga väggar
+- [x] Zongränsen följer med när väggarna flyttas, ändarna kan dras när gränsen är markerad, och den syns streckad på planritningen
+- [x] Verktygen grupperade (Rita · Öppningar · Inredning) med egna ikoner, och ångra, gör om och visa allt som små ikonknappar
+- [x] Verktygets underval (väggtyp, dörrtyp, grundtyp) i en list längst ner i ritytan i stället för i verktygsraden
+- [x] Högerpanelen i flikar: Hus, Våning, Tak och Bygg. Markerade saker visas med en knapp tillbaka till fliken. Bygg öppnas av sig själv när stommen slås på i 3D. Kortkommandona ligger hopfällda under Hus

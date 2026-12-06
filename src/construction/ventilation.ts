@@ -239,7 +239,7 @@ export function buildVentilation(house: House): LayerResult {
   if (!ftx)
     floors.forEach((_, fi) => {
       for (const x of supplyRooms.filter((s) => s.fi === fi)) {
-        const ne = nearestEdge(x.r.inner, x.r.label);
+        const ne = nearestEdge(x.r.inner, x.r.label, x.r.zoneEdges);
         box(`Uteluftsdon ${x.r.name}`, ne.p, sub(ne.b, ne.a), 300, 60, E(fi) + FH(fi) - 250, E(fi) + FH(fi) - 100, C.ute);
         wallVents++;
       }

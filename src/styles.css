@@ -1149,3 +1149,150 @@ input.price.own {
   width: auto;
   flex: 1 1 260px;
 }
+
+/* ---------- Verktygsgrupper (Rita · Öppningar · Inredning) ---------- */
+.toolbar {
+  gap: 10px;
+  padding: 5px 12px;
+}
+.group.tools {
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 8px;
+  border-left: 1px solid var(--line);
+}
+.group-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  padding-left: 2px;
+  line-height: 1.2;
+}
+.tool-row {
+  display: flex;
+  gap: 2px;
+}
+button.tool {
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 7px 2px;
+  min-width: 50px;
+  font-size: 11.5px;
+  border-color: transparent;
+  background: transparent;
+}
+button.tool:hover:not(:disabled) {
+  border-color: var(--line);
+}
+button.tool.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ico {
+  display: block;
+  flex-shrink: 0;
+}
+.group.icons {
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.group.icons button {
+  padding: 6px 7px;
+}
+
+/* ---------- Verktygets underval, överst i ritytan ---------- */
+.tool-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  background: var(--accent-soft);
+  border-top: 1px solid var(--line);
+  padding: 5px 10px;
+}
+.tool-options button {
+  padding: 4px 9px;
+  font-size: 12.5px;
+}
+.tool-options-title {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  margin: 0 4px 0 2px;
+}
+
+/* ---------- Flikar i högerpanelen ---------- */
+.panel {
+  padding-top: 0;
+}
+.panel-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+  margin: 0 -16px 12px;
+  padding: 8px 10px 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.panel-tabs button {
+  flex: 1;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 7px 7px 0 0;
+  padding: 6px 4px;
+  margin-bottom: -1px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+}
+.panel-tabs button.active {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.panel-back {
+  font-size: 12px;
+  padding: 3px 8px;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.keys-box {
+  margin-top: 18px;
+}
+.keys-box summary {
+  cursor: pointer;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+.keys-box .keys {
+  margin-top: 8px;
+}
+.toolbar {
+  gap: 6px;
+}
+.toolbar .brand {
+  margin-right: 2px;
+}
+@media (max-width: 1360px) {
+  .toolbar .brand {
+    display: none;
+  }
+}
+/* 3D-vyns knappar bryts på flera rader i stället för att hamna över högerpanelen */
+.view3d-controls {
+  max-width: calc(100% - 20px);
+  flex-wrap: wrap;
+}
+.panel {
+  position: relative;
+  z-index: 4;
+}

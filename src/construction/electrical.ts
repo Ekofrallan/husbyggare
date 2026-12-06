@@ -164,6 +164,7 @@ function autoPoints(ctx: Ctx): ElPoint[] {
       if (want) {
         const pts = spreadOnWalls(room.inner, want, (p) =>
           doors.some((d) => dist(p, d.center) < d.width / 2 + 200) || pockets.some((k) => dist(p, k.c) < k.r) || tall.some((fu) => pointInPolygon(p, furnCorners(fu))),
+          room.zoneEdges,
         );
         for (const { p, along, n } of pts) push({ kind: 'uttag', name: `${room.name}: vägguttag`, at: p, along, n, z: EL_DEFAULT_Z.uttag, fi });
       }
@@ -532,8 +533,11 @@ function besideDoor(d: Door, spans: { off: number; width: number }[], gap: numbe
 }
 
 /** n punkter jämnt fördelade längs en polygons kanter, flyttade förbi hinder */
-function spreadOnWalls(poly: Point[], n: number, blocked: (p: Point) => boolean): { p: Point; along: Point; n: Point }[] {
-  const edges = poly.map((a, i) => ({ a, b: poly[(i + 1) % poly.length] })).filter((e) => dist(e.a, e.b) > 400);
+function spreadOnWalls(poly: Point[], n: number, blocked: (p: Point) => boolean, skip?: boolean[]): { p: Point; along: Point; n: Point }[] {
+  // Bara längs riktiga väggar (inte längs en zongräns)
+  const edges = poly
+    .map((a, i) => ({ a, b: poly[(i + 1) % poly.length], i }))
+    .filter((e) => !skip?.[e.i] && dist(e.a, e.b) > 400);
   const total = edges.reduce((s, e) => s + dist(e.a, e.b), 0);
   if (!total) return [];
   const at = (s: number) => {
@@ -576,7 +580,7 @@ export function freeSpot(room: Room, obstacles: { c: Point; r: number }[], doors
   poly.forEach((a, i) => {
     const b = poly[(i + 1) % poly.length];
     const L = dist(a, b);
-    if (L < w + 300 || room.railEdges?.[i]) return; // inget uttag eller don på ett räcke
+    if (L < w + 300 || room.railEdges?.[i] || room.zoneEdges?.[i]) return; // inget uttag eller don på ett räcke
     const u = normalize(sub(b, a));
     let inward = leftNormal(u);
     if (!pointInPolygon(add(add(a, mul(u, L / 2)), mul(inward, 100)), poly)) inward = mul(inward, -1);
@@ -601,9 +605,10 @@ export function pickRoom(rooms: Room[], order: RoomType[]): Room | null {
   return null;
 }
 
-export function nearestEdge(poly: Point[], p: Point) {
+export function nearestEdge(poly: Point[], p: Point, skip?: boolean[]) {
   let best = { p: poly[0], a: poly[0], b: poly[1 % poly.length], d: Infinity };
   poly.forEach((a, i) => {
+    if (skip?.[i]) return; // t.ex. en zongräns – där finns ingen vägg
     const b = poly[(i + 1) % poly.length];
     const pr = projectOnSegment(p, a, b);
     if (pr.dist < best.d) best = { p: pr.point, a, b, d: pr.dist };

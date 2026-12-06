@@ -3,6 +3,7 @@ import { roomTypeInfo } from './defaults';
 import {
   add,
   cross,
+  dist,
   labelPoint,
   leftNormal,
   lineIntersection,
@@ -40,6 +41,8 @@ export interface Room {
   railEdges?: boolean[];
   /** Väggarna runt rummet (för att känna igen samma rum när väggar flyttas) */
   wallIds?: string[];
+  /** För varje kant i inner: ligger den mot en zongräns (rummet fortsätter på andra sidan, ingen vägg)? */
+  zoneEdges?: boolean[];
 }
 
 interface HalfEdge {
@@ -54,10 +57,11 @@ interface Corner {
   wall: Wall;
 }
 
-function insetPolygon(corners: Corner[], floor: Floor): Point[] {
+function insetPolygon(corners: Corner[], floor: Floor, zoneIds?: Set<string>): Point[] {
   const n = corners.length;
   // Hur långt in från centrumlinjen väggens yta ligger, sett åt vänster i färdriktningen
   const half = (c: Corner, d: Point) => {
+    if (zoneIds?.has(c.wall.id)) return 0; // en zongräns har ingen tjocklek
     const hv = wallHalves(floor, c.wall);
     const u = wallDir(c.wall);
     return d.x * u.x + d.y * u.y > 0 ? hv.left : hv.right;
@@ -127,27 +131,113 @@ function railEdgesOf(floor: Floor, inner: Point[]): boolean[] | undefined {
 /** Rum där man kan gå (inte luftrum eller ute) */
 export const isFloorRoom = (r: Room) => r.type !== 'luftrum' && r.type !== 'ute' && r.type !== 'carport';
 
+/**
+ * Zongränserna med ändarna fästa på väggarnas centrumlinje (eller på en annan zongräns), så att de
+ * delar rummet. Gränser som inte når fram till något hänger fritt och delar inget.
+ */
+export function zoneSegments(floor: Floor): { id: string; a: Point; b: Point }[] {
+  const zs = (floor.zones ?? []).filter((z) => dist(z.a, z.b) > 100);
+  if (!zs.length) return [];
+  const walls = floor.walls.filter((w) => dist(w.a, w.b) >= 1);
+  const onWall = (p: Point): Point | null => {
+    for (const w of walls) for (const e of [w.a, w.b]) if (dist(p, e) < 60) return e;
+    let best: Point | null = null;
+    let bd = Infinity;
+    for (const w of walls) {
+      const pr = projectOnSegment(p, w.a, w.b);
+      if (pr.t > 0 && pr.t < 1 && pr.dist <= w.thickness / 2 + 60 && pr.dist < bd) {
+        bd = pr.dist;
+        best = pr.point;
+      }
+    }
+    return best;
+  };
+  const segs = zs.map((z) => ({ id: z.id, a: onWall(z.a), b: onWall(z.b), ra: z.a, rb: z.b }));
+  // Ändar som inte sitter på en vägg kan sitta på en annan zongräns
+  const onZone = (p: Point, self: string): Point | null => {
+    for (const s of segs) {
+      if (s.id === self || !s.a || !s.b) continue;
+      const pr = projectOnSegment(p, s.a, s.b);
+      if (pr.dist < 60) return pr.point;
+    }
+    return null;
+  };
+  for (let k = 0; k < 2; k++)
+    for (const s of segs) {
+      if (!s.a) s.a = onZone(s.ra, s.id);
+      if (!s.b) s.b = onZone(s.rb, s.id);
+    }
+  return segs.map((s) => ({ id: s.id, a: s.a ?? s.ra, b: s.b ?? s.rb }));
+}
+
+/** Våningen med väggarna delade där zongränser sitter fast och zongränserna som tunna "väggar" (bara för att hitta rummen) */
+function floorWithZones(floor: Floor, segs: { id: string; a: Point; b: Point }[]): Floor {
+  const pts = segs.flatMap((s) => [s.a, s.b]);
+  const split = <T extends { a: Point; b: Point }>(w: T): T[] => {
+    const cuts = pts
+      .map((p) => projectOnSegment(p, w.a, w.b))
+      .filter((pr) => pr.t > 1e-6 && pr.t < 1 - 1e-6 && pr.dist < 1 && dist(pr.point, w.a) >= 1 && dist(pr.point, w.b) >= 1)
+      .sort((x, y) => x.t - y.t);
+    if (!cuts.length) return [w];
+    const out: T[] = [];
+    let prev = w.a;
+    for (const c of cuts) {
+      if (dist(c.point, prev) < 1) continue;
+      out.push({ ...w, a: prev, b: c.point });
+      prev = c.point;
+    }
+    out.push({ ...w, a: prev, b: w.b });
+    return out;
+  };
+  const zoneWalls: Wall[] = segs.flatMap((s) =>
+    split({ id: s.id, a: s.a, b: s.b, kind: 'innervagg' as const, thickness: 0, height: 0, bearing: false }),
+  );
+  return { ...floor, walls: [...floor.walls.flatMap(split), ...zoneWalls] };
+}
+
+function zoneEdgesOf(segs: { a: Point; b: Point }[], inner: Point[]): boolean[] | undefined {
+  if (!segs.length) return undefined;
+  const edges = inner.map((a, i) => {
+    const b = inner[(i + 1) % inner.length];
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return segs.some((s) => {
+      const pr = projectOnSegment(m, s.a, s.b);
+      return pr.t > 0 && pr.t < 1 && pr.dist < 30;
+    });
+  });
+  return edges.some((e) => e) ? edges : undefined;
+}
+
 export function detectRooms(floor: Floor): Room[] {
   const rooms: Room[] = [];
-  for (const face of traceFaces(floor)) {
+  const segs = zoneSegments(floor);
+  const zoneIds = new Set(segs.map((s) => s.id));
+  const traced = segs.length ? floorWithZones(floor, segs) : floor;
+  for (const face of traceFaces(traced)) {
     if (face.length < 3) continue;
     const outlineRaw = face.map((c) => c.p);
     if (polygonArea(outlineRaw) <= 1e5) continue; // < 0,1 m² eller ytterkontur
-    const innerRaw = insetPolygon(face, floor);
+    const innerRaw = insetPolygon(face, floor, zoneIds);
     const innerArea = polygonArea(innerRaw);
     const inner = innerArea > 0 ? removeCollinear(innerRaw) : removeCollinear(outlineRaw);
     const outline = removeCollinear(outlineRaw);
+    const zoneEdges = zoneEdgesOf(segs, inner);
+    // Omkretsen räknas bara längs riktiga väggar (används t.ex. för kakel och målning)
+    const perimeter = zoneEdges
+      ? inner.reduce((s, p, i) => (zoneEdges[i] ? s : s + dist(p, inner[(i + 1) % inner.length])), 0)
+      : polygonPerimeter(inner);
     rooms.push({
       key: '',
       outline,
       inner,
       area: Math.max(innerArea, 0) / 1e6,
-      perimeter: polygonPerimeter(inner),
+      perimeter,
       label: labelPoint(inner),
       name: 'Rum',
       type: 'ovrigt',
       railEdges: railEdgesOf(floor, inner),
       wallIds: [...new Set(face.map((c) => c.wall.id))],
+      zoneEdges,
     });
   }
   return finishRooms(floor, rooms);

@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
 import { followRoomTags } from './model/tagfollow';
+import { followZones } from './model/zones';
 import type { ElKind, Floor, FoundationKind, House, Opening, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -15,9 +16,12 @@ export type Selection =
   | { kind: 'furniture'; id: string }
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }
+  | { kind: 'zone'; id: string }
   | null;
 
 export type ViewMode = '2d' | '3d' | 'split';
+/** Flikarna i högerpanelen */
+export type PanelTab = 'hus' | 'vaning' | 'tak' | 'bygg';
 export type WallDisplay = 'hela' | 'nere';
 
 export interface View {
@@ -46,6 +50,8 @@ interface State {
   show: Show;
 
   setViewMode: (m: ViewMode) => void;
+  panelTab: PanelTab;
+  setPanelTab: (t: PanelTab) => void;
   toggleShow: (id: ShowId) => void;
   setShow: (s: Show) => void;
   setWallDisplay: (d: WallDisplay) => void;
@@ -129,7 +135,8 @@ function mapFloor(h: House, id: string, fn: (f: Floor) => Floor): House {
     let n = fn(f);
     if (n !== f) {
       changed = true;
-      // Rumsetiketterna följer med när väggarna flyttas
+      // Rumsetiketterna och zongränserna följer med när väggarna flyttas
+      n = followZones(f, n);
       n = followRoomTags(f, n);
     }
     return n;
@@ -156,6 +163,9 @@ export const useStore = create<State>((set, get) => ({
   show: loadShow(),
 
   setViewMode: (viewMode) => set({ viewMode }),
+  panelTab: 'hus',
+  setPanelTab: (panelTab) =>
+    set((s) => ({ panelTab, selection: null, tool: s.tool === 'el' || s.tool === 'furniture' ? 'select' : s.tool, placeType: null, placeEl: null })),
   toggleShow: (id) =>
     set((s) => {
       const show = { ...s.show, [id]: !s.show[id] };

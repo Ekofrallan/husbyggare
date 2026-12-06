@@ -4,22 +4,36 @@ import { OpenDialog } from './OpenDialog';
 import { ResultDialog } from './ResultDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
 import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
-import { WALL_PRESETS } from '../model/defaults';
-import { FOUNDATION_KINDS } from '../model/foundations';
-import type { WallKind } from '../model/types';
-import { activeFloor, useStore, type Tool, type ViewMode } from '../store';
-import { isBasement } from '../model/levels';
+import { useStore, type Tool, type ViewMode } from '../store';
+import { Icon } from './icons';
 
-const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
-  { id: 'select', label: 'Markera', key: 'V', icon: '↖' },
-  { id: 'rect', label: 'Rum', key: 'R', icon: '▭' },
-  { id: 'wall', label: 'Vägg', key: 'W', icon: '╱' },
-  { id: 'door', label: 'Dörr', key: 'D', icon: '◜' },
-  { id: 'window', label: 'Fönster', key: 'F', icon: '▤' },
-  { id: 'stair', label: 'Trappa', key: 'T', icon: '☰' },
-  { id: 'grund', label: 'Grund', key: 'G', icon: '▦' },
-  { id: 'furniture', label: 'Möbler', key: 'M', icon: '⊡' },
-  { id: 'el', label: 'El', key: 'L', icon: 'ϟ' },
+/** Verktygen i grupper: rita huset, öppningar i väggarna, inredning */
+const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: string; tip: string }[] }[] = [
+  {
+    title: 'Rita',
+    tools: [
+      { id: 'select', label: 'Markera', key: 'V', tip: 'Markera, flytta och ändra' },
+      { id: 'rect', label: 'Rum', key: 'R', tip: 'Rita ett rektangulärt rum (fyra väggar)' },
+      { id: 'wall', label: 'Vägg', key: 'W', tip: 'Rita vägg för vägg' },
+      { id: 'zon', label: 'Zon', key: 'Z', tip: 'Dela ett stort rum i zoner med en osynlig gräns, t.ex. kök och vardagsrum' },
+      { id: 'grund', label: 'Grund', key: 'G', tip: 'Lägg ut en egen grund (carport, förråd, altan)' },
+    ],
+  },
+  {
+    title: 'Öppningar',
+    tools: [
+      { id: 'door', label: 'Dörr', key: 'D', tip: 'Dörr, skjutdörr, garageport eller öppning' },
+      { id: 'window', label: 'Fönster', key: 'F', tip: 'Fönster' },
+    ],
+  },
+  {
+    title: 'Inredning',
+    tools: [
+      { id: 'stair', label: 'Trappa', key: 'T', tip: 'Trappa upp till våningen ovanför' },
+      { id: 'furniture', label: 'Möbler', key: 'M', tip: 'Möbler och inredning' },
+      { id: 'el', label: 'El', key: 'L', tip: 'Uttag, strömbrytare och lampor' },
+    ],
+  },
 ];
 
 const VIEW_MODES: { id: ViewMode; label: string }[] = [
@@ -30,11 +44,6 @@ const VIEW_MODES: { id: ViewMode; label: string }[] = [
 
 export function Toolbar() {
   const tool = useStore((s) => s.tool);
-  const wallKind = useStore((s) => s.wallKind);
-  const wallConcrete = useStore((s) => s.wallConcrete);
-  const basement = useStore((s) => isBasement(s.house, activeFloor(s)));
-  const doorKind = useStore((s) => s.doorKind);
-  const foundationKind = useStore((s) => s.foundationKind);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const viewMode = useStore((s) => s.viewMode);
@@ -71,75 +80,34 @@ export function Toolbar() {
         ))}
       </div>
 
-      <div className="group">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            className={tool === t.id ? 'active' : ''}
-            onClick={() => s().setTool(t.id)}
-            title={`${t.label} (${t.key})`}
-          >
-            <span className="icon">{t.icon}</span>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tool === 'door' && (
-        <div className="group">
-          <button className={doorKind === 'dorr' ? 'active' : ''} onClick={() => s().setDoorKind('dorr')}>
-            Slagdörr
-          </button>
-          <button className={doorKind === 'garageport' ? 'active' : ''} onClick={() => s().setDoorKind('garageport')}>
-            Garageport
-          </button>
-          <button className={doorKind === 'oppning' ? 'active' : ''} onClick={() => s().setDoorKind('oppning')} title="Ett hål i väggen utan dörr">
-            Öppning
-          </button>
-          <button className={doorKind === 'skjutdorr' ? 'active' : ''} onClick={() => s().setDoorKind('skjutdorr')}>
-            Skjutdörr
-          </button>
+      {TOOL_GROUPS.map((g) => (
+        <div key={g.title} className="group tools" role="group" aria-label={g.title}>
+          <span className="group-title">{g.title}</span>
+          <div className="tool-row">
+            {g.tools.map((t) => (
+              <button
+                key={t.id}
+                className={`tool${tool === t.id ? ' active' : ''}`}
+                onClick={() => s().setTool(t.id)}
+                title={`${t.tip} (${t.key})`}
+              >
+                <Icon name={t.id} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      )}
+      ))}
 
-      {tool === 'grund' && (
-        <div className="group">
-          {FOUNDATION_KINDS.map((k) => (
-            <button key={k.id} className={foundationKind === k.id ? 'active' : ''} onClick={() => s().setFoundationKind(k.id)} title={k.hint}>
-              {k.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {(tool === 'wall' || tool === 'rect') && (
-        <div className="group">
-          {(Object.keys(WALL_PRESETS) as WallKind[]).map((k) => (
-            <button key={k} className={wallKind === k && !wallConcrete ? 'active' : ''} onClick={() => s().setWallKind(k)}>
-              {WALL_PRESETS[k].label}
-            </button>
-          ))}
-          {basement && (
-            <button
-              className={wallKind === 'innervagg' && wallConcrete ? 'active' : ''}
-              onClick={() => s().setWallKind('innervagg', true)}
-              title="Innervägg av betong, 200 mm – gjuten eller av betongelement"
-            >
-              Betongvägg
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="group">
-        <button disabled={!canUndo} onClick={() => s().undo()} title="Ångra (Ctrl+Z)">
-          ↶ Ångra
+      <div className="group icons">
+        <button disabled={!canUndo} onClick={() => s().undo()} title="Ångra (Ctrl+Z)" aria-label="Ångra">
+          <Icon name="undo" />
         </button>
-        <button disabled={!canRedo} onClick={() => s().redo()} title="Gör om (Ctrl+Y)">
-          ↷ Gör om
+        <button disabled={!canRedo} onClick={() => s().redo()} title="Gör om (Ctrl+Y)" aria-label="Gör om">
+          <Icon name="redo" />
         </button>
-        <button onClick={() => s().fitView()} title="Visa hela huset">
-          ⤢ Visa allt
+        <button onClick={() => s().fitView()} title="Visa hela huset" aria-label="Visa allt">
+          <Icon name="fit" />
         </button>
       </div>
 

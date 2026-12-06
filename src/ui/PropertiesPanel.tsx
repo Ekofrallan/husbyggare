@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
@@ -22,7 +22,9 @@ import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
 import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
 import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
-import { activeFloor, useStore } from '../store';
+import { activeFloor, useStore, type PanelTab } from '../store';
+import { deleteZone } from '../model/zones';
+import type { ZoneLine } from '../model/types';
 import { NumberField, TextField } from './fields';
 import { compassName, northDeg, planBearing } from '../model/north';
 import { FurnitureCatalog } from './FurnitureCatalog';
@@ -36,34 +38,32 @@ import { DEFAULT_MAT } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import type { Furniture } from '../model/types';
 
+const TABS: { id: PanelTab; label: string; tip: string }[] = [
+  { id: 'hus', label: 'Hus', tip: 'Husets namn, väderstreck, fasad och takmaterial' },
+  { id: 'vaning', label: 'Våning', tip: 'Våningens höjd, rummen och deras area' },
+  { id: 'tak', label: 'Tak', tip: 'Taktyp, lutning, takstolar och nockar' },
+  { id: 'bygg', label: 'Bygg', tip: 'Så byggs huset: grund, stomme, bjälklag, tak, VA, el och ventilation – med materiallista' },
+];
+
 export function PropertiesPanel() {
   const floor = useStore(activeFloor);
   const selection = useStore((s) => s.selection);
   const rooms = useMemo(() => detectRooms(floor), [floor]);
   const tool = useStore((s) => s.tool);
-  // Syns någon del av stommen och inget är markerat: visa hur huset byggs
+  const tab = useStore((s) => s.panelTab);
+  const setPanelTab = useStore((s) => s.setPanelTab);
+  // Slås någon del av stommen på i 3D: visa fliken Bygg (hur huset byggs)
   const buildMode = useStore((s) => anyConstruction(s.show));
-  if (tool === 'el')
-    return (
-      <aside className="panel">
-        <ElPanel />
-      </aside>
-    );
-  if (buildMode && !selection)
-    return (
-      <aside className="panel">
-        <BuildPanel />
-      </aside>
-    );
-  if (tool === 'furniture')
-    return (
-      <aside className="panel">
-        <FurnitureCatalog />
-      </aside>
-    );
+  const wasBuild = useRef(buildMode);
+  useEffect(() => {
+    if (buildMode && !wasBuild.current) useStore.setState({ panelTab: 'bygg' });
+    wasBuild.current = buildMode;
+  }, [buildMode]);
 
-  let content: React.ReactNode;
-  if (selection?.kind === 'wall') {
+  let content: React.ReactNode = null;
+  if (tool === 'el') content = <ElPanel />;
+  else if (tool === 'furniture') content = <FurnitureCatalog />;
+  else if (selection?.kind === 'wall') {
     const w = floor.walls.find((x) => x.id === selection.id);
     content = w ? <WallProps w={w} /> : null;
   } else if (selection?.kind === 'opening') {
@@ -78,11 +78,41 @@ export function PropertiesPanel() {
   } else if (selection?.kind === 'stair') {
     const st = (floor.stairs ?? []).find((x) => x.id === selection.id);
     content = st ? <StairProps s={st} floor={floor} /> : null;
+  } else if (selection?.kind === 'zone') {
+    const z = (floor.zones ?? []).find((x) => x.id === selection.id);
+    content = z ? <ZoneProps z={z} rooms={rooms} /> : null;
   } else if (selection?.kind === 'room') {
     const r = roomAt(rooms, selection.at);
     content = r ? <RoomProps r={r} /> : null;
   }
-  return <aside className="panel">{content ?? <Overview floor={floor} rooms={rooms} />}</aside>;
+  const showTab = !content;
+  if (showTab)
+    content =
+      tab === 'hus' ? <HouseTab /> : tab === 'vaning' ? <FloorTab floor={floor} rooms={rooms} /> : tab === 'tak' ? <RoofTab /> : <BuildPanel />;
+  return (
+    <aside className="panel">
+      <nav className="panel-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={showTab && tab === t.id}
+            className={showTab && tab === t.id ? 'active' : ''}
+            onClick={() => setPanelTab(t.id)}
+            title={t.tip}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {!showTab && (
+        <button className="panel-back" onClick={() => setPanelTab(tab)} title="Släpp markeringen och visa fliken igen">
+          ← Tillbaka till {TABS.find((t) => t.id === tab)!.label.toLowerCase()}
+        </button>
+      )}
+      <div className="panel-body">{content}</div>
+    </aside>
+  );
 }
 
 function FoundationProps({ f }: { f: Foundation }) {
@@ -553,6 +583,56 @@ function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
   );
 }
 
+function ZoneProps({ z, rooms }: { z: ZoneLine; rooms: Room[] }) {
+  const { apply, setSelection } = useStore.getState();
+  // Zonerna på var sida om gränsen
+  const mid = { x: (z.a.x + z.b.x) / 2, y: (z.a.y + z.b.y) / 2 };
+  const L = Math.hypot(z.b.x - z.a.x, z.b.y - z.a.y);
+  const n = L > 0 ? { x: -(z.b.y - z.a.y) / L, y: (z.b.x - z.a.x) / L } : { x: 0, y: 0 };
+  const sides = [1, -1]
+    .map((s) => roomAt(rooms, { x: mid.x + n.x * s * 150, y: mid.y + n.y * s * 150 }))
+    .filter((r): r is Room => !!r);
+  const split = sides.length === 2 && sides[0] !== sides[1];
+  return (
+    <section>
+      <h3>Zongräns</h3>
+      <p className="note">
+        En osynlig gräns som delar rummet i zoner. Varje zon har egen rumstyp, area och golv och får egna regler för el, VA och
+        ventilation (till exempel frånluft i köksdelen). Det blir ingen vägg – i 3D och på ritningen är det fortfarande ett rum.
+      </p>
+      {split ? (
+        <ul className="room-list">
+          {sides.map((r) => (
+            <li key={r.key} onClick={() => setSelection({ kind: 'room', at: r.label })}>
+              <i style={{ background: roomTypeInfo(r.type).color }} />
+              <span>{r.name}</span>
+              <b>{formatArea(r.area)}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="warn">
+          Gränsen delar inte rummet än. Båda ändarna måste sitta på en vägg (eller på en annan zongräns) – dra i ändarna.
+        </p>
+      )}
+      <dl className="facts">
+        <dt>Längd</dt>
+        <dd>{formatM(L)}</dd>
+      </dl>
+      <p className="note">Klicka på en zon för att ge den namn och typ. Dra i ändarna för att flytta gränsen.</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteZone(f, z.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort zongränsen
+      </button>
+    </section>
+  );
+}
+
 function RoomProps({ r }: { r: Room }) {
   const { apply, setSelection } = useStore.getState();
   const save = (name: string, type: RoomType) => {
@@ -582,7 +662,13 @@ function RoomProps({ r }: { r: Room }) {
   };
   return (
     <section>
-      <h3>Rum</h3>
+      <h3>{r.zoneEdges ? 'Zon' : 'Rum'}</h3>
+      {r.zoneEdges && (
+        <p className="note">
+          Den här ytan är en zon i ett större rum (avgränsad med en streckad zongräns). Den får egen typ, area och golv, men det
+          finns ingen vägg mot resten av rummet.
+        </p>
+      )}
       <TextField label="Namn" value={r.name} onCommit={(v) => save(v, r.type)} />
       <label className="field">
         <span>Typ</span>
@@ -666,19 +752,16 @@ function RoomProps({ r }: { r: Room }) {
   );
 }
 
-function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
+function HouseTab() {
   const house = useStore((s) => s.house);
-  const { applyHouse, setSelection } = useStore.getState();
-  const total = rooms.filter(isFloorRoom).reduce((s, r) => s + r.area, 0);
+  const { applyHouse } = useStore.getState();
   const houseTotal = useMemo(
     () => house.floors.reduce((s, f) => s + detectRooms(f).filter(isFloorRoom).reduce((a, r) => a + r.area, 0), 0),
     [house],
   );
-  const wallsBy = (k: WallKind) => floor.walls.filter((w) => w.kind === k).reduce((s, w) => s + wallLength(w), 0);
-  const doors = floor.openings.filter((o) => o.kind !== 'fonster').length;
-  const windows = floor.openings.filter((o) => o.kind === 'fonster').length;
   return (
     <section>
+      <h3>Huset</h3>
       <TextField label="Husets namn" value={house.name} onCommit={(name) => applyHouse((h) => ({ ...h, name }))} />
       <label className="field">
         <span>Var är norr? (vridning medurs från uppåt i ritningen)</span>
@@ -698,7 +781,12 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
           <span className="muted">{house.north === undefined ? 'uppåt antas' : `uppåt = ${compassName(planBearing(house, { x: 0, y: -1 }))}`}</span>
         </span>
       </label>
-      <FloorSection floor={floor} />
+      <dl className="facts">
+        <dt>Golvarea, hela huset</dt>
+        <dd>{formatArea(houseTotal)}</dd>
+        <dt>Våningar</dt>
+        <dd>{house.floors.length} st</dd>
+      </dl>
       <h3>Utsida</h3>
       <MaterialPicker
         label="Fasad"
@@ -712,8 +800,66 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         value={house.roofMat ?? DEFAULT_MAT.tak}
         onChange={(id) => applyHouse((h) => ({ ...h, roofMat: id ?? undefined }))}
       />
+      <details className="keys-box">
+        <summary>Kortkommandon</summary>
+        <dl className="keys">
+        <dt>V</dt>
+        <dd>Markera</dd>
+        <dt>R</dt>
+        <dd>Rum (rektangel)</dd>
+        <dt>W</dt>
+        <dd>Vägg</dd>
+        <dt>D / F</dt>
+        <dd>Dörr / fönster</dd>
+        <dt>T</dt>
+        <dd>Trappa</dd>
+        <dt>M</dt>
+        <dd>Möbler</dd>
+        <dt>Q / E</dt>
+        <dd>Vrid möbel</dd>
+        <dt>PgUp / PgDn</dt>
+        <dd>Byt våning</dd>
+        <dt>Ctrl+Z / Y</dt>
+        <dd>Ångra / gör om</dd>
+        <dt>G</dt>
+        <dd>Grund</dd>
+        <dt>Z</dt>
+        <dd>Zongräns (dela ett rum i zoner)</dd>
+        <dt>Ctrl+S</dt>
+        <dd>Spara</dd>
+        <dt>Ctrl+C / V</dt>
+        <dd>Kopiera / klistra in dörr eller fönster</dd>
+        <dt>Delete</dt>
+        <dd>Ta bort markerat</dd>
+        </dl>
+      </details>
+    </section>
+  );
+}
+
+function RoofTab() {
+  return (
+    <section>
       <h3>Tak</h3>
       <RoofSection />
+    </section>
+  );
+}
+
+function FloorTab({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
+  const house = useStore((s) => s.house);
+  const { setSelection } = useStore.getState();
+  const total = rooms.filter(isFloorRoom).reduce((s, r) => s + r.area, 0);
+  const houseTotal = useMemo(
+    () => house.floors.reduce((s, f) => s + detectRooms(f).filter(isFloorRoom).reduce((a, r) => a + r.area, 0), 0),
+    [house],
+  );
+  const wallsBy = (k: WallKind) => floor.walls.filter((w) => w.kind === k).reduce((s, w) => s + wallLength(w), 0);
+  const doors = floor.openings.filter((o) => o.kind !== 'fonster').length;
+  const windows = floor.openings.filter((o) => o.kind === 'fonster').length;
+  return (
+    <section>
+      <FloorSection floor={floor} />
       <h3>Rum – {floor.name}</h3>
       {rooms.length === 0 ? (
         <p className="note">Inga slutna rum än.</p>
@@ -769,35 +915,6 @@ function Overview({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>{doors} st</dd>
         <dt>Fönster</dt>
         <dd>{windows} st</dd>
-      </dl>
-      <h3>Kortkommandon</h3>
-      <dl className="keys">
-        <dt>V</dt>
-        <dd>Markera</dd>
-        <dt>R</dt>
-        <dd>Rum (rektangel)</dd>
-        <dt>W</dt>
-        <dd>Vägg</dd>
-        <dt>D / F</dt>
-        <dd>Dörr / fönster</dd>
-        <dt>T</dt>
-        <dd>Trappa</dd>
-        <dt>M</dt>
-        <dd>Möbler</dd>
-        <dt>Q / E</dt>
-        <dd>Vrid möbel</dd>
-        <dt>PgUp / PgDn</dt>
-        <dd>Byt våning</dd>
-        <dt>Ctrl+Z / Y</dt>
-        <dd>Ångra / gör om</dd>
-        <dt>G</dt>
-        <dd>Grund</dd>
-        <dt>Ctrl+S</dt>
-        <dd>Spara</dd>
-        <dt>Ctrl+C / V</dt>
-        <dd>Kopiera / klistra in dörr eller fönster</dd>
-        <dt>Delete</dt>
-        <dd>Ta bort markerat</dd>
       </dl>
     </section>
   );

@@ -260,6 +260,18 @@ export interface Floor {
   breaks?: Point[];
   /** Egna grunder (används på nedersta våningen) */
   foundations?: Foundation[];
+  /**
+   * Zongränser: osynliga linjer som delar ett stort rum i zoner (t.ex. kök och vardagsrum i en öppen
+   * planlösning). Varje zon blir ett eget "rum" med egen typ, area och golv, men det blir ingen vägg.
+   */
+  zones?: ZoneLine[];
+}
+
+/** En zongräns – ändarna sitter mot väggar (eller mot en annan zongräns) */
+export interface ZoneLine {
+  id: Id;
+  a: Point;
+  b: Point;
 }
 
 /** Eget à-pris för en rad i kostnadskalkylen (kr per enhet inkl. moms) */

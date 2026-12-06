@@ -269,7 +269,7 @@ export function buildPlumbing(house: House): LayerResult {
       }
     });
     if (!F) {
-      const w = nearestEdge(fRoom.inner, fRoom.label);
+      const w = nearestEdge(fRoom.inner, fRoom.label, fRoom.zoneEdges);
       along = normalize(sub(w.b, w.a));
       let inward = leftNormal(along);
       if (!pointInPolygon(add(w.p, mul(inward, 200)), fRoom.inner)) inward = mul(inward, -1);
@@ -471,9 +471,10 @@ function centroid(poly: Point[]): Point {
   return { x: s.x / poly.length, y: s.y / poly.length };
 }
 
-function nearestEdge(poly: Point[], p: Point) {
+function nearestEdge(poly: Point[], p: Point, skip?: boolean[]) {
   let best = { p: poly[0], a: poly[0], b: poly[1 % poly.length], d: Infinity };
   poly.forEach((a, i) => {
+    if (skip?.[i]) return; // t.ex. en zongräns – där finns ingen vägg
     const b = poly[(i + 1) % poly.length];
     const pr = projectOnSegment(p, a, b);
     if (pr.dist < best.d) best = { p: pr.point, a, b, d: pr.dist };

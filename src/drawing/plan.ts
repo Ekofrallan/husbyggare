@@ -1,3 +1,4 @@
+import { zoneSegments } from '../model/rooms';
 // Planritning: väggar, öppningar, rumstexter, invändiga rumsmått och måttkedjor på utsidan.
 import { formatArea } from '../editor/format';
 import { isConcrete, isOuterKind } from '../model/types';
@@ -30,6 +31,8 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
         for (const p of plintPoints(f))
           prims.push({ t: 'poly', pts: [{ x: p.x - 150, y: p.y - 150 }, { x: p.x + 150, y: p.y - 150 }, { x: p.x + 150, y: p.y + 150 }, { x: p.x - 150, y: p.y + 150 }], closed: true, stroke: '#000', width: LW.hair, layer: 'MARK' });
     }
+  // Zongränser: tunn streckad linje (ingen vägg) – väggarna ritas ovanpå ändarna
+  for (const z of zoneSegments(floor)) prims.push({ t: 'line', a: z.a, b: z.b, width: LW.hair, dash: true, layer: 'MARK' });
   for (const w of sorted) {
     const poly = polys.get(w.id);
     if (poly) prims.push({ t: 'poly', pts: poly, closed: true, fill: '#000', stroke: '#000', width: LW.wall, layer: layerOf(w), join: 'round' });
@@ -133,7 +136,7 @@ function roomDimPrims(rooms: Room[], P: (n: number) => number): Prim[] {
     const pts = r.inner;
     const n = pts.length;
     for (let i = 0; i < n; i++) {
-      if (r.railEdges?.[i]) continue;
+      if (r.railEdges?.[i] || r.zoneEdges?.[i]) continue;
       const a = pts[i];
       const b = pts[(i + 1) % n];
       const len = Math.hypot(b.x - a.x, b.y - a.y);
