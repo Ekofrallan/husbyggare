@@ -27,6 +27,18 @@ flyttas in i `PLAN.md`.
       Varje zon får sin egen typ, area, golv och sina egna regler för el, VA och ventilation, till exempel frånluft
       i köksdelen. Rummet syns fortfarande som ett och samma, utan vägg.
 
+### Fönster
+- [ ] **Fönster som sträcker sig över flera våningar**, till exempel ett högt glasparti i ett rum med dubbel
+      takhöjd eller vid en trappa.
+  - Fönstret ritas på en våning men får gå upp genom bjälklaget till våningen ovanför.
+  - Bjälklaget måste ta hänsyn till fönstret: bjälkarna slutar en bit innan fönstret, och en växel (tvärbalk)
+    tar upp bjälkarna och för lasten vidare. Alternativt hålls golvet ovanför borta längs fönstret, så att det
+    blir ett öppet schakt eller en ljusgård.
+  - Väggen ovanför och under fönstret, och ramen kring fönstret, ska hänga ihop över våningarna i 3D, i
+    stommen och i materiallistan.
+  - Planritningen på våningen ovanför visar fönstret som det ser ut där, och sektionen visar det i hela höjden.
+  - Appen varnar om fönstret krockar med ett golv som inte har tagits bort, eller om en bärande vägg försvagas för mycket.
+
 ### Trappor
 I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
 - [ ] **Trappa med utrymme under: bärande vangstycken.** Stegen vilar på två snedställda bärande vangstycken
