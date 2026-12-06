@@ -3,9 +3,43 @@ import { downloadDxf } from '../drawing/dxf';
 import { exportPdf } from '../drawing/pdf';
 import { buildSheets, type Paper } from '../drawing/sheet';
 import { sheetToSvg } from '../drawing/svg';
+import { houseBox, sectionLines } from '../drawing/section';
 import { useStore } from '../store';
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/** Reglage för var sektionerna A–A och B–B går genom huset */
+function SectionPlacement() {
+  const house = useStore((s) => s.house);
+  const box = houseBox(house);
+  const lines = sectionLines(house);
+  if (!box || lines.length < 2) return null;
+  const set = (key: 'a' | 'b', v: number | undefined) =>
+    useStore.getState().applyHouse((h) => {
+      const sections = { ...h.sections, [key]: v };
+      if (v === undefined) delete sections[key];
+      return { ...h, sections: Object.keys(sections).length ? sections : undefined };
+    });
+  const m = (v: number) => (v / 1000).toFixed(1).replace('.', ',');
+  const row = (key: 'a' | 'b', label: string, lo: number, hi: number, value: number, from: string) => (
+    <label className="field section-place">
+      <span>
+        {label}: {m(value - lo)} m från {from}
+        {house.sections?.[key] === undefined ? ' (automatiskt)' : ''}
+      </span>
+      <span className="row" style={{ alignItems: 'center', gap: 6 }}>
+        <input type="range" min={lo + 100} max={hi - 100} step={50} value={value} onChange={(e) => set(key, Number(e.target.value))} style={{ flex: 1 }} />
+        {house.sections?.[key] !== undefined && <button onClick={() => set(key, undefined)}>Auto</button>}
+      </span>
+    </label>
+  );
+  return (
+    <div className="export-options">
+      {row('a', 'Sektion A–A (snitt vänster–höger)', box.minY, box.maxY, lines[0].at.y, 'husets överkant i planen')}
+      {row('b', 'Sektion B–B (snitt upp–ner)', box.minX, box.maxX, lines[1].at.x, 'husets vänstra kant i planen')}
+    </div>
+  );
+}
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const house = useStore((s) => s.house);
@@ -77,6 +111,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             Ladda ner DXF
           </button>
         </div>
+
+        {sheets[page]?.title !== 'Fasader' && <SectionPlacement />}
 
         <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[Math.min(page, svgs.length - 1)] }} />
 

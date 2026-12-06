@@ -335,4 +335,9 @@ export interface House {
   checklist?: Record<string, boolean>;
   /** Egna val för tidslinjen */
   schedule?: ScheduleSettings;
+  /**
+   * Var sektionerna går (mm i planen). a = A–A, en linje vänster–höger på detta y;
+   * b = B–B, en linje upp–ner på detta x. Saknas = automatiskt nära husets mitt.
+   */
+  sections?: { a?: number; b?: number };
 }

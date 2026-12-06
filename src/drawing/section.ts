@@ -2,10 +2,10 @@
 // Två sektioner tas fram automatiskt genom husets mitt: A–A (snittet går vänster–höger i planen,
 // man tittar uppåt i planen) och B–B (snittet går upp–ner, man tittar åt vänster).
 // Koordinater i ritningen: x = längs snittet (mm), y = -höjd (mm), så att marken ligger på y = 0.
-import { dot, sub } from '../model/geometry';
+import { dot, pointInPolygon, sub } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
-import { floorAbove, floorBelow, floorElevations, floorHeight, sortedFloors } from '../model/levels';
+import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { wallPolygons } from '../model/wallgeom';
 import { roofModel } from '../model/roof';
@@ -24,7 +24,7 @@ export interface SectionLine {
 }
 
 /** Husets utbredning i planen (alla våningar) */
-function houseBox(house: House) {
+export function houseBox(house: House) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -60,8 +60,10 @@ export function sectionLines(house: House): SectionLine[] {
     }
     return Math.round(mid);
   };
-  const ay = pick(true, b.minY, b.maxY);
-  const bx = pick(false, b.minX, b.maxX);
+  // Eget läge (hålls inom huset), annars automatiskt
+  const own = (v: number | undefined, lo: number, hi: number) => (v === undefined ? null : Math.round(Math.max(lo + 100, Math.min(hi - 100, v))));
+  const ay = own(house.sections?.a, b.minY, b.maxY) ?? pick(true, b.minY, b.maxY);
+  const bx = own(house.sections?.b, b.minX, b.maxX) ?? pick(false, b.minX, b.maxX);
   return [
     { id: 'A', at: { x: Math.round((b.minX + b.maxX) / 2), y: ay }, right: { x: 1, y: 0 }, look: { x: 0, y: -1 } },
     { id: 'B', at: { x: bx, y: Math.round((b.minY + b.maxY) / 2) }, right: { x: 0, y: -1 }, look: { x: -1, y: 0 } },
@@ -183,37 +185,80 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
       }
     }
 
+    // Var våningen ovanför täcker (där är taket bjälklaget, annars är det yttertaket)
+    const above = floorAbove(house, f);
+    const upper = above ? buildingFootprint(above).outer : [];
+    const covered = (p: Point) => upper.some((u) => pointInPolygon(p, u));
+    const onCut = (x: number) => ({ x: S.at.x + S.right.x * x, y: S.at.y + S.right.y * x });
+    const ceilAt = (x: number) => {
+      const p = onCut(x);
+      if (covered(p) || !roof) return top;
+      const c = ceilingAt(roof, f, base, p);
+      return c === null ? top : Math.max(top, c);
+    };
+
+    // Trappor: steg som snittet går igenom ritas fyllda (som massiva block, som i 3D-vyn),
+    // steg bakom snittet (åt det håll man tittar) som tunna konturer
+    const stairCuts: [number, number][] = [];
+    const stairBack: Prim[] = [];
+    const stairFront: Prim[] = [];
+    for (const st of f.stairs ?? []) {
+      const g = stairGeometry(st, floorToFloor(f));
+      for (const step of g.steps) {
+        const zTop = base + step.n * g.rise;
+        const iv = cutIntervals(step.poly, S);
+        if (iv.length) {
+          for (const [x0, x1] of iv) {
+            stairFront.push(rect(x0, base, x1, zTop, '#cfcfcf', 'OPPNING', LW.thin));
+            stairCuts.push([x0, x1]);
+          }
+        } else if (step.poly.every((p) => dot(sub(p, S.at), S.look) > 0)) {
+          const xs = step.poly.map(at);
+          const x0 = Math.min(...xs);
+          const x1 = Math.max(...xs);
+          stairBack.push({ t: 'poly', pts: [pt(x0, zTop - g.rise), pt(x1, zTop - g.rise), pt(x1, zTop), pt(x0, zTop)], closed: true, stroke: '#000', width: LW.hair, layer: 'OPPNING' });
+        }
+      }
+    }
+    cutFills.push(...stairBack, ...stairFront);
+
     // Rumsnamn och rumshöjd mitt i varje rum som snittet går genom
     for (const r of detectRooms(f)) {
       if (r.type === 'ute' || r.type === 'luftrum') continue;
-      for (const [x0, x1] of cutIntervals(r.inner, S)) {
-        // Bara om namnet får plats i rummets bredd
+      for (const [r0, r1] of cutIntervals(r.inner, S)) {
+        // Texten placeras i den största delen av rummet som inte har en trappa
+        let free: [number, number][] = [[r0, r1]];
+        for (const [s0, s1] of stairCuts)
+          free = free.flatMap(([a, b]): [number, number][] => (s1 <= a || s0 >= b ? [[a, b]] : ([[a, Math.max(a, s0)], [Math.min(b, s1), b]] as [number, number][]).filter(([p, q]) => q - p > 1)));
+        const [x0, x1] = free.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? [0, 0];
+        // Bara om namnet får plats
         if (x1 - x0 < Math.max(900, P(Math.max(r.name.length * 2.6, 7 * 2.2) * 0.62 + 3))) continue;
         const xm = (x0 + x1) / 2;
         // Rumshöjd: till innertaket mitt i rummet (snett tak räknas där)
-        const pm = { x: S.at.x + S.right.x * xm, y: S.at.y + S.right.y * xm };
-        const ceil = !floorAbove(house, f) && roof ? (ceilingAt(roof, f, base, pm) ?? top) : top;
+        const ceil = ceilAt(xm);
         texts.push({ t: 'text', p: pt(xm, base + Math.min(1300, (ceil - base) / 2)), text: r.name, size: 2.6, bold: true, anchor: 'middle', layer: 'TEXT' });
         texts.push({ t: 'text', p: { x: xm, y: -(base + Math.min(1300, (ceil - base) / 2)) + P(4) }, text: `RH ${Math.round(ceil - base)}`, size: 2.2, anchor: 'middle', layer: 'TEXT' });
       }
     }
 
-    // Lutande innertak (sax, nockbalk): följer taket under takytan
-    if (roof && !floorAbove(house, f))
+    // Innertak där våningen ovanför inte täcker: platt i väggarnas överkant eller lutande under taket
+    if (roof)
       for (const [x0, x1] of slabs) {
-        const pts: Point[] = [];
-        let sloped = false;
         const n = Math.max(2, Math.ceil((x1 - x0) / 150));
+        let run: Point[] = [];
+        const flush = () => {
+          if (run.length > 1) prims.push({ t: 'poly', pts: run, closed: false, stroke: '#000', width: LW.medium, layer: 'TAK' });
+          run = [];
+        };
         for (let i = 0; i <= n; i++) {
           const x = x0 + ((x1 - x0) * i) / n;
-          const p = { x: S.at.x + S.right.x * x, y: S.at.y + S.right.y * x };
-          const c = ceilingAt(roof, f, base, p);
-          const z = c === null ? top : Math.max(top, c);
-          if (z > top + 50) sloped = true;
-          pts.push(pt(x, z));
+          if (covered(onCut(x))) {
+            flush();
+            continue;
+          }
+          run.push(pt(x, ceilAt(x)));
         }
-        if (sloped) prims.push({ t: 'poly', pts, closed: false, stroke: '#000', width: LW.medium, layer: 'TAK' });
-        else prims.push({ t: 'line', a: pt(x0, top), b: pt(x1, top), width: LW.medium, layer: 'TAK' });
+        flush();
       }
   });
   if (!Number.isFinite(minX)) return { prims: [], bbox: { minX: 0, minY: -1000, maxX: 1000, maxY: 0 } };

@@ -231,3 +231,6 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Nytt ritningsblad "Sektioner" (`src/drawing/section.ts`) med sektion A–A och B–B nära husets mitt, en i varje riktning. Snittet flyttas automatiskt om det skulle gå längs en nock eller en vägg
 - [x] Sektionen visar snittade väggar (med dörr- och fönsteröppningar), grundplatta och bjälklag, takfall med takpaket, gavlar, lutande innertak, rumsnamn med rumshöjd (RH) och höjdmarkeringar (golv, takfot, nock)
 - [x] Snittlinjerna med bokstav och pil ritas på planritningarna
+- [x] Eget läge för sektionerna (`house.sections`): reglage i "Ritningar…" för A–A och B–B, knappen Auto går tillbaka till automatiskt (2026-12-06)
+- [x] Trappor i sektionen: steg som snittet går igenom ritas fyllda med steghöjderna, steg bakom snittet som tunna konturer. Rumsnamnet flyttas bort från trappan
+- [x] Delar av en våning som inte har någon våning ovanför får innertak och rumshöjd efter taket (t.ex. rum i dubbel höjd)

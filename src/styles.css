@@ -1145,3 +1145,7 @@ input.price.own {
 .phase-edit .field {
   width: 180px;
 }
+.export-options .field.section-place {
+  width: auto;
+  flex: 1 1 260px;
+}
