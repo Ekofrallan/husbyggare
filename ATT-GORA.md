@@ -51,6 +51,5 @@ Klar (se PLAN.md).
 ## Mindre förbättringar som noterats tidigare
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
-- [ ] Bjälkar åt olika håll i olika delar av ett L-format hus.
 - [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
 - [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna.

@@ -261,3 +261,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Panelen visar fri bredd på stegen och fri höjd under varvet ovanför (varnar under 2,0 m)
 - [x] Runt hål i bjälklaget med kantbalk, i 3D syns stolpe, plansteg och räckesspjälor. Plan, sektion och gå runt fungerar som för andra trappor
 - [x] Materiallistan och kalkylen: spiraltrappa komplett och infästning av mittstolpen
+
+### Bjälkar åt olika håll i L-, T- och U-hus (2026-12-08)
+- [x] Bjälklaget delas i flyglar (samma uppdelning som taket) där varje flygel spänner över sin korta sida – men bara när det ger minst 0,5 m kortare bjälkar än en riktning i hela huset. Rektangulära hus är oförändrade
+- [x] Där flyglarna överlappar provas varje fördelning; den med minst skarv utan bärande vägg under (och kortast spännvidd) väljs
+- [x] Skarven där bjälkarna byter riktning: vilar de på en bärande innervägg blir det en anteckning om att väggen ska stå kvar, annars en limträbalk i bjälklaget med balkskor (3D, materiallista och varning om stöd i ändarna)
