@@ -98,7 +98,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Ritningar: ett planblad per våning, fasader med alla våningar (källare streckad under mark), DXF med alla våningar
 
 ### Kända förbättringar (våningar)
-- [ ] Källarens byggteknik (betongväggar, fuktskydd, dränering, schakt) – hör till fas 5
+- [x] Källarens byggteknik (betongväggar, fuktskydd, dränering, schakt) – se "Källaren i detalj" nedan
 - [x] L- och U-trappor: vilplan eller svängda steg (3 per kvartsvarv), sväng åt höger/vänster, välj antal steg före och efter svängen, stegdjup (2D, 3D, ritning och trapphål)
 - [ ] Spiraltrappor
 - [x] Kopiera och klistra in dörrar och fönster (Ctrl+C / Ctrl+V eller "Kopiera och placera"): kopian får samma mått och modell och sätts ut genom att klicka på väggar, även på andra våningar
@@ -266,3 +266,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Bjälklaget delas i flyglar (samma uppdelning som taket) där varje flygel spänner över sin korta sida – men bara när det ger minst 0,5 m kortare bjälkar än en riktning i hela huset. Rektangulära hus är oförändrade
 - [x] Där flyglarna överlappar provas varje fördelning; den med minst skarv utan bärande vägg under (och kortast spännvidd) väljs
 - [x] Skarven där bjälkarna byter riktning: vilar de på en bärande innervägg blir det en anteckning om att väggen ska stå kvar, annars en limträbalk i bjälklaget med balkskor (3D, materiallista och varning om stöd i ändarna)
+
+### Källaren i detalj (2026-12-08)
+- [x] Val i Bygg → Grund (`house.basement`): källarväggar platsgjuten betong, betongelement eller lättklinkerblock; utvändig isolering 100/150/200 mm XPS; grundvatten lågt eller högt; schakt med slänter eller spont
+- [x] 3D: grundsula, källarvägg, fuktskydd (bitumenmembran), utvändig isolering, dränerande skiva, dränrör i makadam vid grundsulan, spolbrunn i varje hörn, spont och pumpbrunn (högt grundvatten), källargolv med kapillärbrytande makadam och cellplast
+- [x] Mängder: schakt (slänt 1:1 eller inom spont, med arbetsutrymme), bortforsling, återfyllning, markduk, spont, väggar efter typ (betong/formsättning/armering, element/kran/fogband, block/murbruk/murfor/grundputs), fuktskydd, isolering, gropmatta, fogband vid högt grundvatten, källargolv och radonduk – alla med pris
+- [x] Arbetsordning och råd efter valen, notis om slänternas utbredning och om ritad väggtjocklek inte stämmer med betong + isolering
+- [x] Rättat: källarens ytterväggar räknades också som regelväggar med ytterpanel i stommen. Limträbalk och balkskor i bjälklaget har nu pris

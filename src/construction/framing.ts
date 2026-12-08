@@ -67,6 +67,8 @@ export function buildFraming(house: House): LayerResult {
         res.parts.push({ layer: 'stomme', name: 'Bärlina limträ 90 × 225', color: COLORS.limtra, shape: { t: 'beam', a: { x: w.a.x, y: w.a.y, z: base + w.height - 112 }, b: { x: w.b.x, y: w.b.y, z: base + w.height - 112 }, across: 90, thick: 225, side: { x: nn.x, y: nn.y, z: 0 } } });
         continue;
       }
+      // Källarens ytterväggar är betong eller lättklinker – de byggs och räknas i grunden
+      if (w.kind === 'yttervagg' && base < -100) continue;
       for (const t of pocketChecks(floor, w)) res.notes.push({ level: 'warn', text: t });
       if (isConcrete(w)) {
         // Betongvägg: ett gjutet block, med hål för dörrar och fönster
@@ -105,7 +107,7 @@ export function buildFraming(house: House): LayerResult {
       text: 'Räcken mot luftrum eller trapphål: minst 1,1 m höga och utan öppningar större än 10 cm eller sådant som barn kan klättra på (BBR 8:23). Stolparna fästs i bjälklagets kant, som måste vara förstärkt där.',
     });
   }
-  q('Regelvirke (C24)', 'Syllisolering (cellplastremsa)', 'm', house.floors.reduce((s, f) => s + f.walls.filter((w) => w.kind === 'yttervagg').reduce((a, w) => a + wallLength(w), 0), 0) / 1000);
+  q('Regelvirke (C24)', 'Syllisolering (cellplastremsa)', 'm', house.floors.filter((f) => f.level >= 0).reduce((s, f) => s + f.walls.filter((w) => w.kind === 'yttervagg').reduce((a, w) => a + wallLength(w), 0), 0) / 1000);
 
   const A = outerArea / 1e6;
   const I = innerArea / 1e6;

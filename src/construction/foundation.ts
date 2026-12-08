@@ -3,7 +3,7 @@ import { add, dist, leftNormal, mul, normalize, pointInPolygon, polygonArea, pol
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { foundationInfo, foundationPoly, foundationSize, plintPoints } from '../model/foundations';
-import type { House, Point } from '../model/types';
+import type { BasementSettings, House, Point } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
 /** Förskjut en moturs polygon utåt (positivt d) eller inåt (negativt d) */
@@ -144,44 +144,7 @@ export function buildFoundation(house: House): LayerResult {
       res.notes.push({ level: 'info', text: 'Inga innerväggar är markerade som bärande. Kontrollera med konstruktör om bjälklag/tak behöver stöd.' });
   } else {
     // ---------- Källargrund ----------
-    const h = floorHeight(lowest);
-    const wallZ0 = base;
-    for (const c of contours) {
-      res.parts.push(
-        { layer: 'grund', name: 'Makadam', color: COLORS.makadam, shape: { t: 'prism', pts: offsetPolygon(c, 400), z0: base - 500, z1: base - 300 } },
-        { layer: 'grund', name: 'Cellplast under källargolv 200 mm', color: COLORS.eps, shape: { t: 'prism', pts: c, z0: base - 300, z1: base - 100 } },
-        { layer: 'grund', name: 'Källargolv betong 100 mm', color: COLORS.betong, shape: { t: 'prism', pts: c, z0: base - 100, z1: base } },
-        ...edgeBeams(offsetPolygon(c, 150), 250, base - 500, base - 100, 600, COLORS.betong, 'Grundsula (betong)'),
-        ...edgeBeams(c, 100, wallZ0, base + h + 300, 200, COLORS.betong, 'Källarvägg betong 200 mm'),
-        ...edgeBeams(offsetPolygon(c, 100), 50, wallZ0 - 100, -300, 100, COLORS.kantelement, 'Utvändig isolering/dränerande skiva'),
-      );
-    }
-    const wallH = (h + 300) / 1000;
-    q('Mark', 'Schakt för källare', 'm³', (A + P * 1.5 + 9) * (Math.abs(base) / 1000 + 0.6), 'Släntlutning tillkommer');
-    q('Mark', 'Dränrör Ø110 vid grundsulan', 'm', P + 6);
-    q('Mark', 'Dränerande återfyllning (makadam)', 'm³', P * 1 * Math.abs(base) / 1000);
-    q('Grund', 'Betong grundsula 600 × 400', 'm³', P * 0.6 * 0.4 * 1.05);
-    q('Grund', 'Betong källarväggar 200 mm', 'm³', P * wallH * 0.2 * 1.05);
-    q('Grund', 'Betong källargolv 100 mm', 'm³', A * 0.1 * 1.05);
-    q('Grund', 'Cellplast under golv 200 mm', 'm²', A * 2);
-    q('Grund', 'Utvändig isolering/dränerande skiva', 'm²', P * wallH);
-    q('Grund', 'Fuktskydd på utsida (bitumen/membran)', 'm²', P * wallH);
-    q('Grund', 'Armering (uppskattning 60 kg/m³ betong)', 'kg', (P * 0.6 * 0.4 + P * wallH * 0.2 + A * 0.1) * 60);
-    res.summary = `Källargrund, ${sv(A)} m², väggar ${sv(wallH)} m höga`;
-    res.steps = [
-      'Markundersökning (geoteknik) – grundvattennivån är avgörande för en källare.',
-      'Schakt med slänter eller spont, länshållning om grundvatten tränger in.',
-      'Makadam och grundsula gjuts runt hela källaren.',
-      'Källarväggar gjuts (eller muras) och får fuktskydd på utsidan.',
-      'Utvändig isolering och dränerande skiva, dränrör vid grundsulan.',
-      'Källargolv: makadam, cellplast och betong.',
-      'Återfyllning med dränerande material, marken lutar bort från huset.',
-    ];
-    res.notes.push(
-      { level: 'warn', text: 'En källare är fuktkänslig – fuktsäkerhetsprojektering och noggrann dränering är avgörande.' },
-      { level: 'info', text: 'Vid högt grundvatten kan pumpbrunn eller tätare konstruktion behövas.' },
-      { level: 'info', text: 'Källarväggar dimensioneras av konstruktör för jordtryck.' },
-    );
+    buildBasement(res, house, contours, A, P, base, floorHeight(lowest));
   }
   if (own.length) buildOwnFoundations(res, own, base);
   const uncovered = carports.filter((r) => !own.some((f) => pointInPolygon(r.label, foundationPoly(f))));
@@ -255,4 +218,154 @@ function buildOwnFoundations(res: LayerResult, own: NonNullable<House['floors'][
   }
   const sum = own.map((f) => foundationInfo(f.kind).label.toLowerCase()).filter((v, i, a) => a.indexOf(v) === i).join(', ');
   res.summary = res.summary.startsWith('Rita') ? `Egen grund: ${sum}` : `${res.summary} · egen grund: ${sum}`;
+}
+
+/** Källarens val med standardvärden */
+export function basementSettings(h: House): Required<BasementSettings> {
+  const b = h.basement ?? {};
+  return { wall: b.wall ?? 'gjuten', insulation: b.insulation ?? 150, water: b.water ?? 'lagt', dig: b.dig ?? 'slant' };
+}
+
+/** Källarväggens betong-/blocktjocklek */
+export const BASEMENT_WALL_T: Record<BasementSettings['wall'] & string, number> = { gjuten: 200, element: 200, leca: 250 };
+
+/**
+ * Källargrund i detalj: grundsula, källarväggar (gjutna, element eller lättklinker), fuktskydd, utvändig isolering,
+ * dränerande skiva, dränrör med spolbrunnar, ev. pumpbrunn, källargolv och schakt (slänter eller spont).
+ * Konturen är ritningens yttervägg (utsida) – betongen ligger innanför den, isoleringen utanför.
+ */
+function buildBasement(res: LayerResult, house: House, contours: Point[][], A: number, P: number, base: number, h: number) {
+  const q = (group: string, item: string, unit: QtyLine['unit'], qty: number, note?: string) => res.qty.push({ layer: 'grund', group, item, unit, qty: r1(qty), note });
+  const set = basementSettings(house);
+  const T = BASEMENT_WALL_T[set.wall];
+  const ins = set.insulation;
+  const wallTop = base + h + 300;
+  const MARK = 0;
+  const sulaTop = base - 100;
+  const sulaBot = base - 400;
+  const depth = (MARK - sulaBot) / 1000; // m, schaktdjup till grundsulans underkant
+  const wallH = (wallTop - sulaTop) / 1000;
+  const belowH = (MARK - sulaTop) / 1000; // del av väggen under mark
+  const out = { moist: 8, board: 20 };
+  const drainOff = out.moist + ins + out.board + 250;
+  const wallName = set.wall === 'gjuten' ? `Källarvägg platsgjuten betong ${T} mm` : set.wall === 'element' ? `Källarväggselement betong ${T} mm` : `Källarvägg lättklinkerblock ${T} mm`;
+  const wallColor = set.wall === 'leca' ? '#a39b8b' : COLORS.betong;
+  let corners = 0;
+  for (const c of contours) {
+    res.parts.push(
+      { layer: 'grund', name: 'Makadam (kapillärbrytande) 200 mm', color: COLORS.makadam, shape: { t: 'prism', pts: offsetPolygon(c, -T), z0: base - 500, z1: base - 300 } },
+      { layer: 'grund', name: 'Cellplast under källargolv 200 mm', color: COLORS.eps, shape: { t: 'prism', pts: offsetPolygon(c, -T), z0: base - 300, z1: base - 100 } },
+      { layer: 'grund', name: 'Källargolv betong 100 mm', color: COLORS.betong, shape: { t: 'prism', pts: offsetPolygon(c, -T), z0: base - 100, z1: base } },
+      ...edgeBeams(c, T / 2, sulaBot, sulaTop, 600, COLORS.betong, 'Grundsula betong 600 × 300'),
+      ...edgeBeams(c, T / 2, sulaTop, wallTop, T, wallColor, wallName),
+      ...edgeBeams(offsetPolygon(c, out.moist), out.moist / 2, sulaTop, MARK + 100, out.moist, '#2a2a2a', 'Fuktskydd (bitumenmembran)'),
+      ...edgeBeams(offsetPolygon(c, out.moist + ins), ins / 2, sulaTop, MARK - 50, ins, COLORS.eps, `Isolering källarvägg XPS ${ins} mm`),
+      ...edgeBeams(offsetPolygon(c, out.moist + ins + out.board), out.board / 2, sulaTop, MARK - 150, out.board, '#3a3d42', 'Dränerande skiva (gropmatta)'),
+      ...edgeBeams(offsetPolygon(c, drainOff + 250), 300, sulaBot - 100, sulaTop + 150, 600, COLORS.makadam, 'Dränerande makadam runt dränröret'),
+    );
+    // Dränrör runt källaren i höjd med grundsulans underkant, spolbrunn i varje hörn
+    const ring = offsetPolygon(c, drainOff);
+    ring.forEach((p, i) => {
+      const r = ring[(i + 1) % ring.length];
+      const z = sulaBot + 55;
+      res.parts.push({ layer: 'grund', name: 'Dränrör Ø110', color: COLORS.dran, shape: { t: 'beam', a: { x: p.x, y: p.y, z }, b: { x: r.x, y: r.y, z }, across: 110, thick: 110, side: { x: 0, y: 0, z: 1 } } });
+      res.parts.push({ layer: 'grund', name: 'Spolbrunn Ø200', color: '#4a5560', shape: { t: 'pipe', a: { x: p.x, y: p.y, z: sulaBot - 100 }, b: { x: p.x, y: p.y, z: MARK + 20 }, d: 200 } });
+      corners++;
+    });
+    // Spont: stålväggar runt schaktet
+    if (set.dig === 'spont')
+      res.parts.push(...edgeBeams(offsetPolygon(c, drainOff + 900), 6, sulaBot - 1500, MARK + 300, 12, COLORS.stal, 'Spont (stål)'));
+    // Pumpbrunn vid högt grundvatten
+    if (set.water === 'hogt' && contours[0] === c) {
+      const p = ring[0];
+      const d = add(p, mul(normalize(sub(p, ring[2] ?? p)), 700));
+      res.parts.push({ layer: 'grund', name: 'Pumpbrunn Ø600 med dränkbar pump', color: '#2f5f8a', shape: { t: 'pipe', a: { x: d.x, y: d.y, z: sulaBot - 900 }, b: { x: d.x, y: d.y, z: MARK + 30 }, d: 600 } });
+    }
+  }
+
+  // ----- Mängder -----
+  const Pdrain = contours.reduce((s, c) => s + polygonPerimeter(offsetPolygon(c, drainOff)), 0) / 1000;
+  const Pwall = P - (T / 1000) * 4; // väggens mittlinje ungefär
+  const Aout = contours.reduce((s, c) => s + polygonArea(offsetPolygon(c, drainOff + 600)), 0) / 1e6; // schaktbotten med arbetsutrymme
+  const Pout = contours.reduce((s, c) => s + polygonPerimeter(offsetPolygon(c, drainOff + 600)), 0) / 1000;
+  const D = depth + 0.2;
+  const excav = set.dig === 'slant' ? Aout * D + (Pout * D * D) / 2 + (4 * D * D * D) / 3 : Aout * D;
+  const houseVol = (A + (P * (T + ins + 30)) / 1000) * D;
+  const backfill = Math.max(0, excav - houseVol);
+  const G1 = 'Mark och schakt';
+  q(G1, set.dig === 'slant' ? 'Schakt för källare med slänter 1:1' : 'Schakt för källare inom spont', 'm³', excav, `Ca ${sv(D)} m djupt, 0,6 m arbetsutrymme runt väggarna`);
+  if (set.dig === 'spont') q(G1, 'Spont (stålspont, hyrs, slås och dras)', 'm²', (Pout + 1.2 * 4) * (D + 1.5), 'Raka schaktväggar – när det inte finns plats för slänter');
+  q(G1, 'Bortforsling av schaktmassor', 'm³', (excav - backfill * 0.7) * 1.2, 'Massorna sväller ca 20 % när de grävs upp');
+  q(G1, 'Återfyllning med dränerande krossmaterial', 'm³', backfill, 'Packas i lager runt källaren');
+  q(G1, 'Markduk/geotextil mot schaktväggen', 'm²', Pout * D);
+  q(G1, 'Dränrör Ø110 med strumpa, i nivå med grundsulan', 'm', Pdrain + 6, 'Fall mot utlopp (dagvatten, stenkista eller pumpbrunn)');
+  q(G1, 'Dränerande makadam runt dränröret', 'm³', Pdrain * 0.6 * 0.45);
+  q(G1, 'Spolbrunn Ø200 för dränering', 'st', corners, 'En i varje hörn, så att dräneringen kan spolas ren');
+  if (set.water === 'hogt') q(G1, 'Pumpbrunn med dränkbar pump och larm', 'st', 1, 'Dräneringen leds hit och pumpas upp till dagvatten');
+
+  const G2 = 'Källare';
+  q(G2, 'Grundsula betong 600 × 300', 'm³', Pwall * 0.6 * 0.3 * 1.05);
+  if (set.wall === 'gjuten') {
+    q(G2, `Betong källarväggar ${T} mm (C30/37)`, 'm³', Pwall * wallH * (T / 1000) * 1.05);
+    q(G2, 'Formsättning källarväggar (båda sidor)', 'm²', Pwall * wallH * 2);
+    q(G2, 'Armering (uppskattning 60 kg/m³ betong)', 'kg', (Pwall * wallH * (T / 1000) + Pwall * 0.18) * 60);
+  } else if (set.wall === 'element') {
+    q(G2, `Källarväggselement betong ${T} mm`, 'm²', Pwall * wallH, `ca ${Math.ceil(Pwall / 2.4)} element à 2,4 m`);
+    q(G2, 'Kranhyra för montage av element (1 dag)', 'st', 1);
+    q(G2, 'Fogband i elementskarvar', 'm', Math.ceil(Pwall / 2.4) * wallH);
+    q(G2, 'Armering (uppskattning 60 kg/m³ betong)', 'kg', Pwall * 0.18 * 60, 'Grundsulan');
+  } else {
+    const blocks = (Pwall * wallH) / (0.59 * 0.19);
+    q(G2, `Lättklinkerblock ${T} mm`, 'st', blocks * 1.05, 'Block 590 × 190 mm');
+    q(G2, 'Murbruk (torrbruk, säck 25 kg)', 'st', Math.ceil((Pwall * wallH) / 0.9));
+    q(G2, 'Murfor (armering i var annan liggfog)', 'm', (Pwall * wallH) / 0.4);
+    q(G2, 'Grundputs på utsidan (före fuktskyddet)', 'm²', Pwall * belowH);
+    q(G2, 'Armering (uppskattning 60 kg/m³ betong)', 'kg', Pwall * 0.18 * 60, 'Grundsulan');
+  }
+  q(G2, 'Fuktskydd på utsida (bitumenmembran, svetsas)', 'm²', Pwall * (belowH + 0.1) * 1.1);
+  q(G2, `Isolering källarvägg XPS ${ins} mm (utvändig)`, 'm²', Pwall * belowH * 1.05, 'Fuktsäker cellplast som tål jordtryck');
+  q(G2, 'Dränerande skiva (gropmatta) utanpå isoleringen', 'm²', Pwall * belowH * 1.05);
+  if (set.water === 'hogt') q(G2, 'Fogband/injekteringsslang i gjutfogar (vattentät källare)', 'm', Pwall * 2);
+  q(G2, 'Makadam under källargolv 200 mm (kapillärbrytande)', 'm³', A * 0.2 * 1.1);
+  q(G2, 'Cellplast under källargolv 200 mm', 'm²', A * 2 * 1.05, '2 lager à 100 mm');
+  q(G2, 'Betong källargolv 100 mm', 'm³', A * 0.1 * 1.05);
+  q(G2, 'Armeringsnät K131 i källargolvet', 'st', Math.ceil((A * 1.15) / 11.75));
+  q(G2, 'Radonduk och tätade genomföringar', 'm²', A * 1.1, 'Behövs på normal- och högradonmark');
+
+  const wallText = set.wall === 'gjuten' ? 'platsgjutna betongväggar' : set.wall === 'element' ? 'betongelement' : 'lättklinkerblock';
+  res.summary = `Källargrund, ${sv(A)} m², ${wallText}, ${ins} mm utvändig isolering, schakt ${sv(D)} m djupt`;
+  res.steps = [
+    'Markundersökning (geoteknik): jordart och grundvattennivå avgör hur källaren byggs.',
+    set.dig === 'slant'
+      ? 'Schakt med slänter (ca 1:1) och 0,6 m arbetsutrymme runt väggarna. Länshåll om vatten tränger in.'
+      : 'Spont slås ner runt schaktet, sedan schaktas det inom sponten. Länshåll om vatten tränger in.',
+    'Makadam och grundsula gjuts runt hela källaren.',
+    set.wall === 'gjuten'
+      ? 'Formar ställs, armering binds och väggarna gjuts. Formarna rivs efter några dagar.'
+      : set.wall === 'element'
+        ? 'Betongelementen lyfts på plats med kran och fogas.'
+        : 'Lättklinkerblocken muras med murfor i fogarna och får grundputs på utsidan.',
+    'Fuktskydd (bitumenmembran) svetsas på utsidan, ända upp över marknivån.',
+    `Utvändig isolering (${ins} mm XPS) och dränerande skiva (gropmatta) monteras.`,
+    'Dränrör läggs i makadam vid grundsulan med spolbrunnar i hörnen, och leds till utlopp' + (set.water === 'hogt' ? ' eller pumpbrunn.' : '.'),
+    'Källargolv: kapillärbrytande makadam, cellplast, radonduk och betong.',
+    'Återfyllning med dränerande krossmaterial i lager. Marken lutar bort från huset (1:20 de första 3 m).',
+  ];
+  res.notes.push(
+    { level: 'warn', text: 'En källare är fuktkänslig – fuktsäkerhetsprojektering och noggrann dränering är avgörande.' },
+    { level: 'info', text: 'Källarväggar dimensioneras av konstruktör för jordtryck.' },
+  );
+  if (set.water === 'hogt')
+    res.notes.push({
+      level: 'warn',
+      text: 'Högt grundvatten: källaren måste vara vattentät (tät betong och fogband i gjutfogarna, eller en "vit tank") och dräneringen pumpas bort. Konstruktören kontrollerar också att källaren inte flyter upp av vattentrycket.',
+    });
+  if (set.wall === 'leca')
+    res.notes.push({ level: 'info', text: 'Lättklinkerblock är lätta att mura själv men tål mindre jordtryck än betong – passar för grunda källare med låg fyllning.' });
+  if (set.dig === 'slant')
+    res.notes.push({ level: 'info', text: `Med slänter blir schaktgropen ca ${sv(D + 1)} m större än huset åt varje håll (slänt 1:1 plus arbetsutrymme) – kontrollera att det finns plats till tomtgräns och grannhus. Annars: spont.` });
+  const drawn = Math.max(...(house.floors.find((f) => f.level < 0)?.walls.filter((w) => w.kind === 'yttervagg').map((w) => w.thickness) ?? [0]));
+  const real = T + ins + out.moist + out.board;
+  if (drawn > 0 && Math.abs(drawn - real) > 60)
+    res.notes.push({ level: 'info', text: `Källarens ytterväggar är ritade ${drawn} mm tjocka, men betong, fuktskydd, isolering och dränerande skiva blir ca ${real} mm. Ändra väggtjockleken i källaren om du vill att ritningen ska stämma.` });
 }

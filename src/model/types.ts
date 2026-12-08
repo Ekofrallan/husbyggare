@@ -149,6 +149,18 @@ export interface EnergySettings {
   ort?: ClimateZone;
 }
 
+/** Källarens byggteknik */
+export interface BasementSettings {
+  /** Källarväggarna: platsgjuten betong, prefabricerade betongelement eller lättklinkerblock */
+  wall?: 'gjuten' | 'element' | 'leca';
+  /** Utvändig isolering, mm cellplast (XPS) */
+  insulation?: 100 | 150 | 200;
+  /** Grundvattnet på tomten: lågt (under källargolvet) eller högt */
+  water?: 'lagt' | 'hogt';
+  /** Schaktet: med slänter (kräver plats) eller spont (raka väggar, trång tomt) */
+  dig?: 'slant' | 'spont';
+}
+
 export interface VaSettings {
   /** Var vattenrören (rör-i-rör) går på nedersta våningen: i plattan eller i taket */
   water?: 'platta' | 'tak';
@@ -348,6 +360,8 @@ export interface House {
   roof?: RoofSettings;
   /** Val för vatten och avlopp */
   va?: VaSettings;
+  /** Källarens byggteknik (bara om huset har källare) */
+  basement?: BasementSettings;
   /** Val för ventilation, uppvärmning och klimatort */
   energy?: EnergySettings;
   facadeMat?: string;

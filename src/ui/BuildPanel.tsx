@@ -5,7 +5,8 @@ import { useStore } from '../store';
 import { waterRoute } from '../construction/plumbing';
 import { CLIMATE, energySettings, FLOOR_HEATING, floorHeating, HEAT_SYSTEMS, VENT_SYSTEMS } from '../construction/ventilation';
 import { sortedFloors } from '../model/levels';
-import type { EnergySettings } from '../model/types';
+import type { BasementSettings, EnergySettings } from '../model/types';
+import { basementSettings } from '../construction/foundation';
 
 const fmt = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
 
@@ -46,6 +47,55 @@ function VentOptions() {
           )}
         </div>
       ))}
+    </>
+  );
+}
+
+/** Val för källaren: väggar, isolering, grundvatten och schakt */
+function BasementOptions() {
+  const house = useStore((s) => s.house);
+  const b = basementSettings(house);
+  const set = (patch: BasementSettings) => useStore.getState().applyHouse((h) => ({ ...h, basement: { ...h.basement, ...patch } }));
+  const sel = <T extends string | number>(label: string, value: T, options: [T, string][], onChange: (v: T) => void) => (
+    <label className="field">
+      <span>{label}</span>
+      <select
+        value={String(value)}
+        onChange={(ev) => {
+          ev.target.blur();
+          const o = options.find(([v]) => String(v) === ev.target.value);
+          if (o) onChange(o[0]);
+        }}
+      >
+        {options.map(([v, l]) => (
+          <option key={String(v)} value={String(v)}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <h4>Källaren</h4>
+      {sel('Källarväggar', b.wall, [
+        ['gjuten', 'Platsgjuten betong 200 mm'],
+        ['element', 'Betongelement 200 mm (monteras med kran)'],
+        ['leca', 'Lättklinkerblock 250 mm (muras)'],
+      ], (wall) => set({ wall }))}
+      {sel('Utvändig isolering', b.insulation, [
+        [100, '100 mm XPS'],
+        [150, '150 mm XPS'],
+        [200, '200 mm XPS'],
+      ], (insulation) => set({ insulation }))}
+      {sel('Grundvatten på tomten', b.water, [
+        ['lagt', 'Lågt – under källargolvet'],
+        ['hogt', 'Högt – vattentät källare och pumpbrunn'],
+      ], (water) => set({ water }))}
+      {sel('Schakt', b.dig, [
+        ['slant', 'Med slänter (kräver plats runt huset)'],
+        ['spont', 'Med spont (raka väggar, trång tomt)'],
+      ], (dig) => set({ dig }))}
     </>
   );
 }
@@ -111,6 +161,7 @@ export function BuildPanel() {
                 <small>{L.summary}</small>
               </span>
             </summary>
+            {id === 'grund' && house.floors.some((f) => f.level < 0) && <BasementOptions />}
             {id === 'va' && <VaOptions />}
             {id === 'vent' && <VentOptions />}
             {L.notes.map((n, k) => (
