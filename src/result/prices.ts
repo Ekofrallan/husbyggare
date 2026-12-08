@@ -25,6 +25,9 @@ const RULES: Rule[] = [
   [/^Sättsteg/i, 400, 200],
   [/^Stolpe under vilplan/i, 1500, 800],
   [/^Infästning av vangstycke/i, 800, 1000],
+  // Spiraltrappa
+  [/^Spiraltrappa:/i, 38000, 9000],
+  [/^Fotplatta och infästning av mittstolpe/i, 800, 1200],
   // Svävande trappa (räcke ingår i trappraden)
   [/^Trappa, svävande/i, 18000, 15000],
   [/^Extra reglar och kortlingar/i, 25, 40],

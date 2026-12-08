@@ -34,8 +34,8 @@ flyttas in i `PLAN.md`.
   - Appen varnar om fönstret krockar med ett golv som inte har tagits bort, eller om en bärande vägg försvagas för mycket.
 
 ### Trappor
-Trappor kan vara massiva, öppna med vangstycken eller mittbalk, eller svävande (stegen sitter i väggen).
-Fler trapptyper: se Spiraltrappor under Mindre förbättringar.
+Trappor kan vara raka, L, U eller spiral, och massiva, öppna med vangstycken eller mittbalk, eller svävande. Inga fler
+trapptyper på listan just nu.
 
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
@@ -49,7 +49,6 @@ Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
 Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
-- [ ] Spiraltrappor.
 - [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Källarens byggteknik i detalj: betongväggar, fuktskydd, dränering och schakt.
 - [ ] Bjälkar åt olika håll i olika delar av ett L-format hus.

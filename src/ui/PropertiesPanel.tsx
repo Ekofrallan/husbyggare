@@ -4,7 +4,7 @@ import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
 import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
 import { FLOAT_FIX_LABEL, floatFix, floatInfo, type FloatFix } from '../model/floatstair';
-import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, stairBuild, stairGeometry, standUnder } from '../model/levels';
+import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, SPIRAL, spiralDefaultSweep, spiralHeadroom, stairBuild, stairGeometry, standUnder } from '../model/levels';
 import {
   deleteOpening,
   deleteStair,
@@ -179,9 +179,14 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
   const hasAbove = !!floorAbove(house, floor);
   const shape = s.shape ?? 'rak';
   const avail = g.before + g.after;
+  const spiral = shape === 'spiral';
   const setShape = (v: StairShape) => {
     if (v === shape) return;
-    if (v === 'rak') set({ shape: 'rak', length: Math.round(g.going * g.treads) });
+    if (v === 'spiral') return set({ shape: 'spiral', width: Math.max(s.width, SPIRAL.defaultD), sweep: undefined });
+    // Från spiraltrappa: diametern blir en vanlig trappbredd igen
+    const width = spiral ? 1000 : s.width;
+    if (v === 'rak') set({ shape: 'rak', width, length: spiral ? Math.round(260 * g.treads) : Math.round(g.going * g.treads) });
+    else if (spiral) set({ shape: v, width, going: 270, before: undefined });
     else set({ shape: v, going: Math.round(s.going ?? Math.min(300, Math.max(240, g.going))), before: undefined });
   };
   const turnLabel = g.turnSteps === 1 ? 'vilplan' : `${g.turnSteps} svängda steg`;
@@ -201,9 +206,11 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
           <option value="rak">Rak trappa</option>
           <option value="L">L-trappa (kvartsvängd)</option>
           <option value="U">U-trappa (halvsvängd)</option>
+          <option value="spiral">Spiraltrappa</option>
         </select>
       </label>
-      {shape !== 'rak' && (
+      {spiral && <SpiralOptions s={s} floor={floor} set={set} />}
+      {shape !== 'rak' && !spiral && (
         <>
           <label className="field">
             <span>Svängen</span>
@@ -252,9 +259,13 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
           </p>
         </>
       )}
-      <StairBuildOptions s={s} floor={floor} />
-      <NumberField label="Bredd" value={s.width} unit="mm" min={600} onCommit={(v) => set({ width: v })} />
-      {shape === 'rak' ? (
+      {!spiral && <StairBuildOptions s={s} floor={floor} />}
+      {spiral ? (
+        <NumberField label="Diameter" value={s.width} unit="mm" min={SPIRAL.minD} onCommit={(v) => set({ width: Math.max(SPIRAL.minD, v) })} />
+      ) : (
+        <NumberField label="Bredd" value={s.width} unit="mm" min={600} onCommit={(v) => set({ width: v })} />
+      )}
+      {spiral ? null : shape === 'rak' ? (
         <NumberField label="Längd i planet" value={s.length} unit="mm" min={1000} onCommit={(v) => set({ length: v })} />
       ) : (
         <NumberField label="Stegdjup" value={Math.round(g.going)} unit="mm" min={150} onCommit={(v) => set({ going: v })} />
@@ -268,7 +279,7 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
         <dd>{Math.round(floorToFloor(floor))} mm</dd>
         <dt>Antal steg</dt>
         <dd>{g.rises} st</dd>
-        {shape !== 'rak' && (
+        {shape !== 'rak' && !spiral && (
           <>
             <dt>Uppdelning</dt>
             <dd>
@@ -282,15 +293,17 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
         </dd>
         <dt>Steghöjd</dt>
         <dd className={riseOk ? '' : 'bad'}>{Math.round(g.rise)} mm</dd>
-        <dt>Stegdjup</dt>
+        <dt>{spiral ? 'Stegdjup i gånglinjen' : 'Stegdjup'}</dt>
         <dd>{Math.round(g.going)} mm</dd>
         <dt>2 × steghöjd + stegdjup</dt>
         <dd className={ruleOk ? 'good' : 'bad'}>{Math.round(g.stepRule)} mm</dd>
       </dl>
       <p className="note">
         Tumregel för en bekväm trappa: 2 × steghöjd + stegdjup ≈ {lo}–{hi} mm och steghöjd högst ca {STAIR_RULES.maxRise} mm.
-        {!ruleOk && (g.stepRule < lo ? ' Trappan är brant – gör den längre.' : ' Trappan är flack – den kan göras kortare.')}{' '}
-        {shape !== 'rak' && (g.turnSteps === 1
+        {!ruleOk && (spiral
+          ? g.stepRule < lo ? ' Trappan är brant – välj mer vridning eller större diameter.' : ' Trappan är flack – välj mindre vridning.'
+          : g.stepRule < lo ? ' Trappan är brant – gör den längre.' : ' Trappan är flack – den kan göras kortare.')}{' '}
+        {shape !== 'rak' && !spiral && (g.turnSteps === 1
           ? ' Vilplanet görs minst lika djupt som trappan är bred.'
           : ' Svängda steg ska ha ungefär samma stegdjup som de raka på gånglinjen och inte bli för smala vid innersidan.')}{' '}
         Kontrollera alltid mot BBR.
@@ -372,6 +385,66 @@ function StairBuildOptions({ s, floor }: { s: Stair; floor: Floor }) {
           </p>
         </>
       )}
+    </>
+  );
+}
+
+/** Spiraltrappa: åt vilket håll och hur mycket den vrider sig, fri höjd och vad som gäller */
+function SpiralOptions({ s, floor, set }: { s: Stair; floor: Floor; set: (p: Partial<Stair>) => void }) {
+  const g = stairGeometry(s, floorToFloor(floor));
+  const sweep = s.sweep ?? spiralDefaultSweep(g.rises);
+  const head = spiralHeadroom(s, g);
+  const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+  const free = (s.width - SPIRAL.pole) / 2;
+  const sweeps = [270, 315, 360, 405, 450, 495, 540];
+  const name = (d: number) => (d === 270 ? '¾ varv' : d === 360 ? '1 varv' : d === 450 ? '1¼ varv' : d === 540 ? '1½ varv' : '');
+  return (
+    <>
+      <label className="field">
+        <span>Svänger åt</span>
+        <select
+          value={s.turn ?? 'hoger'}
+          onChange={(e) => {
+            e.target.blur();
+            set({ turn: e.target.value as 'vanster' | 'hoger' });
+          }}
+        >
+          <option value="hoger">Höger (medurs)</option>
+          <option value="vanster">Vänster (moturs)</option>
+        </select>
+      </label>
+      <label className="field">
+        <span>Vrider sig</span>
+        <select
+          value={sweep}
+          onChange={(e) => {
+            e.target.blur();
+            set({ sweep: Number(e.target.value) });
+          }}
+        >
+          {sweeps.map((d) => (
+            <option key={d} value={d}>
+              {d}°{name(d) && ` (${name(d)})`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <dl className="facts">
+        <dt>Fri bredd på stegen</dt>
+        <dd className={free < 600 ? 'bad' : ''}>{Math.round(free)} mm</dd>
+        {head !== null && (
+          <>
+            <dt>Fri höjd under varvet ovanför</dt>
+            <dd className={head < 2000 ? 'bad' : ''}>{m(head)} m</dd>
+          </>
+        )}
+      </dl>
+      {head !== null && head < 2000 && <p className="warn">Man slår i huvudet där trappan går ett helt varv – välj mer vridning så att stegen blir glesare, eller mindre än ett varv.</p>}
+      <p className="note">
+        Kilformade plansteg runt en mittstolpe av stål, med räcke på utsidan. Hålet i bjälklaget blir runt och lika stort som trappan.
+        Stegdjupet mäts i gånglinjen, en bit ut från stolpen. En spiraltrappa tar lite plats men är brantare och svårare att bära
+        saker i – den passar bäst som extra trappa eller upp till ett loft. Som enda trappa bör diametern vara minst 1,6–1,8 m. Kontrollera mot BBR.
+      </p>
     </>
   );
 }

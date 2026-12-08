@@ -3,7 +3,7 @@
 // lagren inte räknar: fönster, dörrar, ytskikt, kök, badrumsinredning, trappor och projektkostnader.
 import { LAYER_ORDER } from '../construction';
 import type { LayerId, LayerResult } from '../construction/types';
-import { floorAbove, floorToFloor, OPEN_STAIR, sortedFloors, stairBuild, stairGeometry } from '../model/levels';
+import { floorAbove, floorToFloor, isSpiral, OPEN_STAIR, sortedFloors, stairBuild, stairGeometry } from '../model/levels';
 import { dist } from '../model/geometry';
 import { detectRooms, isFloorRoom } from '../model/rooms';
 import { isOuterKind } from '../model/types';
@@ -56,6 +56,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let wcs = 0;
   let stairs = 0;
   // Öppna trappor: vangstycken/mittbalk (m), plansteg, sättsteg och infästningar
+  const spiral: number[] = []; // diametrar (mm)
   const open = { float: 0, floatTreads: 0, count: 0, vangLimtra: 0, vangStal: 0, beamLimtra: 0, beamStal: 0, treads: 0, risers: 0, posts: 0 };
   for (const f of sortedFloors(house)) {
     for (const o of f.openings) {
@@ -85,6 +86,10 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
     }
     if (floorAbove(house, f))
       for (const st of f.stairs ?? []) {
+        if (isSpiral(st)) {
+          spiral.push(st.width);
+          continue;
+        }
         const b = stairBuild(st);
         if (b === 'massiv') {
           stairs++;
@@ -130,6 +135,10 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Inredning', 'Badrum: WC, tvättställ med kommod, duschvägg och spegel', 'st', baths);
   add('Inredning', 'WC: toalett och tvättställ', 'st', wcs);
   add('Inredning', 'Trappa mellan våningarna (inkl. räcke)', 'st', stairs);
+  if (spiral.length) {
+    add('Spiraltrappa', 'Spiraltrappa: mittstolpe av stål, plansteg av trä, räcke och handledare', 'st', spiral.length, `Diameter ${spiral.map((d) => (d / 1000).toFixed(1).replace('.', ',')).join(', ')} m – leverantören måttanpassar efter våningshöjden`);
+    add('Spiraltrappa', 'Fotplatta och infästning av mittstolpe (golv och bjälklag)', 'st', spiral.length, 'Stolpen bultas i golvet och i bjälklagets kant vid hålet');
+  }
   if (open.float) {
     add('Svävande trappa', 'Trappa, svävande: räcke/ledstång på fria sidan och montage', 'st', open.float, 'Förstärkningen i väggen finns under Stomme');
     add('Svävande trappa', `Plansteg massivt trä ${OPEN_STAIR.floatTread} mm (bär ut från väggen)`, 'st', open.floatTreads);

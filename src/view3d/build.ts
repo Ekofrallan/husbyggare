@@ -10,7 +10,7 @@ import { wallPolygons } from '../model/wallgeom';
 import { pointKey } from '../model/geometry';
 import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
-import { OPEN_STAIR, stairBuild, stairGeometry, treadT } from '../model/levels';
+import { isSpiral, OPEN_STAIR, SPIRAL, stairBuild, stairGeometry, treadT } from '../model/levels';
 
 export const MM = 0.001;
 
@@ -359,6 +359,25 @@ const centroid = (pts: Point[]) => ({ x: pts.reduce((s, p) => s + p.x, 0) / pts.
 export function buildStair(st: Stair, f2f: number): Box[] {
   const g = stairGeometry(st, f2f);
   const b = stairBuild(st);
+  if (isSpiral(st)) {
+    // Spiraltrappa: mittstolpe hela vägen upp, tunna kilformade plansteg och en räckesspjäla vid varje stegs ytterkant
+    const out: Box[] = [];
+    const add3 = (key: string, pts: Point[], h0: number, h1: number) =>
+      out.push({ key: `${st.id}-${key}`, pos: [0, 0, 0], size: [1, 1, 1], rotY: 0, stairId: st.id, part: 'stair', prism: { pts, h0, h1 } });
+    const r = SPIRAL.pole / 2;
+    add3('pole', Array.from({ length: 16 }, (_, k) => add(st.center, { x: r * Math.cos((k * Math.PI) / 8), y: r * Math.sin((k * Math.PI) / 8) })), 0, f2f + 900);
+    g.steps.forEach((s, i) => {
+      const top = s.n * g.rise;
+      add3(`t${i}`, s.poly, top - OPEN_STAIR.tread, top);
+      const arc = s.sides;
+      const p = arc[Math.floor(arc.length / 2)][0];
+      const d = dist(p, st.center) || 1;
+      const c = add(st.center, mul({ x: p.x - st.center.x, y: p.y - st.center.y }, (d - 40) / d));
+      const h = 12;
+      add3(`b${i}`, [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x + h, y: c.y + h }, { x: c.x - h, y: c.y + h }], top, top + 900);
+    });
+    return out;
+  }
   if (b !== 'massiv') {
     const O = { ...OPEN_STAIR, tread: treadT(st) };
     const mat = st.beamMat ?? 'limtra';

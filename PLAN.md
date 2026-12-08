@@ -254,3 +254,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Appen känner av vilka steg som står mot en vägg och varnar för steg som inte når en vägg, väggar som inte är bärande och för tunna regelväggar. Påminner om räcke på fria sidan (BBR)
 - [x] Förstärkning av väggen (`stair.wallFix`): förstärkt regelvägg (extra regel vid varje stegkant, kortling under steget, plywood), stålprofil UPE 160 med konsoler, eller massiv vägg (KL-trä/betong). Betongväggar bär stegen direkt
 - [x] Förstärkningen syns i stommen i 3D och hamnar i stommens materiallista med priser; varningarna i stommens notiser. 3D visar fristående plansteg utan sättsteg
+
+### Spiraltrappa (2026-12-08)
+- [x] Ny form "Spiraltrappa" (`stair.shape = 'spiral'`): kilformade plansteg runt en mittstolpe av stål. Bredden är diametern (minst 1,2 m, förval 1,6 m)
+- [x] Svänger åt höger eller vänster och vrider sig 270–540° (`stair.sweep`, förval ca 13 steg per varv). Stegdjupet mäts i gånglinjen
+- [x] Panelen visar fri bredd på stegen och fri höjd under varvet ovanför (varnar under 2,0 m)
+- [x] Runt hål i bjälklaget med kantbalk, i 3D syns stolpe, plansteg och räckesspjälor. Plan, sektion och gå runt fungerar som för andra trappor
+- [x] Materiallistan och kalkylen: spiraltrappa komplett och infästning av mittstolpen

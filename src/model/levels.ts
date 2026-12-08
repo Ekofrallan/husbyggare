@@ -24,8 +24,15 @@ export const OPEN_STAIR = {
 /** Planstegets tjocklek för en öppen trappa */
 export const treadT = (s: Stair) => ((s.build ?? 'massiv') === 'svavande' ? OPEN_STAIR.floatTread : OPEN_STAIR.tread);
 
-/** Hur trappan bärs (äldre filer och L/U-trappor med mittbalk räknas som det som går) */
+/** Spiraltrappa: mittstolpens diameter och gånglinjen (andel av stegbredden ut från stolpen) */
+export const SPIRAL = { pole: 140, walk: 0.65, minD: 1200, defaultD: 1600 };
+export const isSpiral = (s: Stair) => s.shape === 'spiral';
+/** Förvald vridning: ungefär 13 steg per varv, avrundat till 45° */
+export const spiralDefaultSweep = (rises: number) => Math.max(270, Math.min(540, Math.round((rises * 360) / 13 / 45) * 45));
+
+/** Hur trappan bärs (äldre filer och L/U-trappor med mittbalk räknas som det som går; en spiraltrappa bärs av mittstolpen och är alltid öppen) */
 export const stairBuild = (s: Stair): StairBuild => {
+  if (isSpiral(s)) return 'vang';
   const b = s.build ?? 'massiv';
   return b === 'mittbalk' && (s.shape ?? 'rak') !== 'rak' ? 'vang' : b;
 };
@@ -132,7 +139,7 @@ export function clearUnder(s: Stair, g: StairGeom, st: StairStep): number {
 
 /** Första steget (i gångriktningen) där man kan stå upprätt under en öppen trappa, och hur mycket av trappan som är lägre */
 export function standUnder(s: Stair, g: StairGeom, need = 2000): { step: StairStep; index: number } | null {
-  if (stairBuild(s) === 'massiv') return null;
+  if (stairBuild(s) === 'massiv' || isSpiral(s)) return null;
   const i = g.steps.findIndex((st) => clearUnder(s, g, st) >= need);
   return i < 0 ? null : { step: g.steps[i], index: i };
 }
@@ -190,6 +197,7 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
   const rises = stairRises(f2f);
   const treads = rises - 1;
   const rise = f2f / rises;
+  if (shape === 'spiral') return spiralGeometry(s, rises, rise, dir, perp);
   const turnSteps = stairTurnSteps(s);
   const avail = Math.max(0, treads - turnSteps);
   const before = shape === 'rak' ? treads : Math.max(0, Math.min(avail, Math.round(s.before ?? Math.ceil(avail / 2))));
@@ -325,4 +333,77 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
     sizeAlong: Math.max(...xs) - Math.min(...xs),
     sizeAcross: Math.max(...ys) - Math.min(...ys),
   };
+}
+
+/**
+ * Spiraltrappa: kilformade plansteg runt en mittstolpe. Lokalt system: stolpen i origo, första stegets framkant
+ * pekar åt −y (bort från höger sida) och man går uppåt längs +x, så att trappan svänger åt höger (speglas för vänster).
+ */
+function spiralGeometry(s: Stair, rises: number, rise: number, dir: Point, perp: Point): StairGeom {
+  const R = Math.max(SPIRAL.minD, s.width) / 2;
+  const rp = SPIRAL.pole / 2;
+  const rw = rp + (R - rp) * SPIRAL.walk;
+  const treads = rises - 1;
+  const sweep = s.sweep ?? spiralDefaultSweep(rises);
+  const th = ((sweep / rises) * Math.PI) / 180;
+  const a0 = -Math.PI / 2;
+  const m = (s.turn ?? 'hoger') === 'vanster' ? -1 : 1;
+  const pol = (r: number, a: number): Point => ({ x: r * Math.cos(a), y: r * Math.sin(a) });
+  const at = (p: Point) => add(s.center, add(mul(dir, p.x), mul(perp, p.y * m)));
+  const seg = Math.max(2, Math.ceil(th / (Math.PI / 24)));
+  const steps: StairStep[] = [];
+  for (let i = 0; i < treads; i++) {
+    const a = a0 + i * th;
+    const b = a + th;
+    const outer = Array.from({ length: seg + 1 }, (_, k) => pol(R, a + ((b - a) * k) / seg));
+    const poly = [pol(rp, a), ...outer, pol(rp, b)].map(at);
+    const arc = outer.map(at);
+    steps.push({
+      poly,
+      n: i + 1,
+      kind: 'svangt',
+      sides: arc.slice(1).map((p, k) => [arc[k], p] as [Point, Point]),
+      front: [at(pol(rp, a)), at(pol(R, a))],
+    });
+  }
+  const end = a0 + rises * th;
+  const nPath = Math.max(8, Math.ceil((end - a0) / (Math.PI / 18)));
+  const path = Array.from({ length: nPath + 1 }, (_, k) => at(pol(rw, a0 + ((end - a0) * k) / nPath)));
+  const outline = Array.from({ length: 36 }, (_, k) => at(pol(R, (k * 2 * Math.PI) / 36)));
+  const going = rw * th;
+  const last = path.length - 1;
+  const dx = path[last].x - path[last - 1].x;
+  const dy = path[last].y - path[last - 1].y;
+  const dl = Math.hypot(dx, dy) || 1;
+  return {
+    dir,
+    perp,
+    outline,
+    corners: outline,
+    parts: [outline],
+    rises,
+    treads,
+    rise,
+    going,
+    stepRule: 2 * rise + going,
+    steps,
+    path,
+    bottom: path[0],
+    top: path[last],
+    topDir: { x: dx / dl, y: dy / dl },
+    before: 0,
+    after: 0,
+    turnSteps: treads,
+    sizeAlong: 2 * R,
+    sizeAcross: 2 * R,
+    posts: [],
+  };
+}
+
+/** Spiraltrappa: fri höjd där man går under ett varv högre upp (mm), eller null om trappan inte går ett helt varv */
+export function spiralHeadroom(s: Stair, g: StairGeom): number | null {
+  const sweep = s.sweep ?? spiralDefaultSweep(g.rises);
+  if (sweep <= 360) return null;
+  const perTurn = (360 / sweep) * g.rises;
+  return perTurn * g.rise - OPEN_STAIR.tread;
 }

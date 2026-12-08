@@ -186,7 +186,7 @@ export interface Furniture {
   color: string;
 }
 
-export type StairShape = 'rak' | 'L' | 'U';
+export type StairShape = 'rak' | 'L' | 'U' | 'spiral';
 
 /**
  * Trappa som går UPP från våningen den tillhör till våningen ovanför – rak, L (kvartsvängd) eller U (halvsvängd).
@@ -221,6 +221,8 @@ export interface Stair {
   risers?: boolean;
   /** Vangstyckenas eller mittbalkens material */
   beamMat?: 'limtra' | 'stal';
+  /** Spiraltrappa: hur många grader trappan vrider sig från nedersta steget till våningen ovanför (bredd = diameter) */
+  sweep?: number;
   /** Svävande trappa: hur väggen som stegen sitter i förstärks */
   wallFix?: 'regel' | 'stal' | 'massiv';
 }
