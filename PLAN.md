@@ -278,3 +278,4 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Varje material har en yta (`materialSurface` i src/model/materials.ts): fogar/skarvar, ojämn eller slät, med relief, grovhet (glans), grovhet i fogarna och ev. metall
 - [x] Relief- och glansbild räknas fram ur färgbilden en gång per material (`surfaceMaps` i src/view3d/materials3d.ts): fogar i kakel, klinker och tegel ligger lägre, brädor och panel får skuggade skarvar, puts och betong blir ojämna, kakel är blankt medan fogarna är matta
 - [x] Gäller även egna material från bilder
+- [x] Rättat: synliga takbjälkar (tak med nockbalk) låg med mittlinjen i takets plan och stack upp ca 18 cm genom taket – syntes som läkt ovanpå pannorna. Nu ligger bjälkens överkant i takets plan, och limträbjälkarna ritas 66 mm breda

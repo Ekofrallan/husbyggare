@@ -42,8 +42,8 @@ export function buildRoofLayer(house: House): LayerResult {
   let midPosts = 0;
   let maxBeamSpan = 0;
   let maxRafter = 0;
-  const add = (name: string, a: P3, b: P3, d: number, side: Point, color = COLORS.tra) =>
-    res.parts.push({ layer: 'tak', name, color, shape: { t: 'beam', a, b, across: 45, thick: d, side: { x: side.x, y: side.y, z: 0 } } } as CPart);
+  const add = (name: string, a: P3, b: P3, d: number, side: Point, color = COLORS.tra, across = 45) =>
+    res.parts.push({ layer: 'tak', name, color, shape: { t: 'beam', a, b, across, thick: d, side: { x: side.x, y: side.y, z: 0 } } } as CPart);
 
   let count = 0;
   let gutter = 0;
@@ -262,7 +262,18 @@ export function buildRoofLayer(house: House): LayerResult {
         for (const sg of opening ? [-opening.side] : [-1, 1]) {
           const out = half + slideOf(sg) + o;
           const ts = tanOf(sg);
-          add(rafterD > 245 ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`, P(t, sg * out, H - (out - half) * ts), P(t, d + (sg * beamW) / 2, ridgeZ - (beamW / 2) * ts), rafterD, a);
+          // Bjälkens överkant ligger i takets plan (under råsponten) – mittlinjen alltså en halv bjälkhöjd längre ner
+          const drop = (rafterD / 2) * Math.hypot(1, ts);
+          const glulam = rafterD > 245;
+          add(
+            glulam ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`,
+            P(t, sg * out, H - (out - half) * ts - drop),
+            P(t, d + (sg * beamW) / 2, ridgeZ - (beamW / 2) * ts - drop),
+            rafterD,
+            a,
+            COLORS.tra,
+            glulam ? 66 : 45,
+          );
         }
         if (opening) cut++;
         continue;
