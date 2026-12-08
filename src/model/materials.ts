@@ -16,6 +16,65 @@ export interface MaterialDef {
   gen?: (ctx: CanvasRenderingContext2D, S: number, rnd: () => number) => void;
 }
 
+/**
+ * Hur ytan fångar ljuset i 3D. Reliefen räknas fram ur bilden:
+ * - fogar: mörka linjer (fogar, skarvar, spår) ligger lägre än plattorna/brädorna
+ * - ojamn: hela ytan är ojämn (puts, betong, matta)
+ * - slat: nästan slät (målad vägg, tapet)
+ */
+export interface Surface {
+  kind: 'fogar' | 'ojamn' | 'slat';
+  /** Hur kraftig reliefen är (0 = platt) */
+  relief: number;
+  /** Ytans grovhet: 0 = blank som glas, 1 = helt matt */
+  rough: number;
+  /** Grovheten i fogarna/de låga delarna */
+  groove?: number;
+  /** Metall (plåt) */
+  metal?: number;
+}
+
+const SURF = (kind: Surface['kind'], relief: number, rough: number, groove?: number, metal?: number): Surface => ({ kind, relief, rough, groove, metal });
+
+/** Ytan för varje inbyggt material */
+const SURFACES: Record<string, Surface> = {
+  'golv-ek': SURF('fogar', 2, 0.42, 0.75),
+  'golv-ljus-ek': SURF('fogar', 2, 0.45, 0.75),
+  'golv-valnot': SURF('fogar', 2, 0.4, 0.75),
+  'golv-grabrun': SURF('fogar', 2, 0.5, 0.8),
+  'golv-klinker-gra': SURF('fogar', 4, 0.55, 0.95),
+  'golv-klinker-vit': SURF('fogar', 4, 0.3, 0.95),
+  'golv-klinker-mork': SURF('fogar', 4, 0.45, 0.95),
+  'golv-schack': SURF('slat', 0.1, 0.22),
+  'golv-betong': SURF('ojamn', 1, 0.55),
+  'golv-matta': SURF('ojamn', 3, 1),
+  'vagg-betong': SURF('ojamn', 1.5, 0.8),
+  'vagg-kakel-vit': SURF('fogar', 4, 0.12, 0.9),
+  'vagg-kakel-metro': SURF('fogar', 4, 0.1, 0.9),
+  'vagg-kakel-gron': SURF('fogar', 4, 0.12, 0.9),
+  'vagg-tapet-rand': SURF('slat', 0.12, 0.85),
+  'vagg-panel': SURF('fogar', 3, 0.6, 0.8),
+  'fasad-tegel': SURF('fogar', 5, 0.9, 1),
+  'fasad-tegel-gult': SURF('fogar', 5, 0.9, 1),
+  'fasad-puts-vit': SURF('ojamn', 3, 0.95),
+  'fasad-puts-gra': SURF('ojamn', 3, 0.95),
+  'tak-betong-svart': SURF('fogar', 5, 0.75, 0.9),
+  'tak-tegel-rod': SURF('fogar', 5, 0.7, 0.9),
+  'tak-plat-svart': SURF('fogar', 2.5, 0.4, 0.5, 0.35),
+  'tak-plat-rod': SURF('fogar', 2.5, 0.4, 0.5, 0.35),
+  'tak-papp': SURF('ojamn', 3, 0.95),
+};
+
+/** Ytan för ett material: egen tabellrad, annars efter kategori (målade väggar, fasadpanel, egna bilder) */
+export function materialSurface(m: MaterialDef): Surface {
+  const s = SURFACES[m.id];
+  if (s) return s;
+  if (!m.builtin) return m.category === 'vagg' ? SURF('ojamn', 1, 0.85) : SURF('ojamn', 1.5, m.category === 'golv' ? 0.6 : 0.85);
+  if (m.id.startsWith('fasad-')) return SURF('fogar', 3, 0.8, 0.9);
+  if (m.category === 'vagg') return SURF('slat', 0.12, 0.88);
+  return SURF('ojamn', 1, 0.8);
+}
+
 export const CATEGORY_LABEL: Record<MatCategory, string> = {
   golv: 'Golv',
   vagg: 'Väggar',

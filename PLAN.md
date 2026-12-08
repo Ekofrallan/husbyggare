@@ -273,3 +273,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Mängder: schakt (slänt 1:1 eller inom spont, med arbetsutrymme), bortforsling, återfyllning, markduk, spont, väggar efter typ (betong/formsättning/armering, element/kran/fogband, block/murbruk/murfor/grundputs), fuktskydd, isolering, gropmatta, fogband vid högt grundvatten, källargolv och radonduk – alla med pris
 - [x] Arbetsordning och råd efter valen, notis om slänternas utbredning och om ritad väggtjocklek inte stämmer med betong + isolering
 - [x] Rättat: källarens ytterväggar räknades också som regelväggar med ytterpanel i stommen. Limträbalk och balkskor i bjälklaget har nu pris
+
+### Bättre material i 3D (2026-12-08)
+- [x] Varje material har en yta (`materialSurface` i src/model/materials.ts): fogar/skarvar, ojämn eller slät, med relief, grovhet (glans), grovhet i fogarna och ev. metall
+- [x] Relief- och glansbild räknas fram ur färgbilden en gång per material (`surfaceMaps` i src/view3d/materials3d.ts): fogar i kakel, klinker och tegel ligger lägre, brädor och panel får skuggade skarvar, puts och betong blir ojämna, kakel är blankt medan fogarna är matta
+- [x] Gäller även egna material från bilder
