@@ -34,13 +34,7 @@ flyttas in i `PLAN.md`.
   - Appen varnar om fönstret krockar med ett golv som inte har tagits bort, eller om en bärande vägg försvagas för mycket.
 
 ### Trappor
-I dag ritas trappor som massiva block ända ner till golvet. Nya trapptyper:
-- [ ] **Trappa med utrymme under: bärande vangstycken.** Stegen vilar på två snedställda bärande vangstycken
-      (sidobalkar), ett på var sida, eller på en mittbalk. Under trappan blir det öppet, så att man kan få plats med
-      förråd, ett skåp eller ett kontorshörn.
-  - I 3D syns plansteg, eventuellt sättsteg, och vangstycken.
-  - Materiallistan tar med vangstycken (limträ eller stål), plansteg och infästning i golv och bjälklag.
-  - Den fria höjden under trappan visas, så att man ser var man kan stå upprätt.
+Trappor kan vara massiva eller öppna med vangstycken eller mittbalk. Fler trapptyper:
 - [ ] **Svävande trappa: stegen sitter bara i väggen.** Varje steg är fäst i väggen bredvid och har inget stöd på
       andra sidan.
   - Väggen måste vara förstärkt där trappan sitter: en bärande regelvägg med extra reglar eller ett limträ- eller

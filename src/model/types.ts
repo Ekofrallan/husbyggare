@@ -212,7 +212,18 @@ export interface Stair {
   before?: number;
   /** Stegdjup för L- och U-trappor, mm */
   going?: number;
+  /**
+   * Hur trappan bärs: massiv (standard, ett block ner till golvet), bärande vangstycken på var sida eller
+   * en mittbalk (bara rak trappa). Med vangstycken eller mittbalk blir det öppet under trappan.
+   */
+  build?: StairBuild;
+  /** Sättsteg (den lodräta skivan mellan stegen) på en öppen trappa */
+  risers?: boolean;
+  /** Vangstyckenas eller mittbalkens material */
+  beamMat?: 'limtra' | 'stal';
 }
+
+export type StairBuild = 'massiv' | 'vang' | 'mittbalk';
 
 export type ElKind = 'uttag' | 'brytare' | 'lampa';
 

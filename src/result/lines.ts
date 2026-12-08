@@ -3,7 +3,8 @@
 // lagren inte räknar: fönster, dörrar, ytskikt, kök, badrumsinredning, trappor och projektkostnader.
 import { LAYER_ORDER } from '../construction';
 import type { LayerId, LayerResult } from '../construction/types';
-import { floorAbove, sortedFloors } from '../model/levels';
+import { floorAbove, floorToFloor, OPEN_STAIR, sortedFloors, stairBuild, stairGeometry } from '../model/levels';
+import { dist } from '../model/geometry';
 import { detectRooms, isFloorRoom } from '../model/rooms';
 import { isOuterKind } from '../model/types';
 import type { House } from '../model/types';
@@ -54,6 +55,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let baths = 0;
   let wcs = 0;
   let stairs = 0;
+  // Öppna trappor: vangstycken/mittbalk (m), plansteg, sättsteg och infästningar
+  const open = { count: 0, vangLimtra: 0, vangStal: 0, beamLimtra: 0, beamStal: 0, treads: 0, risers: 0, posts: 0 };
   for (const f of sortedFloors(house)) {
     for (const o of f.openings) {
       const w = f.walls.find((x) => x.id === o.wallId);
@@ -80,7 +83,30 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
       if (r.type === 'badrum') baths++;
       if (r.type === 'wc') wcs++;
     }
-    if (floorAbove(house, f)) stairs += (f.stairs ?? []).length;
+    if (floorAbove(house, f))
+      for (const st of f.stairs ?? []) {
+        const b = stairBuild(st);
+        if (b === 'massiv') {
+          stairs++;
+          continue;
+        }
+        const g = stairGeometry(st, floorToFloor(f));
+        const stal = (st.beamMat ?? 'limtra') === 'stal';
+        open.count++;
+        open.treads += g.steps.length;
+        if (st.risers) open.risers += g.steps.filter((s) => s.front).length;
+        // Längden längs lutningen: varje stegs kant med sin steghöjd, plus en bit upp till bjälklaget
+        if (b === 'vang') {
+          const L = g.steps.reduce((sum, s) => sum + s.sides.reduce((a, [p, q]) => a + Math.hypot(dist(p, q), s.kind === 'vilplan' ? 0 : g.rise), 0), 0) + 2 * g.going;
+          if (stal) open.vangStal += L / 1000;
+          else open.vangLimtra += L / 1000;
+          open.posts += g.posts.length;
+        } else {
+          const L = g.steps.reduce((sum, s) => sum + (s.mid ? Math.hypot(dist(s.mid[0], s.mid[1]), g.rise) : 0), 0) + g.going;
+          if (stal) open.beamStal += L / 1000;
+          else open.beamLimtra += L / 1000;
+        }
+      }
   }
   add('Fönster och dörrar', 'Fönster (3-glas, U ≤ 0,9) inkl. bleck och foder', 'm²', winArea, `${winCount} fönster`);
   add('Fönster och dörrar', 'Ytterdörr (isolerad, med karm och lås)', 'st', outerDoors);
@@ -98,6 +124,18 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Inredning', 'Badrum: WC, tvättställ med kommod, duschvägg och spegel', 'st', baths);
   add('Inredning', 'WC: toalett och tvättställ', 'st', wcs);
   add('Inredning', 'Trappa mellan våningarna (inkl. räcke)', 'st', stairs);
+  if (open.count) {
+    const O = OPEN_STAIR;
+    add('Öppen trappa', 'Trappa, öppen: räcke, ledstång och montage', 'st', open.count, 'Stegen och vangstyckena räknas på raderna nedan');
+    add('Öppen trappa', `Vangstycken limträ ${O.vangT.limtra}×${O.vangD}`, 'm', Math.ceil(open.vangLimtra * 10) / 10, 'Snedställda, ett på var sida, urfrästa för stegen');
+    add('Öppen trappa', `Vangstycken stål, plattstål ${O.vangT.stal}×${O.vangD}`, 'm', Math.ceil(open.vangStal * 10) / 10, 'Med svetsade konsoler för stegen');
+    add('Öppen trappa', `Mittbalk limträ ${O.beamW.limtra}×${O.beamD}`, 'm', Math.ceil(open.beamLimtra * 10) / 10, 'Med konsoler för stegen');
+    add('Öppen trappa', 'Mittbalk stål (VKR-rör 100×300)', 'm', Math.ceil(open.beamStal * 10) / 10, 'Med svetsade konsoler för stegen');
+    add('Öppen trappa', `Plansteg massivt trä ${O.tread} mm`, 'st', open.treads);
+    add('Öppen trappa', 'Sättsteg 20 mm', 'st', open.risers);
+    add('Öppen trappa', 'Stolpe under vilplan/sväng 90×90', 'st', open.posts);
+    add('Öppen trappa', 'Infästning av vangstycke/mittbalk i golv och bjälklag (beslag och bult)', 'st', open.count * 2, 'Upptill i bjälklagets kant (avväxlingen), nertill i golvet');
+  }
   add('Inredning', 'Garderober och förvaring', 'st', Math.max(1, Math.round(floorDry / 30)), 'Ungefär en garderobsvägg per 30 m²');
 
   // Projekt- och anslutningskostnader (en post var, priset ändras i kostnadskalkylen)

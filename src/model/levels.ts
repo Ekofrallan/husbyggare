@@ -1,7 +1,29 @@
 // Våningar: höjder, ordning och trappgeometri.
 import { DEFAULT_WALL_HEIGHT, JOIST, STAIR_RULES } from './defaults';
-import { add, mul } from './geometry';
-import type { Floor, House, Point, Stair } from './types';
+import { add, dist, mul } from './geometry';
+import type { Floor, House, Point, Stair, StairBuild } from './types';
+
+/** Mått för öppna trappor (mm) */
+export const OPEN_STAIR = {
+  /** Planstegets tjocklek */
+  tread: 40,
+  /** Sättsteg */
+  riser: 20,
+  /** Vangstycke: tjocklek (limträ resp. stål) och höjd under stegen */
+  vangT: { limtra: 56, stal: 12 },
+  vangD: 300,
+  /** Mittbalk: bredd (limträ resp. stålbalk) och höjd */
+  beamW: { limtra: 115, stal: 100 },
+  beamD: 315,
+  /** Stolpe under vilplan eller svängda steg */
+  post: 90,
+};
+
+/** Hur trappan bärs (äldre filer och L/U-trappor med mittbalk räknas som det som går) */
+export const stairBuild = (s: Stair): StairBuild => {
+  const b = s.build ?? 'massiv';
+  return b === 'mittbalk' && (s.shape ?? 'rak') !== 'rak' ? 'vang' : b;
+};
 
 /** Vägghöjd för en våning (högsta väggen) */
 export const floorHeight = (f: Floor) => (f.walls.length ? Math.max(...f.walls.map((w) => w.height)) : DEFAULT_WALL_HEIGHT);
@@ -52,6 +74,12 @@ export interface StairStep {
   /** Vilken steghöjd steget ligger på (1 = första steget) */
   n: number;
   kind: 'steg' | 'vilplan' | 'svangt';
+  /** Kanterna där trappan har vangstycken (trappans långsidor) */
+  sides: [Point, Point][];
+  /** Framkanten (där sättsteget sitter), om den finns */
+  front?: [Point, Point];
+  /** Mittlinjen längs gångriktningen (för en mittbalk, bara raka steg) */
+  mid?: [Point, Point];
 }
 
 export interface StairGeom {
@@ -86,6 +114,22 @@ export interface StairGeom {
   /** Mått på trappans omslutande rektangel: längs första loppet och tvärs */
   sizeAlong: number;
   sizeAcross: number;
+  /** Ytterhörn i svängen där en stolpe bär vilplanet eller de svängda stegen */
+  posts: Point[];
+}
+
+/** Fri höjd under ett steg på en öppen trappa (mm från golvet till undersidan) */
+export function clearUnder(s: Stair, g: StairGeom, st: StairStep): number {
+  const b = stairBuild(s);
+  if (b === 'massiv') return 0;
+  return st.n * g.rise - OPEN_STAIR.tread - (b === 'mittbalk' ? OPEN_STAIR.beamD : 0);
+}
+
+/** Första steget (i gångriktningen) där man kan stå upprätt under en öppen trappa, och hur mycket av trappan som är lägre */
+export function standUnder(s: Stair, g: StairGeom, need = 2000): { step: StairStep; index: number } | null {
+  if (stairBuild(s) === 'massiv') return null;
+  const i = g.steps.findIndex((st) => clearUnder(s, g, st) >= need);
+  return i < 0 ? null : { step: g.steps[i], index: i };
 }
 
 /** Hur många plansteg svängen tar för en viss form */
@@ -154,9 +198,16 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
     { x: u1, y: v1 },
     { x: u0, y: v1 },
   ];
-  const steps: { poly: Point[]; n: number; kind: StairStep['kind'] }[] = [];
-  for (let i = 0; i < before; i++) steps.push({ poly: rect(i * g, (i + 1) * g, -W / 2, W / 2), n: i + 1, kind: 'steg' });
+  // Linjer (i det lokala systemet) där vangstycken och framkanter ligger
+  type Line = { ax: 'x' | 'y'; v: number };
+  type LocalStep = { poly: Point[]; n: number; kind: StairStep['kind']; side: Line[]; front?: Line; mid?: Line };
+  const steps: LocalStep[] = [];
+  const X = (v: number): Line => ({ ax: 'x', v });
+  const Y = (v: number): Line => ({ ax: 'y', v });
+  for (let i = 0; i < before; i++)
+    steps.push({ poly: rect(i * g, (i + 1) * g, -W / 2, W / 2), n: i + 1, kind: 'steg', side: [Y(-W / 2), Y(W / 2)], front: X(i * g), mid: Y(0) });
   const a = before * g;
+  let posts: Point[] = [];
   let path: Point[];
   let outline: Point[];
   let parts: Point[][];
@@ -165,19 +216,23 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
     outline = rect(0, s.length, -W / 2, W / 2);
     parts = [outline];
   } else if (shape === 'L') {
-    if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, W / 2), n: before + 1, kind: 'vilplan' });
-    else fan({ x: a, y: W / 2 }, -90, 0, turnSteps, [a, a + W, -W / 2, W / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt' }));
+    const turnSide = [Y(-W / 2), X(a + W)];
+    if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, W / 2), n: before + 1, kind: 'vilplan', side: turnSide, front: X(a) });
+    else fan({ x: a, y: W / 2 }, -90, 0, turnSteps, [a, a + W, -W / 2, W / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt', side: turnSide }));
     for (let j = 0; j < after; j++)
-      steps.push({ poly: rect(a, a + W, W / 2 + j * g, W / 2 + (j + 1) * g), n: before + turnSteps + j + 1, kind: 'steg' });
+      steps.push({ poly: rect(a, a + W, W / 2 + j * g, W / 2 + (j + 1) * g), n: before + turnSteps + j + 1, kind: 'steg', side: [X(a), X(a + W)], front: Y(W / 2 + j * g) });
+    posts = [{ x: a + W, y: -W / 2 }];
     const e = W / 2 + after * g;
     path = [{ x: 0, y: 0 }, { x: a + W / 2, y: 0 }, { x: a + W / 2, y: e }];
     outline = [{ x: 0, y: -W / 2 }, { x: a + W, y: -W / 2 }, { x: a + W, y: e }, { x: a, y: e }, { x: a, y: W / 2 }, { x: 0, y: W / 2 }];
     parts = [rect(0, a + W, -W / 2, W / 2), ...(e > W / 2 + 1 ? [rect(a, a + W, W / 2, e)] : [])];
   } else {
-    if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, (3 * W) / 2), n: before + 1, kind: 'vilplan' });
-    else fan({ x: a, y: W / 2 }, -90, 90, turnSteps, [a, a + W, -W / 2, (3 * W) / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt' }));
+    const turnSide = [Y(-W / 2), X(a + W), Y((3 * W) / 2)];
+    if (turnSteps === 1) steps.push({ poly: rect(a, a + W, -W / 2, (3 * W) / 2), n: before + 1, kind: 'vilplan', side: turnSide, front: X(a) });
+    else fan({ x: a, y: W / 2 }, -90, 90, turnSteps, [a, a + W, -W / 2, (3 * W) / 2]).forEach((poly, i) => steps.push({ poly, n: before + i + 1, kind: 'svangt', side: turnSide }));
     for (let j = 0; j < after; j++)
-      steps.push({ poly: rect(a - (j + 1) * g, a - j * g, W / 2, (3 * W) / 2), n: before + turnSteps + j + 1, kind: 'steg' });
+      steps.push({ poly: rect(a - (j + 1) * g, a - j * g, W / 2, (3 * W) / 2), n: before + turnSteps + j + 1, kind: 'steg', side: [Y(W / 2), Y((3 * W) / 2)], front: X(a - j * g) });
+    posts = [{ x: a + W, y: -W / 2 }, { x: a + W, y: (3 * W) / 2 }];
     const e = a - after * g;
     path = [{ x: 0, y: 0 }, { x: a + W / 2, y: 0 }, { x: a + W / 2, y: W }, { x: e, y: W }];
     outline =
@@ -200,6 +255,48 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
   const dy = wPath[last].y - wPath[last - 1].y;
   const dl = Math.hypot(dx, dy) || 1;
   const wOutline = outline.map(at);
+  // Kanter som ligger på en linje: vangstycken längs sidorna, framkant för sättsteg, mittlinje för mittbalk
+  const onL = (p: Point, l: Line) => Math.abs((l.ax === 'x' ? p.x : p.y) - l.v) < 0.5;
+  const edgesOn = (poly: Point[], lines: Line[]) => {
+    const out: [Point, Point][] = [];
+    poly.forEach((p, i) => {
+      const q = poly[(i + 1) % poly.length];
+      if (dist(p, q) > 1 && lines.some((l) => onL(p, l) && onL(q, l))) out.push([at(p), at(q)]);
+    });
+    return out;
+  };
+  /** Där linjen skär rektangelsteget (mittlinjen) */
+  const across = (poly: Point[], l: Line): [Point, Point] | undefined => {
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    return l.ax === 'y'
+      ? [at({ x: Math.min(...xs), y: l.v }), at({ x: Math.max(...xs), y: l.v })]
+      : [at({ x: l.v, y: Math.min(...ys) }), at({ x: l.v, y: Math.max(...ys) })];
+  };
+  const wSteps: StairStep[] = steps.map((st, i) => {
+    let front = st.front ? edgesOn(st.poly, [st.front])[0] : undefined;
+    // Svängda steg: framkanten är kanten mot steget före
+    if (!front && i > 0) {
+      const prev = steps[i - 1].poly;
+      const onPrev = (p: Point) => prev.some((q, k) => {
+        const r = prev[(k + 1) % prev.length];
+        const L = dist(q, r);
+        return L > 0 && Math.abs(dist(q, p) + dist(p, r) - L) < 0.5;
+      });
+      st.poly.forEach((p, k) => {
+        const q = st.poly[(k + 1) % st.poly.length];
+        if (!front && dist(p, q) > 1 && onPrev(p) && onPrev(q)) front = [at(p), at(q)];
+      });
+    }
+    return {
+      poly: st.poly.map(at),
+      n: st.n,
+      kind: st.kind,
+      sides: edgesOn(st.poly, st.side),
+      front,
+      mid: st.mid && shape === 'rak' ? across(st.poly, st.mid) : undefined,
+    };
+  });
   return {
     parts: parts.map((p) => p.map(at)),
     dir,
@@ -211,7 +308,8 @@ export function stairGeometry(s: Stair, f2f: number): StairGeom {
     rise,
     going: g,
     stepRule: 2 * rise + g,
-    steps: steps.map((st) => ({ ...st, poly: st.poly.map(at) })),
+    steps: wSteps,
+    posts: posts.map(at),
     path: wPath,
     bottom: wPath[0],
     top: wPath[last],

@@ -1,4 +1,4 @@
-import { stairGeometry } from '../model/levels';
+import { stairGeometry, standUnder } from '../model/levels';
 import type { Stair } from '../model/types';
 import { add, mul } from '../model/geometry';
 
@@ -31,6 +31,9 @@ export function StairSymbol({
   const label = mode === 'hole' ? 'NED' : 'UPP';
   const labelAt = add(g.bottom, mul(g.dir, Math.min(600, g.before * g.going * 0.4 + 200)));
   const plain = (s.shape ?? 'rak') === 'rak';
+  // Öppen trappa: var man kan stå upprätt under den (2,0 m) – från framkanten av det steget och uppåt
+  const stand = mode !== 'hole' ? standUnder(s, g) : null;
+  const standLine = stand?.step.front ?? null;
   return (
     <g>
       <polygon
@@ -62,6 +65,34 @@ export function StairSymbol({
           <line x1={g.outline[0].x} y1={g.outline[0].y} x2={g.outline[2].x} y2={g.outline[2].y} stroke={color} strokeOpacity={0.4} strokeWidth={px(1)} strokeDasharray={dash} />
           <line x1={g.outline[1].x} y1={g.outline[1].y} x2={g.outline[3].x} y2={g.outline[3].y} stroke={color} strokeOpacity={0.4} strokeWidth={px(1)} strokeDasharray={dash} />
         </>
+      )}
+      {standLine && (
+        <g pointerEvents="none">
+          <title>Härifrån och uppåt i trappan kan man stå upprätt under den (2,0 m fri höjd)</title>
+          <line
+            x1={standLine[0].x}
+            y1={standLine[0].y}
+            x2={standLine[1].x}
+            y2={standLine[1].y}
+            stroke="#2f7d4f"
+            strokeWidth={px(2)}
+            strokeDasharray={`${px(5)} ${px(3)}`}
+          />
+          <text
+            x={(standLine[0].x + standLine[1].x) / 2}
+            y={(standLine[0].y + standLine[1].y) / 2}
+            fontSize={px(10)}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fill="#2f7d4f"
+            fontWeight={600}
+            stroke="#fbfaf7"
+            strokeWidth={px(3)}
+            paintOrder="stroke"
+          >
+            2,0 m fritt
+          </text>
+        </g>
       )}
       <text
         x={labelAt.x}

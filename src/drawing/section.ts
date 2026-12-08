@@ -5,7 +5,7 @@
 import { dot, pointInPolygon, sub } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
-import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
+import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, OPEN_STAIR, sortedFloors, stairBuild, stairGeometry } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { wallPolygons } from '../model/wallgeom';
 import { roofModel } from '../model/roof';
@@ -204,13 +204,15 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
     const stairFront: Prim[] = [];
     for (const st of f.stairs ?? []) {
       const g = stairGeometry(st, floorToFloor(f));
+      // Öppen trappa (vangstycken/mittbalk): bara planstegen är snittade, under är det öppet
+      const open = stairBuild(st) !== 'massiv';
       for (const step of g.steps) {
         const zTop = base + step.n * g.rise;
         const iv = cutIntervals(step.poly, S);
         if (iv.length) {
           for (const [x0, x1] of iv) {
-            stairFront.push(rect(x0, base, x1, zTop, '#cfcfcf', 'OPPNING', LW.thin));
-            stairCuts.push([x0, x1]);
+            stairFront.push(rect(x0, open ? zTop - OPEN_STAIR.tread : base, x1, zTop, open ? '#000' : '#cfcfcf', 'OPPNING', LW.thin));
+            if (!open) stairCuts.push([x0, x1]);
           }
         } else if (step.poly.every((p) => dot(sub(p, S.at), S.look) > 0)) {
           const xs = step.poly.map(at);

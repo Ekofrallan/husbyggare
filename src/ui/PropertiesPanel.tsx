@@ -3,7 +3,7 @@ import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
 import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
-import { floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, stairGeometry } from '../model/levels';
+import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, stairBuild, stairGeometry, standUnder } from '../model/levels';
 import {
   deleteOpening,
   deleteStair,
@@ -19,7 +19,7 @@ import {
   wallLength,
 } from '../model/ops';
 import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
-import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairShape, Wall, WallKind } from '../model/types';
+import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairBuild, StairShape, Wall, WallKind } from '../model/types';
 import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
 import { activeFloor, useStore, type PanelTab } from '../store';
@@ -251,6 +251,7 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
           </p>
         </>
       )}
+      <StairBuildOptions s={s} floor={floor} />
       <NumberField label="Bredd" value={s.width} unit="mm" min={600} onCommit={(v) => set({ width: v })} />
       {shape === 'rak' ? (
         <NumberField label="Längd i planet" value={s.length} unit="mm" min={1000} onCommit={(v) => set({ length: v })} />
@@ -303,6 +304,72 @@ function StairProps({ s, floor }: { s: Stair; floor: Floor }) {
         Ta bort trappa
       </button>
     </section>
+  );
+}
+
+/** Hur trappan bärs: massiv, vangstycken eller mittbalk – och vad det ger under trappan */
+function StairBuildOptions({ s, floor }: { s: Stair; floor: Floor }) {
+  const { apply } = useStore.getState();
+  const set = (patch: Partial<Stair>) => apply((f) => updateStair(f, s.id, patch));
+  const g = stairGeometry(s, floorToFloor(floor));
+  const build = stairBuild(s);
+  const shape = s.shape ?? 'rak';
+  const stand = standUnder(s, g);
+  const highest = g.steps.length ? Math.max(...g.steps.map((st) => clearUnder(s, g, st))) : 0;
+  const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+  return (
+    <>
+      <label className="field">
+        <span>Bärs av</span>
+        <select
+          value={build}
+          onChange={(e) => {
+            e.target.blur();
+            set({ build: e.target.value as StairBuild });
+          }}
+        >
+          <option value="massiv">Massiv – stängd ner till golvet</option>
+          <option value="vang">Vangstycken på var sida – öppet under</option>
+          {shape === 'rak' && <option value="mittbalk">Mittbalk – öppet under</option>}
+        </select>
+      </label>
+      {build !== 'massiv' && (
+        <>
+          <label className="field">
+            <span>{build === 'vang' ? 'Vangstycken av' : 'Mittbalk av'}</span>
+            <select
+              value={s.beamMat ?? 'limtra'}
+              onChange={(e) => {
+                e.target.blur();
+                set({ beamMat: e.target.value as 'limtra' | 'stal' });
+              }}
+            >
+              <option value="limtra">Limträ</option>
+              <option value="stal">Stål</option>
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={!!s.risers} onChange={(e) => set({ risers: e.target.checked })} />
+            Sättsteg (stängt mellan stegen)
+          </label>
+          <dl className="facts">
+            <dt>Fri höjd under översta steget</dt>
+            <dd>{m(highest)} m</dd>
+            <dt>Stå upprätt (2,0 m)</dt>
+            <dd className={stand ? '' : 'bad'}>{stand ? `från steg ${stand.index + 1} av ${g.steps.length}` : 'går inte'}</dd>
+          </dl>
+          <p className="note">
+            {build === 'vang'
+              ? 'Stegen vilar på två snedställda bärande vangstycken, ett på var sida.'
+              : 'Stegen vilar på en kraftig balk mitt under trappan.'}{' '}
+            Under trappan blir det öppet – plats för förråd, ett skåp eller ett kontorshörn. Den streckade linjen i ritningen visar var
+            man kan stå upprätt (2,0 m).
+            {g.posts.length > 0 && build === 'vang' && ' Svängen bärs av en stolpe i ytterhörnet (eller av väggen bredvid).'}
+            {!s.risers && ' Öppna steg: mellanrummet mellan stegen får inte vara större än 10 cm där barn vistas (BBR) – välj sättsteg eller en list.'}
+          </p>
+        </>
+      )}
+    </>
   );
 }
 

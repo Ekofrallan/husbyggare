@@ -10,7 +10,7 @@ import { wallPolygons } from '../model/wallgeom';
 import { pointKey } from '../model/geometry';
 import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
-import { stairGeometry } from '../model/levels';
+import { OPEN_STAIR, stairBuild, stairGeometry } from '../model/levels';
 
 export const MM = 0.001;
 
@@ -336,9 +336,60 @@ export function buildRoof(floor: Floor, baseMm = 0, pitchDeg = 27, overhangMm = 
   };
 }
 
-/** Trappa som massiva steg (ett block per plansteg, vilplan och svängt steg) */
+/** Remsa längs kanten a→b, t mm in mot punkten inside */
+function strip(a: Point, b: Point, t: number, inside: Point, center = false): Point[] {
+  const L = dist(a, b) || 1;
+  let n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L };
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if ((inside.x - m.x) * n.x + (inside.y - m.y) * n.y < 0) n = mul(n, -1);
+  if (center) {
+    const h = mul(n, t / 2);
+    return [add(a, mul(h, -1)), add(b, mul(h, -1)), add(b, h), add(a, h)];
+  }
+  return [a, b, add(b, mul(n, t)), add(a, mul(n, t))];
+}
+
+const centroid = (pts: Point[]) => ({ x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length });
+
+/**
+ * Trappa i 3D. Massiv: ett block per plansteg, vilplan och svängt steg ner till golvet.
+ * Öppen (vangstycken eller mittbalk): tunna plansteg, ev. sättsteg, och vangstycken/mittbalk under stegen,
+ * med stolpar under svängen – öppet under trappan.
+ */
 export function buildStair(st: Stair, f2f: number): Box[] {
   const g = stairGeometry(st, f2f);
+  const b = stairBuild(st);
+  if (b !== 'massiv') {
+    const O = OPEN_STAIR;
+    const mat = st.beamMat ?? 'limtra';
+    const out: Box[] = [];
+    const add3 = (key: string, pts: Point[], h0: number, h1: number) => {
+      if (h1 - h0 < 1) return;
+      out.push({ key: `${st.id}-${key}`, pos: [0, 0, 0], size: [1, 1, 1], rotY: 0, stairId: st.id, part: 'stair', prism: { pts, h0, h1 } });
+    };
+    g.steps.forEach((s, i) => {
+      const top = s.n * g.rise;
+      const c = centroid(s.poly);
+      // Planstegets undersida; vilplanet är tjockare (en ram under skivan)
+      const under = top - (s.kind === 'vilplan' ? O.tread + 120 : O.tread);
+      add3(`t${i}`, s.poly, top - O.tread, top);
+      if (s.kind === 'vilplan') add3(`l${i}`, s.poly, under, top - O.tread);
+      if (st.risers && s.front) add3(`r${i}`, strip(s.front[0], s.front[1], O.riser, c), top - g.rise, top - O.tread);
+      if (b === 'vang')
+        s.sides.forEach(([p, q], k) => add3(`v${i}-${k}`, strip(p, q, O.vangT[mat], c), Math.max(0, top - O.tread - O.vangD), top - O.tread));
+      if (b === 'mittbalk' && s.mid) add3(`m${i}`, strip(s.mid[0], s.mid[1], O.beamW[mat], c, true), Math.max(0, top - O.tread - O.beamD), top - O.tread);
+    });
+    // Stolpar under svängen (vilplan eller svängda steg)
+    const mid = centroid(g.outline);
+    for (const [k, p] of g.posts.entries()) {
+      const d = dist(p, mid) || 1;
+      const c = add(p, mul({ x: mid.x - p.x, y: mid.y - p.y }, (O.post * 0.75) / d));
+      const top = Math.max(...g.steps.filter((s) => s.kind !== 'steg' && s.poly.some((q) => dist(q, p) < 1)).map((s) => s.n * g.rise), 0);
+      const h = O.post / 2;
+      if (top > 0) add3(`p${k}`, [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x + h, y: c.y + h }, { x: c.x - h, y: c.y + h }], 0, top - O.tread - 120);
+    }
+    return out;
+  }
   return g.steps.map((s, i) => ({
     key: `${st.id}-${i}`,
     pos: [0, 0, 0],

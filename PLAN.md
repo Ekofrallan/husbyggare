@@ -241,3 +241,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Verktygen grupperade (Rita · Öppningar · Inredning) med egna ikoner, och ångra, gör om och visa allt som små ikonknappar
 - [x] Verktygets underval (väggtyp, dörrtyp, grundtyp) i en list längst ner i ritytan i stället för i verktygsraden
 - [x] Högerpanelen i flikar: Hus, Våning, Tak och Bygg. Markerade saker visas med en knapp tillbaka till fliken. Bygg öppnas av sig själv när stommen slås på i 3D. Kortkommandona ligger hopfällda under Hus
+
+### Öppen trappa med vangstycken (2026-12-08)
+- [x] Trappan kan bäras av vangstycken på var sida eller (rak trappa) en mittbalk i stället för att vara massiv (`stair.build`). Då blir det öppet under trappan
+- [x] Vangstycken eller mittbalk av limträ eller stål (`stair.beamMat`), sättsteg av/på (`stair.risers`), stolpe under vilplan eller svängda steg
+- [x] I 3D: tunna plansteg, sättsteg och uppsågade vangstycken eller mittbalk. Sektionen visar bara de snittade planstegen
+- [x] Fri höjd under trappan: panelen visar höjden under översta steget och från vilket steg man kan stå upprätt (2,0 m). En grön streckad linje i planen visar var
+- [x] Materiallistan och kalkylen tar med vangstycken eller mittbalk (m), plansteg, sättsteg, stolpar och infästning i golv och bjälklag
