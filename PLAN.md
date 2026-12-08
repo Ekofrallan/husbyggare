@@ -248,3 +248,9 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] I 3D: tunna plansteg, sättsteg och uppsågade vangstycken eller mittbalk. Sektionen visar bara de snittade planstegen
 - [x] Fri höjd under trappan: panelen visar höjden under översta steget och från vilket steg man kan stå upprätt (2,0 m). En grön streckad linje i planen visar var
 - [x] Materiallistan och kalkylen tar med vangstycken eller mittbalk (m), plansteg, sättsteg, stolpar och infästning i golv och bjälklag
+
+### Svävande trappa (2026-12-08)
+- [x] Nytt val under "Bärs av": svävande – varje plansteg (70 mm) sitter bara i väggen bredvid (`stair.build = 'svavande'`, `src/model/floatstair.ts`)
+- [x] Appen känner av vilka steg som står mot en vägg och varnar för steg som inte når en vägg, väggar som inte är bärande och för tunna regelväggar. Påminner om räcke på fria sidan (BBR)
+- [x] Förstärkning av väggen (`stair.wallFix`): förstärkt regelvägg (extra regel vid varje stegkant, kortling under steget, plywood), stålprofil UPE 160 med konsoler, eller massiv vägg (KL-trä/betong). Betongväggar bär stegen direkt
+- [x] Förstärkningen syns i stommen i 3D och hamnar i stommens materiallista med priser; varningarna i stommens notiser. 3D visar fristående plansteg utan sättsteg

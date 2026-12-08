@@ -221,9 +221,11 @@ export interface Stair {
   risers?: boolean;
   /** Vangstyckenas eller mittbalkens material */
   beamMat?: 'limtra' | 'stal';
+  /** Svävande trappa: hur väggen som stegen sitter i förstärks */
+  wallFix?: 'regel' | 'stal' | 'massiv';
 }
 
-export type StairBuild = 'massiv' | 'vang' | 'mittbalk';
+export type StairBuild = 'massiv' | 'vang' | 'mittbalk' | 'svavande';
 
 export type ElKind = 'uttag' | 'brytare' | 'lampa';
 

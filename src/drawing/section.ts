@@ -5,7 +5,7 @@
 import { dot, pointInPolygon, sub } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
-import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, OPEN_STAIR, sortedFloors, stairBuild, stairGeometry } from '../model/levels';
+import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, sortedFloors, stairBuild, stairGeometry, treadT } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { wallPolygons } from '../model/wallgeom';
 import { roofModel } from '../model/roof';
@@ -211,7 +211,7 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
         const iv = cutIntervals(step.poly, S);
         if (iv.length) {
           for (const [x0, x1] of iv) {
-            stairFront.push(rect(x0, open ? zTop - OPEN_STAIR.tread : base, x1, zTop, open ? '#000' : '#cfcfcf', 'OPPNING', LW.thin));
+            stairFront.push(rect(x0, open ? zTop - treadT(st) : base, x1, zTop, open ? '#000' : '#cfcfcf', 'OPPNING', LW.thin));
             if (!open) stairCuts.push([x0, x1]);
           }
         } else if (step.poly.every((p) => dot(sub(p, S.at), S.look) > 0)) {

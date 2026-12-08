@@ -34,15 +34,8 @@ flyttas in i `PLAN.md`.
   - Appen varnar om fönstret krockar med ett golv som inte har tagits bort, eller om en bärande vägg försvagas för mycket.
 
 ### Trappor
-Trappor kan vara massiva eller öppna med vangstycken eller mittbalk. Fler trapptyper:
-- [ ] **Svävande trappa: stegen sitter bara i väggen.** Varje steg är fäst i väggen bredvid och har inget stöd på
-      andra sidan.
-  - Väggen måste vara förstärkt där trappan sitter: en bärande regelvägg med extra reglar eller ett limträ- eller
-    stålrör vid varje steg, ett stålprofil- eller betongelement, eller en bärande vägg i KL-trä eller betong.
-  - Appen ska kontrollera att trappan står mot en vägg, varna om väggen inte är bärande eller tillräckligt kraftig,
-    och lägga till förstärkningen i stommen och materiallistan.
-  - I 3D syns fristående plansteg utan sättsteg.
-  - Räcke eller ledstång på den fria sidan behövs enligt BBR.
+Trappor kan vara massiva, öppna med vangstycken eller mittbalk, eller svävande (stegen sitter i väggen).
+Fler trapptyper: se Spiraltrappor under Mindre förbättringar.
 
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:

@@ -10,7 +10,7 @@ import { wallPolygons } from '../model/wallgeom';
 import { pointKey } from '../model/geometry';
 import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
-import { OPEN_STAIR, stairBuild, stairGeometry } from '../model/levels';
+import { OPEN_STAIR, stairBuild, stairGeometry, treadT } from '../model/levels';
 
 export const MM = 0.001;
 
@@ -360,7 +360,7 @@ export function buildStair(st: Stair, f2f: number): Box[] {
   const g = stairGeometry(st, f2f);
   const b = stairBuild(st);
   if (b !== 'massiv') {
-    const O = OPEN_STAIR;
+    const O = { ...OPEN_STAIR, tread: treadT(st) };
     const mat = st.beamMat ?? 'limtra';
     const out: Box[] = [];
     const add3 = (key: string, pts: Point[], h0: number, h1: number) => {
@@ -374,12 +374,13 @@ export function buildStair(st: Stair, f2f: number): Box[] {
       const under = top - (s.kind === 'vilplan' ? O.tread + 120 : O.tread);
       add3(`t${i}`, s.poly, top - O.tread, top);
       if (s.kind === 'vilplan') add3(`l${i}`, s.poly, under, top - O.tread);
-      if (st.risers && s.front) add3(`r${i}`, strip(s.front[0], s.front[1], O.riser, c), top - g.rise, top - O.tread);
+      if (st.risers && b !== 'svavande' && s.front) add3(`r${i}`, strip(s.front[0], s.front[1], O.riser, c), top - g.rise, top - O.tread);
       if (b === 'vang')
         s.sides.forEach(([p, q], k) => add3(`v${i}-${k}`, strip(p, q, O.vangT[mat], c), Math.max(0, top - O.tread - O.vangD), top - O.tread));
       if (b === 'mittbalk' && s.mid) add3(`m${i}`, strip(s.mid[0], s.mid[1], O.beamW[mat], c, true), Math.max(0, top - O.tread - O.beamD), top - O.tread);
     });
-    // Stolpar under svängen (vilplan eller svängda steg)
+    // Stolpar under svängen (vilplan eller svängda steg) – inte för en svävande trappa
+    if (b === 'svavande') return out;
     const mid = centroid(g.outline);
     for (const [k, p] of g.posts.entries()) {
       const d = dist(p, mid) || 1;

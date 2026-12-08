@@ -17,7 +17,12 @@ export const OPEN_STAIR = {
   beamD: 315,
   /** Stolpe under vilplan eller svängda steg */
   post: 90,
+  /** Svävande trappa: tjockare plansteg (bär ut från väggen) */
+  floatTread: 70,
 };
+
+/** Planstegets tjocklek för en öppen trappa */
+export const treadT = (s: Stair) => ((s.build ?? 'massiv') === 'svavande' ? OPEN_STAIR.floatTread : OPEN_STAIR.tread);
 
 /** Hur trappan bärs (äldre filer och L/U-trappor med mittbalk räknas som det som går) */
 export const stairBuild = (s: Stair): StairBuild => {
@@ -122,7 +127,7 @@ export interface StairGeom {
 export function clearUnder(s: Stair, g: StairGeom, st: StairStep): number {
   const b = stairBuild(s);
   if (b === 'massiv') return 0;
-  return st.n * g.rise - OPEN_STAIR.tread - (b === 'mittbalk' ? OPEN_STAIR.beamD : 0);
+  return st.n * g.rise - treadT(s) - (b === 'mittbalk' ? OPEN_STAIR.beamD : 0);
 }
 
 /** Första steget (i gångriktningen) där man kan stå upprätt under en öppen trappa, och hur mycket av trappan som är lägre */

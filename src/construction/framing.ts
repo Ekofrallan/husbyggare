@@ -2,10 +2,11 @@ import { openSidePosts, solidSpans } from '../model/stairpass';
 // Stomme: regelväggar med syll, hammarband, reglar c/c 600 och avväxlingar kring öppningar.
 // Plus väggarnas skikt (panel, vindskydd, isolering, ångspärr, gips) som mängder.
 import { add, dist, leftNormal, mul } from '../model/geometry';
-import { floorBelow, floorElevations, sortedFloors } from '../model/levels';
+import { floorAbove, floorBelow, floorElevations, sortedFloors, stairBuild } from '../model/levels';
+import { floatFix, floatInfo } from '../model/floatstair';
 import { wallDir, wallLength } from '../model/ops';
 import { wallShift } from '../model/wallshift';
-import type { Floor, House, Opening, Wall } from '../model/types';
+import type { Floor, House, Opening, Point, Stair, Wall } from '../model/types';
 import { isConcrete } from '../model/types';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
@@ -36,6 +37,8 @@ export function buildFraming(house: House): LayerResult {
   let concreteVol = 0; // m³
   let concreteArea = 0; // m² (en sida)
   let concreteLen = 0; // m
+  // Svävande trappor: förstärkning i väggen
+  const fl = { studs: 0, ply: 0, steel: 0, consoles: 0, anchors: 0, massive: 0 };
 
   for (const floor of sortedFloors(house)) {
     const base = elev.get(floor.id) ?? 0;
@@ -85,6 +88,8 @@ export function buildFraming(house: House): LayerResult {
       else innerArea += r.netArea;
     }
     checkStacking(house, floor, res);
+    if (floorAbove(house, floor))
+      for (const st of floor.stairs ?? []) if (stairBuild(st) === 'svavande') floatStair(floor, st, base, res, fl);
   }
 
   const q = (group: string, item: string, unit: QtyLine['unit'], qty: number, note?: string) =>
@@ -127,6 +132,15 @@ export function buildFraming(house: House): LayerResult {
   if (I > 0) {
     q('Innerväggar', 'Gipsskiva 13 mm (båda sidor)', 'm²', I * 2 * 1.08);
     q('Innerväggar', 'Mineralull 70 mm (ljudisolering)', 'm²', I * 0.92);
+  }
+  if (fl.anchors + fl.consoles > 0) {
+    const G = 'Svävande trappa – förstärkt vägg';
+    if (fl.studs) q(G, `Extra reglar och kortlingar vid varje steg (45 × 95–145)`, 'm', fl.studs * 1.1, 'En regel vid varje stegkant och en kortling under varje steg');
+    if (fl.ply) q(G, 'Plywood 18 mm bakom gipset längs trappan', 'm²', fl.ply * 1.1, 'Sprider lasten från stegen i väggen');
+    if (fl.steel) q(G, 'Stålprofil UPE 160 i väggen längs trappan', 'm', fl.steel, 'Bultas i bjälklag och golv – dimensioneras av konstruktör');
+    if (fl.consoles) q(G, 'Stålkonsol för plansteg (svetsad till profilen)', 'st', fl.consoles);
+    if (fl.massive) q(G, 'Massiv vägg vid trappan: KL-trä 100 mm eller betong', 'm²', fl.massive, 'Ersätter regelväggen där trappan sitter');
+    if (fl.anchors) q(G, 'Dold infästning per plansteg (gängstänger/konsol, kemankare i betong)', 'st', fl.anchors);
   }
   if (concreteVol > 0) {
     const G = 'Betongväggar';
@@ -371,5 +385,75 @@ function checkStacking(house: House, floor: Floor, res: LayerResult) {
     });
     if (!supported)
       res.notes.push({ level: 'warn', text: `En bärande innervägg på ${floor.name} saknar vägg under sig på ${below.name} – lasten måste tas upp av en balk.` });
+  }
+}
+
+/** Svävande trappa: förstärkningen i väggen som stegen sitter i (3D-delar, mängder och varningar) */
+function floatStair(floor: Floor, st: Stair, base: number, res: LayerResult, acc: { studs: number; ply: number; steel: number; consoles: number; anchors: number; massive: number }) {
+  const info = floatInfo(floor, st);
+  const fix = floatFix(st);
+  for (const t of info.warnings) res.notes.push({ level: t.startsWith('Den fria sidan') ? 'info' : 'warn', text: `Svävande trappa: ${t}` });
+  const g = info.g;
+  const onWall = (w: Wall, p: Point) => {
+    const u = wallDir(w);
+    return add(w.a, mul(u, (p.x - w.a.x) * u.x + (p.y - w.a.y) * u.y));
+  };
+  for (const w of info.walls) {
+    const hs = info.holds.filter((h) => h.wall.id === w.id);
+    const concrete = isConcrete(w);
+    const u = wallDir(w);
+    const nn = leftNormal(u);
+    const side = { x: u.x, y: u.y, z: 0 };
+    const along = hs.reduce((s, h) => s + dist(h.edge[0], h.edge[1]), 0);
+    if (concrete || fix === 'massiv') {
+      if (!concrete) acc.massive += (along * w.height) / 1e6;
+      acc.anchors += hs.length;
+      continue;
+    }
+    if (fix === 'stal') {
+      // En profil längs trappans lutning, strax under stegen
+      const pts = hs.map((h) => {
+        const m = onWall(w, { x: (h.edge[0].x + h.edge[1].x) / 2, y: (h.edge[0].y + h.edge[1].y) / 2 });
+        return { p: m, z: base + g.steps[h.step].n * g.rise - 70 - 80 };
+      });
+      pts.sort((a, b) => a.z - b.z);
+      if (pts.length) {
+        const a = pts[0];
+        const b = pts[pts.length - 1];
+        res.parts.push({ layer: 'stomme', name: 'Stålprofil UPE 160 (svävande trappa)', color: COLORS.stal, shape: { t: 'beam', a: { x: a.p.x, y: a.p.y, z: a.z }, b: { x: b.p.x, y: b.p.y, z: b.z }, across: 70, thick: 160, side: { x: nn.x, y: nn.y, z: 0 } } });
+        acc.steel += Math.ceil(Math.hypot(dist(a.p, b.p), b.z - a.z) / 100 + 6) / 10;
+      }
+      acc.consoles += hs.length;
+      continue;
+    }
+    // Förstärkt regelvägg: en extra regel vid varje stegkant, kortling under steget och plywood bakom
+    const d = studDepth(w);
+    // Steg bredvid varandra delar regel: en regel per ställe, så hög som det högsta steget där
+    const studAt = new Map<string, { p: Point; top: number }>();
+    for (const h of hs) {
+      const top = base + g.steps[h.step].n * g.rise;
+      for (const e of h.edge) {
+        const p = onWall(w, e);
+        const k = `${Math.round(p.x / 50)},${Math.round(p.y / 50)}`;
+        const was = studAt.get(k);
+        if (!was || was.top < top) studAt.set(k, { p, top });
+      }
+    }
+    for (const { p, top } of studAt.values()) {
+      res.parts.push({ layer: 'stomme', name: `Extra regel 45 × ${d} (svävande trappa)`, color: COLORS.traMork, shape: { t: 'beam', a: { x: p.x, y: p.y, z: base }, b: { x: p.x, y: p.y, z: Math.min(top + 300, base + w.height) }, across: 45, thick: d, side } });
+      acc.studs += Math.min(top + 300 - base, w.height) / 1000;
+    }
+    for (const h of hs) {
+      const top = base + g.steps[h.step].n * g.rise;
+      const m = onWall(w, { x: (h.edge[0].x + h.edge[1].x) / 2, y: (h.edge[0].y + h.edge[1].y) / 2 });
+      const L = dist(h.edge[0], h.edge[1]);
+      const z = top - 70 - 23;
+      // Översta stegen fästs i bjälklaget ovanför, inte i väggen
+      if (z > base + w.height - 45) continue;
+      res.parts.push({ layer: 'stomme', name: 'Kortling 45 × ' + d + ' under steget', color: COLORS.traMork, shape: { t: 'beam', a: { x: m.x - (u.x * L) / 2, y: m.y - (u.y * L) / 2, z }, b: { x: m.x + (u.x * L) / 2, y: m.y + (u.y * L) / 2, z }, across: d, thick: 45, side: { x: nn.x, y: nn.y, z: 0 } } });
+      acc.studs += L / 1000;
+    }
+    acc.ply += (along * Math.min(w.height, g.rise * g.steps.length)) / 1e6;
+    acc.anchors += hs.length;
   }
 }

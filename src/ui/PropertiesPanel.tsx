@@ -3,6 +3,7 @@ import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
 import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
+import { FLOAT_FIX_LABEL, floatFix, floatInfo, type FloatFix } from '../model/floatstair';
 import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, stairBuild, stairGeometry, standUnder } from '../model/levels';
 import {
   deleteOpening,
@@ -331,9 +332,11 @@ function StairBuildOptions({ s, floor }: { s: Stair; floor: Floor }) {
           <option value="massiv">Massiv – stängd ner till golvet</option>
           <option value="vang">Vangstycken på var sida – öppet under</option>
           {shape === 'rak' && <option value="mittbalk">Mittbalk – öppet under</option>}
+          <option value="svavande">Svävande – stegen sitter i väggen</option>
         </select>
       </label>
-      {build !== 'massiv' && (
+      {build === 'svavande' && <FloatOptions s={s} floor={floor} set={set} />}
+      {build !== 'massiv' && build !== 'svavande' && (
         <>
           <label className="field">
             <span>{build === 'vang' ? 'Vangstycken av' : 'Mittbalk av'}</span>
@@ -369,6 +372,57 @@ function StairBuildOptions({ s, floor }: { s: Stair; floor: Floor }) {
           </p>
         </>
       )}
+    </>
+  );
+}
+
+/** Svävande trappa: förstärkning av väggen och kontroll att stegen når en vägg */
+function FloatOptions({ s, floor, set }: { s: Stair; floor: Floor; set: (p: Partial<Stair>) => void }) {
+  const info = floatInfo(floor, s);
+  const g = info.g;
+  const stand = standUnder(s, g);
+  const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+  const highest = g.steps.length ? Math.max(...g.steps.map((st) => clearUnder(s, g, st))) : 0;
+  const concrete = info.walls.length > 0 && info.walls.every((w) => isConcrete(w));
+  return (
+    <>
+      <label className="field">
+        <span>Väggen förstärks med</span>
+        <select
+          value={concrete ? 'massiv' : floatFix(s)}
+          disabled={concrete}
+          onChange={(e) => {
+            e.target.blur();
+            set({ wallFix: e.target.value as FloatFix });
+          }}
+        >
+          {(Object.keys(FLOAT_FIX_LABEL) as FloatFix[]).map((k) => (
+            <option key={k} value={k}>
+              {FLOAT_FIX_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <dl className="facts">
+        <dt>Steg som sitter i väggen</dt>
+        <dd className={info.loose.length ? 'bad' : ''}>
+          {g.steps.length - info.loose.length} av {g.steps.length}
+        </dd>
+        <dt>Fri höjd under översta steget</dt>
+        <dd>{m(highest)} m</dd>
+        <dt>Stå upprätt (2,0 m)</dt>
+        <dd className={stand ? '' : 'bad'}>{stand ? `från steg ${stand.index + 1} av ${g.steps.length}` : 'går inte'}</dd>
+      </dl>
+      {info.warnings.map((t) => (
+        <p key={t} className={t.startsWith('Den fria sidan') ? 'note' : 'warn'}>
+          {t}
+        </p>
+      ))}
+      <p className="note">
+        Varje plansteg ({`70 mm`}) är fäst i väggen och har inget stöd på andra sidan – det blir helt öppet under trappan.
+        Förstärkningen syns i stommen och finns i materiallistan. {concrete && 'Betongväggen bär stegen direkt (kemankare). '}
+        En svävande trappa ska dimensioneras av en konstruktör.
+      </p>
     </>
   );
 }

@@ -56,7 +56,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let wcs = 0;
   let stairs = 0;
   // Öppna trappor: vangstycken/mittbalk (m), plansteg, sättsteg och infästningar
-  const open = { count: 0, vangLimtra: 0, vangStal: 0, beamLimtra: 0, beamStal: 0, treads: 0, risers: 0, posts: 0 };
+  const open = { float: 0, floatTreads: 0, count: 0, vangLimtra: 0, vangStal: 0, beamLimtra: 0, beamStal: 0, treads: 0, risers: 0, posts: 0 };
   for (const f of sortedFloors(house)) {
     for (const o of f.openings) {
       const w = f.walls.find((x) => x.id === o.wallId);
@@ -91,6 +91,12 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
           continue;
         }
         const g = stairGeometry(st, floorToFloor(f));
+        if (b === 'svavande') {
+          // Förstärkningen i väggen räknas i stommen
+          open.float++;
+          open.floatTreads += g.steps.length;
+          continue;
+        }
         const stal = (st.beamMat ?? 'limtra') === 'stal';
         open.count++;
         open.treads += g.steps.length;
@@ -124,6 +130,10 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Inredning', 'Badrum: WC, tvättställ med kommod, duschvägg och spegel', 'st', baths);
   add('Inredning', 'WC: toalett och tvättställ', 'st', wcs);
   add('Inredning', 'Trappa mellan våningarna (inkl. räcke)', 'st', stairs);
+  if (open.float) {
+    add('Svävande trappa', 'Trappa, svävande: räcke/ledstång på fria sidan och montage', 'st', open.float, 'Förstärkningen i väggen finns under Stomme');
+    add('Svävande trappa', `Plansteg massivt trä ${OPEN_STAIR.floatTread} mm (bär ut från väggen)`, 'st', open.floatTreads);
+  }
   if (open.count) {
     const O = OPEN_STAIR;
     add('Öppen trappa', 'Trappa, öppen: räcke, ledstång och montage', 'st', open.count, 'Stegen och vangstyckena räknas på raderna nedan');
