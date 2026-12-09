@@ -7,9 +7,7 @@ flyttas in i `PLAN.md`.
 ## Idéer att ta tag i
 
 ### Möbler
-Möbler fäster mot varandra (se PLAN.md). Kvar:
-- [ ] Tvättmaskin och torktumlare staplade – kräver att en möbel kan stå ovanpå en annan (höjd över golvet).
-- [ ] Hörnskåp som egen möbel i köksraden (i dag möts två skåp i hörnet).
+Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN.md). Inget kvar just nu.
 
 ### Fönster
 - [ ] **Fönster som sträcker sig över flera våningar**, till exempel ett högt glasparti i ett rum med dubbel

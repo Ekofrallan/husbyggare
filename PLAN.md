@@ -288,3 +288,5 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Stolar jämnt fördelade runt matbordet (långsidor, kortsidor och runt bord), en stol per plats; kontorsstol vid skrivbordet; soffbord framför soffan; matta under soffbordet eller matbordet
 - [x] WC: när den markeras eller ställs ut visas vändytan för rullstol (Ø 1,3 m) framför den, röd om väggar eller möbler är i vägen
 - [x] Klick på överlappande möbler markerar den som sitter högst (överskåpet framför bänkskåpet, inte mattan under soffan)
+- [x] Ny möbel: tvättmaskin och torktumlare staplade (tvättpelare). Den får vatten och avlopp som en tvättmaskin och två uttag bredvid sig, ett lågt för tvättmaskinen och ett högt för torktumlaren
+- [x] Nya möbler: L-format hörnskåp 90 × 90 cm för köksraden, för vänster och för höger hörn. Det fäster in i rummets hörn, bänkskåpen på vinkelväggen ställer sig framför armen och raden fortsätter på den andra sidan. Ett uttag över bänken

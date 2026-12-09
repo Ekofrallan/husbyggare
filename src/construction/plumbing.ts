@@ -33,6 +33,7 @@ const FIX: Record<string, { label: string; drain: number; cold: boolean; hot: bo
   dusch: { label: 'Dusch', drain: 75, cold: true, hot: true, tapZ: 1000, centerDrain: true, mixer: true },
   badkar: { label: 'Badkar', drain: 50, cold: true, hot: true, tapZ: 650, mixer: true },
   tvattmaskin: { label: 'Tvättmaskin', drain: 50, cold: true, hot: false, tapZ: 900 },
+  tvattpelare: { label: 'Tvättmaskin (med torktumlare ovanpå)', drain: 50, cold: true, hot: false, tapZ: 900 },
   diskbank: { label: 'Diskbänk', drain: 50, cold: true, hot: true, tapZ: 550, mixer: true },
   diskmaskin: { label: 'Diskmaskin', drain: 50, cold: true, hot: false, tapZ: 300 },
 };

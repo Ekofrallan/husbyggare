@@ -88,6 +88,31 @@ function bed(W: number): FurnDef {
   return { type: `sang${W / 10}`, name: `Säng ${W / 10} cm`, cat: 'sovrum', w, d: 2100, h: 1000, color: '#9fb3c8', parts, wallSnap: true };
 }
 
+/**
+ * L-format hörnskåp 900 × 900 mm i köksraden: ryggen mot väggen bakom och ena kortsidan mot väggen i
+ * hörnet. `side` = −1 när armen går fram längs vänstra väggen, +1 längs högra. Skåpdjup 600 mm.
+ */
+function cornerCabinet(side: -1 | 1): Part[] {
+  // Bakre delen längs hela bredden, och armen som går fram längs väggen i hörnet
+  const arms: [number, number, number, number][] = [
+    [0, -150, 900, 600],
+    [side * 150, 300, 600, 300],
+  ];
+  return arms.flatMap(([x, y, w, d]) => [
+    box(x, y, w - 40, d - 40, 0, 100, '#555', false),
+    box(x, y, w, d, 100, 870),
+    box(x, y, w, d, 870, 900, COUNTER),
+  ]);
+}
+
+/** Tvättmaskin med torktumlare staplad ovanpå (stapelsats med utdragbar hylla emellan) */
+const LAUNDRY_TOWER: Part[] = [
+  box(0, 0, 600, 600, 0, 850),
+  box(0, 10, 600, 580, 850, 880, '#9aa0a6', false),
+  box(0, 0, 600, 600, 880, 1730),
+  box(0, 0, 420, 420, 1730, 1732, '#d6dade'),
+];
+
 function cabinet(w: number, extra: Part[] = []): Part[] {
   return [box(0, 40, w, 520, 0, 100, '#555', false), box(0, 25, w, 550, 100, 870), box(0, 0, w, 600, 870, 900, COUNTER), ...extra];
 }
@@ -146,6 +171,30 @@ export const FURNITURE: FurnDef[] = [
     wallSnap: true,
   },
   { type: 'kyl', name: 'Kyl/frys', cat: 'kok', w: 600, d: 650, h: 1850, color: '#f0f0f0', parts: [box(0, 0, 600, 650, 0, 1850)], lines: [[-300, 325, 300, -325]], wallSnap: true },
+  {
+    type: 'hornskap',
+    name: 'Hörnskåp kök (vänster hörn)',
+    cat: 'kok',
+    w: 900,
+    d: 900,
+    h: 900,
+    color: WHITE,
+    parts: cornerCabinet(-1),
+    lines: [[-450, 450, 150, 450], [150, 450, 150, 150], [150, 150, 450, 150]],
+    wallSnap: true,
+  },
+  {
+    type: 'hornskaph',
+    name: 'Hörnskåp kök (höger hörn)',
+    cat: 'kok',
+    w: 900,
+    d: 900,
+    h: 900,
+    color: WHITE,
+    parts: cornerCabinet(1),
+    lines: [[450, 450, -150, 450], [-150, 450, -150, 150], [-150, 150, -450, 150]],
+    wallSnap: true,
+  },
   { type: 'diskmaskin', name: 'Diskmaskin', cat: 'kok', w: 600, d: 600, h: 900, color: '#d9dcdf', parts: cabinet(600), lines: [[-300, 300, 300, -300]], wallSnap: true },
   { type: 'matbord', name: 'Matbord', cat: 'kok', w: 1800, d: 900, h: 740, color: '#b38b5d', parts: [box(0, 0, 1800, 900, 700, 740), ...legs(1800, 900, 70, 700, 60)], wallSnap: false },
   {
@@ -218,6 +267,7 @@ export const FURNITURE: FurnDef[] = [
     wallSnap: true,
   },
   { type: 'tvattmaskin', name: 'Tvättmaskin', cat: 'bad', w: 600, d: 600, h: 850, color: '#f4f4f4', parts: [box(0, 0, 600, 600, 0, 850), cyl(0, 0, 380, 380, 850, 852, '#d6dade')], wallSnap: true },
+  { type: 'tvattpelare', name: 'Tvättmaskin + torktumlare (staplade)', cat: 'bad', w: 600, d: 600, h: 1732, color: '#f4f4f4', parts: LAUNDRY_TOWER, lines: [[-300, 300, 300, -300], [-300, -300, 300, 300]], wallSnap: true },
   { type: 'torktumlare', name: 'Torktumlare', cat: 'bad', w: 600, d: 600, h: 850, color: '#f4f4f4', parts: [box(0, 0, 600, 600, 0, 850), box(0, 0, 420, 420, 850, 852, '#d6dade')], wallSnap: true },
   // Kontor
   { type: 'skrivbord', name: 'Skrivbord', cat: 'kontor', w: 1400, d: 700, h: 740, color: '#f0eee9', parts: [box(0, 0, 1400, 700, 710, 740), ...legs(1400, 700, 40, 710, 40)], wallSnap: true },
@@ -311,6 +361,9 @@ const ROW_GROUP: Record<string, string> = {
   spis: 'kok',
   diskmaskin: 'kok',
   kyl: 'kok',
+  hornskap: 'kok',
+  hornskaph: 'kok',
+  tvattpelare: 'tvatt',
   garderob: 'garderob',
   bokhylla: 'bokhylla',
   tvattmaskin: 'tvatt',
@@ -320,7 +373,9 @@ const ROW_GROUP: Record<string, string> = {
   byra: 'byra',
 };
 const isBed = (t: string) => t.startsWith('sang');
-const KITCHEN_BASE = new Set(['kokbank', 'diskbank', 'spis', 'diskmaskin']);
+const KITCHEN_BASE = new Set(['kokbank', 'diskbank', 'spis', 'diskmaskin', 'hornskap', 'hornskaph']);
+/** Hörnskåpets arm: −1 = längs vänstra väggen, +1 = högra, 0 = inget hörnskåp */
+export const cornerSide = (t: string): -1 | 0 | 1 => (t === 'hornskap' ? -1 : t === 'hornskaph' ? 1 : 0);
 /** Hur långt in under bordet en stol skjuts */
 const CHAIR_TUCK = 120;
 /** Avstånd mellan soffans framkant och soffbordet */
@@ -365,6 +420,22 @@ export function snapToFurniture(
   const at = (o: Furniture, x: number, y: number) => toPlan(o, { x, y });
   const group = ROW_GROUP[f.type];
 
+  // Hörnskåp in i rummets hörn: kortsidan på armens sida mot väggen som går vinkelrätt
+  const cs = cornerSide(f.type);
+  if (cs) {
+    const { ax, ay } = furnAxes(cand.rotation);
+    for (const w of floor.walls) {
+      const u = wallDir(w);
+      if (Math.abs(u.x * ay.x + u.y * ay.y) < 0.99) continue;
+      if (projectOnSegment(cand.center, w.a, w.b).dist > f.d + w.thickness + tol) continue;
+      // Väggens mittlinje längs skåpets bredd-axel, räknat från skåpets mitt
+      const c = (w.a.x - cand.center.x) * ax.x + (w.a.y - cand.center.y) * ax.y;
+      if (Math.sign(c) !== cs) continue;
+      const off = c - cs * (w.thickness / 2 + f.w / 2);
+      consider(add(cand.center, mul(ax, off)), cand.rotation, 'I hörnet');
+    }
+  }
+
   for (const o of others) {
     const od = furnDef(o.type);
     const name = od?.name.toLowerCase() ?? 'möbeln';
@@ -377,8 +448,10 @@ export function snapToFurniture(
     if (rowMate && sameRot(o.rotation, cand.rotation)) {
       const y = -o.d / 2 + f.d / 2;
       const x = o.w / 2 + f.w / 2;
-      consider(at(o, -x, y), o.rotation, `Intill ${name}`);
-      consider(at(o, x, y), o.rotation, `Intill ${name}`);
+      // Inte på hörnskåpets armsida – där står väggen
+      const oc = cornerSide(o.type);
+      if (oc !== -1 && cs !== 1) consider(at(o, -x, y), o.rotation, `Intill ${name}`);
+      if (oc !== 1 && cs !== -1) consider(at(o, x, y), o.rotation, `Intill ${name}`);
     }
     // Köksrad runt ett hörn: kortsidan mot framkanten på skåpet som står vinkelrätt
     if (group === 'kok' && og === 'kok' && perpRot(o.rotation, cand.rotation)) {
@@ -391,8 +464,12 @@ export function snapToFurniture(
       const c2 = add(cand.center, mul(ax, t));
       // Skåpen ska dela en bit kant (inte bara nudda hörn mot hörn)
       const along = (c2.x - o.center.x) * oax.x + (c2.y - o.center.y) * oax.y;
-      const lo = Math.max(along - f.d / 2, -o.w / 2);
-      const hi = Math.min(along + f.d / 2, o.w / 2);
+      // Mot ett hörnskåp: bara framför armen, inte framför den bakre delen
+      const oc = cornerSide(o.type);
+      const aLo = oc === 1 ? o.w / 2 - (o.w * 600) / 900 : -o.w / 2;
+      const aHi = oc === -1 ? -o.w / 2 + (o.w * 600) / 900 : o.w / 2;
+      const lo = Math.max(along - f.d / 2, aLo);
+      const hi = Math.min(along + f.d / 2, aHi);
       if (hi - lo > 100) consider(c2, cand.rotation, `Hörn mot ${name}`);
     }
     // Överskåp rakt ovanför bänkskåpen: ryggarna i linje, mitt för eller kant i kant

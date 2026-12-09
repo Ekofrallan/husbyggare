@@ -184,6 +184,10 @@ function autoPoints(ctx: Ctx): ElPoint[] {
             point('uttag över bänk', fu, { x: -fu.w / 4, y: back }, 1100, 'kök');
             point('uttag över bänk', fu, { x: fu.w / 4, y: back }, 1100, 'kök');
             break;
+          case 'hornskap':
+          case 'hornskaph':
+            point('uttag över bänk', fu, { x: (fu.type === 'hornskap' ? 1 : -1) * (fu.w / 4), y: back }, 1100, 'kök');
+            break;
           case 'diskbank':
             point('uttag över bänk', fu, { x: fu.w / 2 - 150, y: back }, 1100, 'kök');
             break;
@@ -198,6 +202,11 @@ function autoPoints(ctx: Ctx): ElPoint[] {
             break;
           case 'tvattmaskin':
             point('uttag tvättmaskin', fu, { x: 0, y: back }, 1200, 'Tvättmaskin');
+            break;
+          case 'tvattpelare':
+            // Uttagen sitter bredvid pelaren, där de går att nå
+            point('uttag tvättmaskin', fu, { x: fu.w / 2 + 100, y: back }, 600, 'Tvättmaskin');
+            point('uttag torktumlare', fu, { x: fu.w / 2 + 100, y: back }, 1500, 'Torktumlare');
             break;
           case 'torktumlare':
             point('uttag torktumlare', fu, { x: 0, y: back }, 1200, 'Torktumlare');
