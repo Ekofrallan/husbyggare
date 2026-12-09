@@ -28,7 +28,7 @@ import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } fro
 import { isAutoOpening, isStairPass, withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
-import { addPaving, deletePaving, hitPaving, ISLAND_COLOR, EDGE_COLOR, PAVING_DEFAULT, PAVING_KINDS, pavingMat, pavingShape, pavingSvgPath, updatePaving } from '../model/paving';
+import { addPaving, deletePaving, hitPaving, isHard, ISLAND_COLOR, EDGE_COLOR, PAVING_DEFAULT, PAVING_KINDS, pavingMat, pavingNew, pavingShape, pavingSorted, pavingSvgPath, updatePaving } from '../model/paving';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
@@ -114,7 +114,7 @@ const HINTS: Record<string, string> = {
   grundNext: 'Klicka i motsatt hörn. Esc avbryter.',
   grundUpper: 'Grund läggs på nedersta våningen – byt våning med PgDn.',
   uppfart: 'Välj sort och material nere till vänster. Markera en uppfart med Markera-verktyget för att dra den, forma om den i handtagen eller ändra den i panelen.',
-  uppfartUpper: 'Uppfarten ritas på våningen i marknivå – byt våning med PgUp/PgDn.',
+  uppfartUpper: 'Uppfart och trädgård ritas på våningen i marknivå – byt våning med PgUp/PgDn.',
   zon: 'Klicka på en vägg där zongränsen ska börja och sedan på väggen mitt emot. Gränsen delar rummet i två zoner som får egen typ, area och golv – men det blir ingen vägg.',
   zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
@@ -285,7 +285,7 @@ export function PlanEditor() {
     if (pavingKind === 'vag' && clean.length >= 2) {
       let id = '';
       st().apply((f) => {
-        const r = addPaving(f, 'vag', pavingMatSel, clean, { width: PAVING_DEFAULT.width });
+        const r = addPaving(f, 'vag', pavingMatSel, clean, pavingNew(pavingMatSel));
         id = r.id;
         return r.floor;
       });
@@ -534,15 +534,16 @@ export function PlanEditor() {
       let id = '';
       if (pavingKind === 'rondell') {
         const r = Math.round(dist(a, p) / 100) * 100;
-        if (r >= 2500)
+        const hard = isHard(pavingMatSel);
+        if (r >= (hard ? 2500 : 300))
           st().apply((f) => {
-            const res = addPaving(f, 'rondell', pavingMatSel, [a], { r, island: Math.min(PAVING_DEFAULT.island, r - 2500) });
+            const res = addPaving(f, 'rondell', pavingMatSel, [a], { r, island: hard ? Math.min(PAVING_DEFAULT.island, r - 2500) : 0, edge: pavingNew(pavingMatSel).edge });
             id = res.id;
             return res.floor;
           });
-      } else if (Math.abs(p.x - a.x) >= 1000 && Math.abs(p.y - a.y) >= 1000)
+      } else if (Math.abs(p.x - a.x) >= 300 && Math.abs(p.y - a.y) >= 300)
         st().apply((f) => {
-          const res = addPaving(f, 'yta', pavingMatSel, [a, p], { r: PAVING_DEFAULT.corner });
+          const res = addPaving(f, 'yta', pavingMatSel, [a, p], { r: isHard(pavingMatSel) ? PAVING_DEFAULT.corner : 500, edge: pavingNew(pavingMatSel).edge });
           id = res.id;
           return res.floor;
         });
@@ -1076,7 +1077,7 @@ export function PlanEditor() {
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
           {/* Uppfart och hårdgjorda ytor (under rummen) */}
-          {(floor.paving ?? []).map((pv) => {
+          {pavingSorted(floor.paving).map((pv) => {
             const sel = selection?.kind === 'paving' && selection.id === pv.id;
             const s = pavingShape(pv);
             return (
@@ -1097,10 +1098,10 @@ export function PlanEditor() {
             const a = pavePts[0];
             const pv =
               pavingKind === 'vag'
-                ? { id: '', kind: 'vag' as const, mat: pavingMatSel, pts: [...pavePts, previewEnd], width: PAVING_DEFAULT.width }
+                ? { id: '', kind: 'vag' as const, mat: pavingMatSel, pts: [...pavePts, previewEnd], width: pavingNew(pavingMatSel).width }
                 : pavingKind === 'rondell'
-                  ? { id: '', kind: 'rondell' as const, mat: pavingMatSel, pts: [a], r: Math.max(2500, dist(a, previewEnd)), island: Math.min(PAVING_DEFAULT.island, dist(a, previewEnd) - 2500) }
-                  : { id: '', kind: 'yta' as const, mat: pavingMatSel, pts: [a, previewEnd], r: PAVING_DEFAULT.corner };
+                  ? { id: '', kind: 'rondell' as const, mat: pavingMatSel, pts: [a], r: Math.max(isHard(pavingMatSel) ? 2500 : 300, dist(a, previewEnd)), island: isHard(pavingMatSel) ? Math.min(PAVING_DEFAULT.island, dist(a, previewEnd) - 2500) : 0 }
+                  : { id: '', kind: 'yta' as const, mat: pavingMatSel, pts: [a, previewEnd], r: isHard(pavingMatSel) ? PAVING_DEFAULT.corner : 500 };
             return (
               <path d={pavingSvgPath(pavingShape(pv))} fillRule="evenodd" fill={pavingMat(pavingMatSel).color} fillOpacity={0.7} stroke="#2f6fde" strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} />
             );

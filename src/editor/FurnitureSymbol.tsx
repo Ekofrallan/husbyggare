@@ -1,4 +1,4 @@
-import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
+import { furnCorners, furnDef, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import type { Furniture, Point } from '../model/types';
 
 const pts = (p: Point[]) => p.map((q) => `${q.x},${q.y}`).join(' ');
@@ -26,14 +26,15 @@ export function FurnitureSymbol({
   const parts = scaledParts(f)
     .filter((p) => p.plan !== false)
     .sort((a, b) => a.z1 - b.z1);
-  const stroke = selected ? '#2f6fde' : '#3b4048';
+  const plant = furnDef(f.type)?.plant;
+  const stroke = selected ? '#2f6fde' : plant ? '#4f6b3e' : '#3b4048';
   const sw = px(selected ? 2 : 1);
   return (
     <g opacity={ghost ? 0.6 : 1}>
-      <polygon points={pts(furnCorners(f))} fill={tint(f.color, 0.7)} stroke={stroke} strokeWidth={sw} />
+      {!plant && <polygon points={pts(furnCorners(f))} fill={tint(f.color, 0.7)} stroke={stroke} strokeWidth={sw} />}
       {parts.map((p, i) => {
         const fill = p.c === 'main' ? tint(f.color) : p.c === 'glass' ? 'none' : tint(p.c, 0.25);
-        if (p.s === 'cyl') {
+        if (p.s !== 'box') {
           const c = toPlan(f, { x: p.x, y: p.y });
           return (
             <ellipse

@@ -67,7 +67,7 @@ export function ToolOptions() {
     ));
   }
   else if (tool === 'uppfart') {
-    title = 'Uppfart';
+    title = 'Tomt';
     body = (
       <>
         {PAVING_KINDS.map((k) => (

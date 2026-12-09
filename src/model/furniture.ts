@@ -5,7 +5,7 @@ import { add, cross, leftNormal, mul, projectOnSegment, sub } from './geometry';
 import { wallDir } from './ops';
 import type { Floor, Furniture, Point } from './types';
 
-export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'ovrigt';
+export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'tradgard' | 'ovrigt';
 
 export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   vardagsrum: 'Vardagsrum',
@@ -14,11 +14,13 @@ export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   sovrum: 'Sovrum',
   bad: 'Badrum & tvätt',
   kontor: 'Kontor',
+  tradgard: 'Trädgård',
   ovrigt: 'Övrigt',
 };
 
 export interface Part {
-  s: 'box' | 'cyl';
+  /** ball = klot (trädkrona, buske), cone = kon (gran) */
+  s: 'box' | 'cyl' | 'ball' | 'cone';
   x: number;
   y: number;
   w: number;
@@ -49,10 +51,16 @@ export interface FurnDef {
    * och taket. stal = isolerad stålskorsten (rund, size = ytterdiameter), murad = kvadratisk (size = sida).
    */
   chimney?: { x: number; y: number; z: number; kind: 'stal' | 'murad'; size: number };
+  /** Växt på tomten: ritas utan ram i planen och syns i 3D även när möblerna är dolda */
+  plant?: boolean;
 }
 
 const box = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'box', x, y, w, d, z0, z1, c, plan });
 const cyl = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'cyl', x, y, w, d, z0, z1, c, plan });
+
+const ball = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main'): Part => ({ s: 'ball', x, y, w, d, z0, z1, c });
+const cone = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main'): Part => ({ s: 'cone', x, y, w, d, z0, z1, c });
+const BARK = '#6b4f35';
 
 const DARK = '#3a3a3a';
 const WHITE = '#f6f5f2';
@@ -124,6 +132,21 @@ function cabinet(w: number, extra: Part[] = []): Part[] {
 }
 
 export const FURNITURE: FurnDef[] = [
+  // Trädgård: placeras ute på tomten (våningen i marknivå). Storleken går att ändra i panelen.
+  { type: 'lovtrad', name: 'Lövträd', cat: 'tradgard', w: 4500, d: 4500, h: 7000, color: '#5b8a3c', wallSnap: false, plant: true,
+    parts: [cyl(0, 0, 320, 320, 0, 3200, BARK), ball(0, 0, 4500, 4500, 2200, 7000), ball(700, -500, 2600, 2600, 4200, 6900)] },
+  { type: 'frukttrad', name: 'Fruktträd', cat: 'tradgard', w: 3000, d: 3000, h: 4000, color: '#6c9a44', wallSnap: false, plant: true,
+    parts: [cyl(0, 0, 200, 200, 0, 1800, BARK), ball(0, 0, 3000, 3000, 1100, 4000), ball(600, 900, 220, 220, 1800, 2020, '#c8382e'), ball(-900, 300, 220, 220, 2100, 2320, '#c8382e'), ball(200, -1000, 220, 220, 2500, 2720, '#c8382e')] },
+  { type: 'barrtrad', name: 'Gran/barrträd', cat: 'tradgard', w: 3000, d: 3000, h: 8000, color: '#2f5e34', wallSnap: false, plant: true,
+    parts: [cyl(0, 0, 300, 300, 0, 900, BARK), cone(0, 0, 3000, 3000, 500, 8000)] },
+  { type: 'buske', name: 'Buske', cat: 'tradgard', w: 1600, d: 1600, h: 1400, color: '#5f8f45', wallSnap: false, plant: true,
+    parts: [ball(0, 0, 1600, 1600, -150, 1400), ball(350, 250, 900, 900, 600, 1400)] },
+  { type: 'litenbuske', name: 'Liten buske', cat: 'tradgard', w: 700, d: 700, h: 600, color: '#6f9c4e', wallSnap: false, plant: true,
+    parts: [ball(0, 0, 700, 700, -80, 600)] },
+  { type: 'hack', name: 'Häck', cat: 'tradgard', w: 3000, d: 600, h: 1300, color: '#4b7a37', wallSnap: false, plant: true,
+    parts: [box(0, 0, 3000, 600, 0, 1300)] },
+  { type: 'blommor', name: 'Blommor/perenner', cat: 'tradgard', w: 800, d: 800, h: 500, color: '#7aa356', wallSnap: false, plant: true,
+    parts: [ball(0, 0, 800, 800, -60, 380), ball(-180, 120, 240, 240, 280, 500, '#d9577a'), ball(200, -80, 240, 240, 280, 500, '#f2c94c'), ball(-40, -220, 220, 220, 270, 480, '#9b6bd6'), ball(150, 230, 200, 200, 260, 460, '#f4f1ea')] },
   // Vardagsrum
   { type: 'soffa3', name: 'Soffa 3-sits', cat: 'vardagsrum', w: 2200, d: 900, h: 800, color: '#6b7a8f', parts: sofa(2200), wallSnap: true },
   { type: 'soffa2', name: 'Soffa 2-sits', cat: 'vardagsrum', w: 1600, d: 900, h: 800, color: '#8a7b6b', parts: sofa(1600), wallSnap: true },

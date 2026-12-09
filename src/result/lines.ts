@@ -10,7 +10,7 @@ import { isOuterKind } from '../model/types';
 import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
 import { chimneys } from '../model/chimney';
-import { groundFloorOf, PAVING_MATS, pavingAmounts } from '../model/paving';
+import { groundFloorOf, isHard, PAVING_MATS, pavingAmounts } from '../model/paving';
 
 export type SectionId = LayerId | 'komplettering' | 'ovrigt';
 
@@ -135,14 +135,24 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
-  // Uppfart
+  // Tomt: uppfart och trädgård
+  const TOMT = 'Tomt: uppfart och trädgård';
   const pav = groundFloorOf(house)?.paving ?? [];
   for (const m of PAVING_MATS) {
     const list = pav.filter((p) => p.mat === m.id);
-    add('Uppfart', m.item, 'm²', list.reduce((s, p) => s + pavingAmounts(p).area, 0), list.length ? 'bärlager ca 30 cm' : undefined);
+    add(TOMT, m.item, 'm²', list.reduce((s, p) => s + pavingAmounts(p).area, 0), list.length && isHard(m.id) ? 'bärlager ca 30 cm' : undefined);
   }
-  add('Uppfart', 'Kantsten i betong eller granit, satt i betong', 'm', pav.reduce((s, p) => s + pavingAmounts(p).edge, 0));
-  add('Uppfart', 'Plantering i rondellens ö (matjord, gräs eller buskar)', 'm²', pav.reduce((s, p) => s + pavingAmounts(p).island, 0));
+  add(TOMT, 'Kantsten i betong eller granit, satt i betong', 'm', pav.reduce((s, p) => s + pavingAmounts(p).edge, 0));
+  add(TOMT, 'Plantering i rondellens ö (matjord, gräs eller buskar)', 'm²', pav.reduce((s, p) => s + pavingAmounts(p).island, 0));
+  const plants = house.floors.flatMap((f) => f.furniture ?? []);
+  const nPlant = (t: string) => plants.filter((f) => f.type === t).length;
+  add(TOMT, 'Lövträd, ca 2,5–3 m vid plantering', 'st', nPlant('lovtrad'));
+  add(TOMT, 'Fruktträd', 'st', nPlant('frukttrad'));
+  add(TOMT, 'Barrträd/gran, ca 1,5 m vid plantering', 'st', nPlant('barrtrad'));
+  add(TOMT, 'Buske (stor)', 'st', nPlant('buske'));
+  add(TOMT, 'Buske (liten)', 'st', nPlant('litenbuske'));
+  add(TOMT, 'Häckplantor, ca 4 per meter', 'm', plants.filter((f) => f.type === 'hack').reduce((s, f) => s + f.w / 1000, 0));
+  add(TOMT, 'Perenner/blommor (grupp om ca 5 plantor)', 'st', nPlant('blommor'));
   // Eldstäder och skorstenar
   const chs = chimneys(house);
   const count = (t: string) => chs.filter((c) => c.f.type === t).length;

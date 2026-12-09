@@ -13,9 +13,7 @@ Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.
 
 ### Tomten runt huset
-Uppfarten (svängd infart, rondell, parkering – grus eller asfalt) är klar (se PLAN.md).
-- [ ] **Enkel trädgård:** gräsmatta, träd, buskar, växter/rabatter och kantstenar som går att placera ut på tomten.
-  Syns i 2D och 3D.
+Uppfart och enkel trädgård (gräsmatta, rabatter, träd, buskar, häck, blommor, kantsten) är klara (se PLAN.md). Inget kvar just nu.
 
 ### Fönster
 Hela/delade fönster, spröjs och formerna runt, halvcirkel och trekant är klara (se PLAN.md). Inget kvar just nu.

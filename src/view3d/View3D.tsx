@@ -28,12 +28,12 @@ import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL } from '../model/ground';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
-import { scaledParts } from '../model/furniture';
+import { furnDef, scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Furniture, House } from '../model/types';
 import { chimneyOutline, chimneys, chimneysThrough, type Chimney } from '../model/chimney';
-import { EDGE_COLOR, groundFloorOf, ISLAND_COLOR, pavingMat, pavingShape } from '../model/paving';
+import { EDGE_COLOR, groundFloorOf, ISLAND_COLOR, pavingLift, pavingMat, pavingShape, pavingSorted } from '../model/paving';
 import type { Paving } from '../model/types';
 
 const CUT_HEIGHT = 1100; // mm, höjd för nedskurna väggar
@@ -68,6 +68,8 @@ function prismGeo(pts: Point[], h: number) {
   return new THREE.ExtrudeGeometry(shape, { depth: h * MM, bevelEnabled: false });
 }
 const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
+const ballGeo = new THREE.SphereGeometry(0.5, 22, 14);
+const coneGeo = new THREE.ConeGeometry(0.5, 1, 22);
 
 /**
  * Form i väggens plan (s, h i mm) sträckt genom väggen (djup i meter), centrerad på väggens mittlinje.
@@ -478,7 +480,7 @@ function FloorGroup({
       {boxes.map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
-      {show.mobler && (floor.furniture ?? []).map((fu) => (
+      {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.plant).map((fu) => (
         <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />
       ))}
     </group>
@@ -697,7 +699,7 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
 /** Uppfarter på tomten: ytan, en planterad ö och kantsten. Klick markerar uppfarten. */
 function PavingMeshes({ house, selection }: { house: House; selection: ReturnType<typeof useStore.getState>['selection'] }) {
   const gf = groundFloorOf(house);
-  const list = gf?.paving ?? [];
+  const list = pavingSorted(gf?.paving);
   return (
     <>
       {list.map((p) => (
@@ -743,7 +745,7 @@ function PavingMesh({ p, floorId, selected }: { p: Paving; floorId: string; sele
   };
   return (
     <group>
-      <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow material={selected ? mat.selected : colorMaterial(pavingMat(p.mat).color)} onClick={onClick} />
+      <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, pavingLift(p.mat), 0]} receiveShadow material={selected ? mat.selected : colorMaterial(pavingMat(p.mat).color)} onClick={onClick} />
       {islands.map((g, i) => (
         <mesh key={i} geometry={g} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={colorMaterial(ISLAND_COLOR)} castShadow receiveShadow onClick={onClick} />
       ))}
@@ -859,7 +861,7 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
         return (
           <mesh
             key={i}
-            geometry={p.s === 'cyl' ? cylGeo : boxGeo}
+            geometry={p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : boxGeo}
             material={m}
             position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
             scale={[p.w * MM, h, p.d * MM]}

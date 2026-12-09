@@ -18,7 +18,7 @@ export type FoundationKind = 'platta' | 'kallplatta' | 'plintar';
 
 /** Uppfart: svängd infart, rondell eller yta (parkering/vändplan) */
 export type PavingKind = 'vag' | 'rondell' | 'yta';
-export type PavingMat = 'grus' | 'asfalt';
+export type PavingMat = 'grus' | 'asfalt' | 'gras' | 'rabatt';
 export interface Paving {
   id: Id;
   kind: PavingKind;

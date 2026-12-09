@@ -14,7 +14,8 @@ import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
-import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape } from '../model/paving';
+import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape, pavingSorted } from '../model/paving';
+import { furnDef } from '../model/furniture';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
 export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
@@ -57,7 +58,8 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
   // Trappor upp och trapphål från våningen under
   if (house) prims.push(...stairPrims(house, floor, P));
 
-  if (opts.furniture !== false) prims.push(...furniturePrims(floor));
+  // Träd och buskar ritas alltid (de hör till tomten), övriga möbler bara när de ska med
+  prims.push(...furniturePrims(floor, opts.furniture === false));
 
   // Luftrum: streckat kryss över öppningen i bjälklaget
   for (const r of rooms.filter((x) => x.type === 'luftrum')) {
@@ -77,12 +79,14 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
     }
 
   // Uppfarter (ritas tidigt så att huset hamnar ovanpå)
-  for (const pv of floor0.paving ?? []) {
+  const ground: Prim[] = [];
+  for (const pv of pavingSorted(floor0.paving)) {
     const s = pavingShape(pv);
-    prims.unshift({ t: 'poly', pts: s.outer, closed: true, fill: pavingMat(pv.mat).color, stroke: pavingMat(pv.mat).color, width: LW.hair, layer: 'MARK' });
-    for (const h of s.holes) prims.push({ t: 'poly', pts: h, closed: true, fill: ISLAND_COLOR, stroke: '#000', width: LW.hair, layer: 'MARK' });
-    if (pv.edge !== false) for (const l of s.edges) prims.push({ t: 'poly', pts: l, closed: false, stroke: EDGE_COLOR, width: LW.medium, layer: 'MARK' });
+    ground.push({ t: 'poly', pts: s.outer, closed: true, fill: pavingMat(pv.mat).color, stroke: pavingMat(pv.mat).color, width: LW.hair, layer: 'MARK' });
+    for (const h of s.holes) ground.push({ t: 'poly', pts: h, closed: true, fill: ISLAND_COLOR, stroke: '#000', width: LW.hair, layer: 'MARK' });
+    if (pv.edge !== false) for (const l of s.edges) ground.push({ t: 'poly', pts: l, closed: false, stroke: EDGE_COLOR, width: LW.medium, layer: 'MARK' });
   }
+  prims.unshift(...ground);
 
   // Skorstenar från eldstäder på våningarna under: fylld kontur med ett streck
   if (house)
@@ -326,14 +330,16 @@ function stairPrims(house: House, floor: Floor, P: (n: number) => number): Prim[
 }
 
 /** Möbler som tunna konturer (som i en möblerad planritning) */
-function furniturePrims(floor: Floor): Prim[] {
+function furniturePrims(floor: Floor, plantsOnly = false): Prim[] {
   const out: Prim[] = [];
   for (const f of floor.furniture ?? []) {
-    out.push({ t: 'poly', pts: furnCorners(f), closed: true, fill: '#fff', stroke: '#555', width: LW.hair, layer: 'MOBLER' });
+    const plant = furnDef(f.type)?.plant;
+    if (plantsOnly && !plant) continue;
+    if (!plant) out.push({ t: 'poly', pts: furnCorners(f), closed: true, fill: '#fff', stroke: '#555', width: LW.hair, layer: 'MOBLER' });
     for (const p of scaledParts(f)) {
       if (p.plan === false) continue;
       let pts: Point[];
-      if (p.s === 'cyl') {
+      if (p.s !== 'box') {
         pts = [];
         for (let i = 0; i < 24; i++) {
           const a = (i / 24) * Math.PI * 2;

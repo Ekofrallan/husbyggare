@@ -1,4 +1,4 @@
-// Uppfart och hårdgjorda ytor på tomten: svängd infart (mjuk kurva genom klickade punkter), rondell
+// Uppfart, gångar och trädgårdsytor (gräsmatta, rabatt) på tomten: svängd infart (mjuk kurva genom klickade punkter), rondell
 // (ring med en planterad ö i mitten) och yta med rundade hörn (parkering eller vändplan).
 // Ytorna sparas på våningen i marknivå (`floor.paving`). Mått i mm.
 import { newId } from './ops';
@@ -6,15 +6,27 @@ import { pointInPolygon, polygonArea } from './geometry';
 import type { Floor, House, Paving, PavingKind, PavingMat, Point } from './types';
 
 export const PAVING_KINDS: { id: PavingKind; label: string; hint: string }[] = [
-  { id: 'vag', label: 'Svängd infart', hint: 'Klicka punkter längs infarten – den blir en mjuk kurva. Dubbelklicka, Enter eller högerklick avslutar.' },
-  { id: 'rondell', label: 'Rondell', hint: 'Klicka i mitten och sedan där ytterkanten ska gå. Mitten blir en planterad ö.' },
-  { id: 'yta', label: 'Parkering/vändplan', hint: 'Klicka i ett hörn och sedan i motsatt hörn – hörnen rundas av.' },
+  { id: 'vag', label: 'Svängd/gång', hint: 'Klicka punkter längs infarten eller gången – den blir en mjuk kurva. Dubbelklicka, Enter eller högerklick avslutar.' },
+  { id: 'rondell', label: 'Rund/rondell', hint: 'Klicka i mitten och sedan där ytterkanten ska gå. I en rondell av grus eller asfalt blir mitten en planterad ö.' },
+  { id: 'yta', label: 'Yta', hint: 'Klicka i ett hörn och sedan i motsatt hörn – hörnen rundas av.' },
 ];
 
 export const PAVING_MATS: { id: PavingMat; label: string; color: string; item: string }[] = [
   { id: 'grus', label: 'Grus', color: '#d8ceb9', item: 'Uppfart grus: schakt, geotextil, bärlager 0–32 och slitlager 0–16' },
   { id: 'asfalt', label: 'Asfalt', color: '#6d6f72', item: 'Uppfart asfalt: schakt, geotextil, bärlager och asfalt 40 mm' },
+  { id: 'gras', label: 'Gräsmatta', color: '#94bf6e', item: 'Gräsmatta: matjord 10 cm, finplanering och sådd' },
+  { id: 'rabatt', label: 'Rabatt', color: '#7b5d43', item: 'Rabatt: planteringsjord 30 cm och täckbark' },
 ];
+
+/** Hårdgjord yta (uppfart) – annars trädgård */
+export const isHard = (m: PavingMat) => m === 'grus' || m === 'asfalt';
+/** Ritordning: gräset underst, rabatter överst */
+const ORDER: Record<PavingMat, number> = { gras: 0, grus: 1, asfalt: 2, rabatt: 3 };
+export const pavingSorted = (list: Paving[] = []) => list.map((p, i) => ({ p, i })).sort((a, b) => ORDER[a.p.mat] - ORDER[b.p.mat] || a.i - b.i).map((x) => x.p);
+/** Höjd över marken i 3D (m) så att ytorna inte flimrar mot varandra */
+export const pavingLift = (m: PavingMat) => 0.004 + ORDER[m] * 0.003;
+/** Standard för ny yta beroende på material */
+export const pavingNew = (m: PavingMat) => (isHard(m) ? { width: 3500, edge: undefined } : { width: 1200, edge: m === 'rabatt' ? undefined : false });
 
 export const pavingMat = (m: PavingMat) => PAVING_MATS.find((x) => x.id === m) ?? PAVING_MATS[0];
 
@@ -145,7 +157,7 @@ export function pavingAmounts(p: Paving) {
 
 /** Översta ytan under punkten (eller undefined) */
 export function hitPaving(floor: Floor, p: Point): Paving | undefined {
-  const list = floor.paving ?? [];
+  const list = pavingSorted(floor.paving);
   for (let i = list.length - 1; i >= 0; i--) {
     const s = pavingShape(list[i]);
     if (pointInPolygon(p, s.outer) && !s.holes.some((h) => pointInPolygon(p, h))) return list[i];

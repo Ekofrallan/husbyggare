@@ -323,3 +323,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Nytt verktyg **Uppfart** (U) med tre sorter: **svängd infart** (klicka punkter, blir en mjuk kurva, dubbelklick/Enter avslutar), **rondell** (mitten + ytterkant, med planterad ö) och **parkering/vändplan** (rektangel med rundade hörn). Material **grus eller asfalt**.
 - Ritas på våningen i marknivå, syns i planen, i planritningen och i 3D med kantsten och grön ö. Markera för att flytta, dra i handtagen för att forma om; panelen ändrar material, bredd, radier och kantsten.
 - Materiallistan: grus- resp. asfaltsyta (m², med schakt, geotextil och bärlager), kantsten (m) och plantering i ön (m²), med à-priser.
+
+### Enkel trädgård (2026-12-09)
+- Verktyget Uppfart heter nu **Tomt** (U) och har även materialen **gräsmatta** och **rabatt** – samma mjuka former (svängd gång, rund, yta med rundade hörn). Rabatter får kantsten, gräsmattan inte (går att slå på). Gräset ritas underst och rabatterna överst.
+- Ny möbelgrupp **Trädgård**: lövträd, fruktträd, gran/barrträd, buske, liten buske, häck och blommor/perenner. Klot- och konformer i 3D, runda symboler utan ram i planen. Växterna syns i 3D även när möblerna är dolda och kommer alltid med på planritningen.
+- Materiallistan: gruppen **Tomt: uppfart och trädgård** med gräsmatta och rabatt (m²), kantsten (m), träd/buskar/blommor (st) och häck (m), med à-priser.

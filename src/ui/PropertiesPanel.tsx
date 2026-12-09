@@ -1,4 +1,4 @@
-import { deletePaving, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
+import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
 import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
 import { BARS_LABEL, SASH_LABEL, SHAPE_LABEL, windowSashes, type WindowBars, type WindowShape } from '../model/windowstyle';
@@ -132,7 +132,7 @@ function PavingProps({ p }: { p: Paving }) {
   const sv1 = (n: number) => n.toFixed(1).replace('.', ',');
   return (
     <section>
-      <h3>Uppfart – {kind.label.toLowerCase()}</h3>
+      <h3>{isHard(p.mat) ? 'Uppfart' : pavingMat(p.mat).label} – {kind.label.toLowerCase()}</h3>
       <label className="field">
         <span>Material</span>
         <select value={p.mat} onChange={(e) => set({ mat: e.target.value as PavingMat })}>
@@ -143,11 +143,11 @@ function PavingProps({ p }: { p: Paving }) {
           ))}
         </select>
       </label>
-      {p.kind === 'vag' && <NumberField label="Bredd" value={p.width ?? PAVING_DEFAULT.width} unit="mm" min={2000} onCommit={(v) => set({ width: v })} />}
+      {p.kind === 'vag' && <NumberField label="Bredd" value={p.width ?? PAVING_DEFAULT.width} unit="mm" min={300} onCommit={(v) => set({ width: v })} />}
       {p.kind === 'rondell' && (
         <>
-          <NumberField label="Ytterradie" value={p.r ?? PAVING_DEFAULT.r} unit="mm" min={2500} onCommit={(v) => set({ r: v })} />
-          <NumberField label="Öns radie (0 = ingen ö)" value={p.island ?? PAVING_DEFAULT.island} unit="mm" min={0} onCommit={(v) => set({ island: v })} />
+          <NumberField label="Ytterradie" value={p.r ?? PAVING_DEFAULT.r} unit="mm" min={300} onCommit={(v) => set({ r: v })} />
+          {isHard(p.mat) && <NumberField label="Öns radie (0 = ingen ö)" value={p.island ?? PAVING_DEFAULT.island} unit="mm" min={0} onCommit={(v) => set({ island: v })} />}
         </>
       )}
       {p.kind === 'yta' && <NumberField label="Hörnens radie" value={p.r ?? PAVING_DEFAULT.corner} unit="mm" min={0} onCommit={(v) => set({ r: v })} />}
@@ -158,14 +158,18 @@ function PavingProps({ p }: { p: Paving }) {
         Yta {sv1(a.area)} m²{a.edge > 0 ? `, kantsten ${sv1(a.edge)} m` : ''}{a.island > 0 ? `, planterad ö ${sv1(a.island)} m²` : ''}.{' '}
         {p.mat === 'grus'
           ? 'Grus: matjorden schaktas bort, geotextil, ca 30 cm bärlager 0–32 som packas och 5 cm slitlager 0–16 överst.'
-          : 'Asfalt: matjorden schaktas bort, geotextil, ca 30 cm packat bärlager och 4 cm asfalt.'}{' '}
-        Ytan ska luta bort från huset så att vattnet rinner undan.
+          : p.mat === 'asfalt'
+            ? 'Asfalt: matjorden schaktas bort, geotextil, ca 30 cm packat bärlager och 4 cm asfalt.'
+            : p.mat === 'gras'
+              ? 'Gräsmatta: ca 10 cm matjord som finplaneras, sedan sådd (eller färdig rullgräs). Vattna ofta de första veckorna.'
+              : 'Rabatt: luckra och byt ut ca 30 cm mot planteringsjord, plantera och täck med bark mot ogräs.'}{' '}
+        {isHard(p.mat) ? 'Ytan ska luta bort från huset så att vattnet rinner undan.' : 'Träd, buskar och blommor sätter du ut med Möbler → Trädgård.'}
       </p>
       <p className="note">
         {p.kind === 'vag'
-          ? 'Dra i de vita handtagen för att forma kurvan, eller dra i ytan för att flytta hela infarten.'
+          ? 'Dra i de vita handtagen för att forma kurvan, eller dra i ytan för att flytta den.'
           : p.kind === 'rondell'
-            ? 'Dra i handtaget i mitten eller i ytan för att flytta rondellen. En bil behöver en ytterradie på minst ca 6–7 m för att vända runt ön.'
+            ? 'Dra i handtaget i mitten eller i ytan för att flytta den.' + (isHard(p.mat) ? ' En bil behöver en ytterradie på minst ca 6–7 m för att vända runt ön.' : '')
             : 'Dra i hörnhandtagen för att ändra storleken, eller i ytan för att flytta den.'}
       </p>
       <button
@@ -175,7 +179,7 @@ function PavingProps({ p }: { p: Paving }) {
           setSelection(null);
         }}
       >
-        Ta bort uppfart
+        Ta bort {isHard(p.mat) ? 'uppfart' : pavingMat(p.mat).label.toLowerCase()}
       </button>
     </section>
   );
