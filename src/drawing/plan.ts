@@ -14,6 +14,7 @@ import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
+import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape } from '../model/paving';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
 export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
@@ -74,6 +75,14 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
       prims.push({ t: 'line', a: v[0], b: v[2], width: LW.hair, dash: true, layer: 'OPPNING' });
       prims.push({ t: 'line', a: v[1], b: v[3], width: LW.hair, dash: true, layer: 'OPPNING' });
     }
+
+  // Uppfarter (ritas tidigt så att huset hamnar ovanpå)
+  for (const pv of floor0.paving ?? []) {
+    const s = pavingShape(pv);
+    prims.unshift({ t: 'poly', pts: s.outer, closed: true, fill: pavingMat(pv.mat).color, stroke: pavingMat(pv.mat).color, width: LW.hair, layer: 'MARK' });
+    for (const h of s.holes) prims.push({ t: 'poly', pts: h, closed: true, fill: ISLAND_COLOR, stroke: '#000', width: LW.hair, layer: 'MARK' });
+    if (pv.edge !== false) for (const l of s.edges) prims.push({ t: 'poly', pts: l, closed: false, stroke: EDGE_COLOR, width: LW.medium, layer: 'MARK' });
+  }
 
   // Skorstenar från eldstäder på våningarna under: fylld kontur med ett streck
   if (house)

@@ -1,3 +1,5 @@
+import { deletePaving, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
+import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
 import { BARS_LABEL, SASH_LABEL, SHAPE_LABEL, windowSashes, type WindowBars, type WindowShape } from '../model/windowstyle';
 import { useEffect, useMemo, useRef } from 'react';
@@ -79,6 +81,9 @@ export function PropertiesPanel() {
   } else if (selection?.kind === 'foundation') {
     const fo = (floor.foundations ?? []).find((x) => x.id === selection.id);
     content = fo ? <FoundationProps f={fo} /> : null;
+  } else if (selection?.kind === 'paving') {
+    const pv = (floor.paving ?? []).find((x) => x.id === selection.id);
+    content = pv ? <PavingProps p={pv} /> : null;
   } else if (selection?.kind === 'stair') {
     const st = (floor.stairs ?? []).find((x) => x.id === selection.id);
     content = st ? <StairProps s={st} floor={floor} /> : null;
@@ -116,6 +121,63 @@ export function PropertiesPanel() {
       )}
       <div className="panel-body">{content}</div>
     </aside>
+  );
+}
+
+function PavingProps({ p }: { p: Paving }) {
+  const { apply, setSelection } = useStore.getState();
+  const set = (patch: Partial<Paving>) => apply((fl) => updatePaving(fl, p.id, patch));
+  const kind = PAVING_KINDS.find((k) => k.id === p.kind)!;
+  const a = pavingAmounts(p);
+  const sv1 = (n: number) => n.toFixed(1).replace('.', ',');
+  return (
+    <section>
+      <h3>Uppfart – {kind.label.toLowerCase()}</h3>
+      <label className="field">
+        <span>Material</span>
+        <select value={p.mat} onChange={(e) => set({ mat: e.target.value as PavingMat })}>
+          {PAVING_MATS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {p.kind === 'vag' && <NumberField label="Bredd" value={p.width ?? PAVING_DEFAULT.width} unit="mm" min={2000} onCommit={(v) => set({ width: v })} />}
+      {p.kind === 'rondell' && (
+        <>
+          <NumberField label="Ytterradie" value={p.r ?? PAVING_DEFAULT.r} unit="mm" min={2500} onCommit={(v) => set({ r: v })} />
+          <NumberField label="Öns radie (0 = ingen ö)" value={p.island ?? PAVING_DEFAULT.island} unit="mm" min={0} onCommit={(v) => set({ island: v })} />
+        </>
+      )}
+      {p.kind === 'yta' && <NumberField label="Hörnens radie" value={p.r ?? PAVING_DEFAULT.corner} unit="mm" min={0} onCommit={(v) => set({ r: v })} />}
+      <label className="check">
+        <input type="checkbox" checked={p.edge !== false} onChange={(e) => set({ edge: e.target.checked })} /> Kantsten längs kanterna
+      </label>
+      <p className="note">
+        Yta {sv1(a.area)} m²{a.edge > 0 ? `, kantsten ${sv1(a.edge)} m` : ''}{a.island > 0 ? `, planterad ö ${sv1(a.island)} m²` : ''}.{' '}
+        {p.mat === 'grus'
+          ? 'Grus: matjorden schaktas bort, geotextil, ca 30 cm bärlager 0–32 som packas och 5 cm slitlager 0–16 överst.'
+          : 'Asfalt: matjorden schaktas bort, geotextil, ca 30 cm packat bärlager och 4 cm asfalt.'}{' '}
+        Ytan ska luta bort från huset så att vattnet rinner undan.
+      </p>
+      <p className="note">
+        {p.kind === 'vag'
+          ? 'Dra i de vita handtagen för att forma kurvan, eller dra i ytan för att flytta hela infarten.'
+          : p.kind === 'rondell'
+            ? 'Dra i handtaget i mitten eller i ytan för att flytta rondellen. En bil behöver en ytterradie på minst ca 6–7 m för att vända runt ön.'
+            : 'Dra i hörnhandtagen för att ändra storleken, eller i ytan för att flytta den.'}
+      </p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((fl) => deletePaving(fl, p.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort uppfart
+      </button>
+    </section>
   );
 }
 

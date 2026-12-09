@@ -10,6 +10,7 @@ import { isOuterKind } from '../model/types';
 import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
 import { chimneys } from '../model/chimney';
+import { groundFloorOf, PAVING_MATS, pavingAmounts } from '../model/paving';
 
 export type SectionId = LayerId | 'komplettering' | 'ovrigt';
 
@@ -134,6 +135,14 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
+  // Uppfart
+  const pav = groundFloorOf(house)?.paving ?? [];
+  for (const m of PAVING_MATS) {
+    const list = pav.filter((p) => p.mat === m.id);
+    add('Uppfart', m.item, 'm²', list.reduce((s, p) => s + pavingAmounts(p).area, 0), list.length ? 'bärlager ca 30 cm' : undefined);
+  }
+  add('Uppfart', 'Kantsten i betong eller granit, satt i betong', 'm', pav.reduce((s, p) => s + pavingAmounts(p).edge, 0));
+  add('Uppfart', 'Plantering i rondellens ö (matjord, gräs eller buskar)', 'm²', pav.reduce((s, p) => s + pavingAmounts(p).island, 0));
   // Eldstäder och skorstenar
   const chs = chimneys(house);
   const count = (t: string) => chs.filter((c) => c.f.type === t).length;

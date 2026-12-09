@@ -16,6 +16,25 @@ export const isOuterKind = (k: WallKind) => k === 'yttervagg' || k === 'kallvagg
 
 export type FoundationKind = 'platta' | 'kallplatta' | 'plintar';
 
+/** Uppfart: svängd infart, rondell eller yta (parkering/vändplan) */
+export type PavingKind = 'vag' | 'rondell' | 'yta';
+export type PavingMat = 'grus' | 'asfalt';
+export interface Paving {
+  id: Id;
+  kind: PavingKind;
+  mat: PavingMat;
+  /** Infart: punkterna kurvan går genom. Rondell: [mitten]. Yta: [hörn, motsatt hörn] */
+  pts: Point[];
+  /** Infartens bredd (mm) */
+  width?: number;
+  /** Rondell: ytterradie. Yta: hörnens radie (mm) */
+  r?: number;
+  /** Rondell: öns radie (mm) */
+  island?: number;
+  /** Kantsten längs kanterna (standard ja) */
+  edge?: boolean;
+}
+
 /** En grund som användaren lagt ut själv (rektangel) */
 export interface Foundation {
   id: Id;
@@ -306,6 +325,8 @@ export interface Floor {
   breaks?: Point[];
   /** Egna grunder (används på nedersta våningen) */
   foundations?: Foundation[];
+  /** Uppfart och hårdgjorda ytor på tomten (bara på våningen i marknivå) */
+  paving?: Paving[];
   /**
    * Zongränser: osynliga linjer som delar ett stort rum i zoner (t.ex. kök och vardagsrum i en öppen
    * planlösning). Varje zon blir ett eget "rum" med egen typ, area och golv, men det blir ingen vägg.

@@ -28,6 +28,7 @@ import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } fro
 import { isAutoOpening, isStairPass, withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
+import { addPaving, deletePaving, hitPaving, ISLAND_COLOR, EDGE_COLOR, PAVING_DEFAULT, PAVING_KINDS, pavingMat, pavingShape, pavingSvgPath, updatePaving } from '../model/paving';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
@@ -83,6 +84,8 @@ type Drag =
   | { kind: 'opening'; id: string; moved: boolean }
   | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
   | { kind: 'foundation'; id: string; start: Point; a: Point; b: Point; moved: boolean }
+  | { kind: 'paving'; id: string; start: Point; pts: Point[]; moved: boolean }
+  | { kind: 'pavePt'; id: string; index: number; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
   | { kind: 'furnRotate'; id: string; center: Point; moved: boolean }
   | { kind: 'zoneEnd'; id: string; end: 'a' | 'b'; moved: boolean };
@@ -110,6 +113,8 @@ const HINTS: Record<string, string> = {
   grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort nere till vänster.',
   grundNext: 'Klicka i motsatt hörn. Esc avbryter.',
   grundUpper: 'Grund läggs på nedersta våningen – byt våning med PgDn.',
+  uppfart: 'Välj sort och material nere till vänster. Markera en uppfart med Markera-verktyget för att dra den, forma om den i handtagen eller ändra den i panelen.',
+  uppfartUpper: 'Uppfarten ritas på våningen i marknivå – byt våning med PgUp/PgDn.',
   zon: 'Klicka på en vägg där zongränsen ska börja och sedan på väggen mitt emot. Gränsen delar rummet i två zoner som får egen typ, area och golv – men det blir ingen vägg.',
   zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
@@ -196,6 +201,10 @@ export function PlanEditor() {
   const [zoneStart, setZoneStart] = useState<Point | null>(null);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const foundationKind = useStore((s) => s.foundationKind);
+  const pavingKind = useStore((s) => s.pavingKind);
+  const pavingMatSel = useStore((s) => s.pavingMat);
+  const [pavePts, setPavePts] = useState<Point[]>([]);
+  const groundLevel = floor.level === 0;
   const lowestFloor = sortedFloors(house)[0]?.id === floor.id;
   const [typed, setTyped] = useState('');
   const [hoverNode, setHoverNode] = useState<Point | null>(null);
@@ -219,6 +228,7 @@ export function PlanEditor() {
   useEffect(() => {
     setChain(null);
     setRectStart(null);
+    setPavePts([]);
     setZoneStart(null);
     setZoneMsg(null);
     setTyped('');
@@ -268,6 +278,22 @@ export function PlanEditor() {
   const computeSnap = (raw: Point, exclude?: Point | null) =>
     snap(raw, floor, view.scale, { anchor: tool === 'wall' ? chain?.last : null, exclude, ghost });
 
+  // ---------- Uppfart ----------
+  const finishPave = (pts: Point[] = pavePts) => {
+    // Dubbelklick ger två punkter på samma ställe – ta bort dem
+    const clean = pts.filter((p, i) => i === 0 || dist(p, pts[i - 1]) > 200);
+    if (pavingKind === 'vag' && clean.length >= 2) {
+      let id = '';
+      st().apply((f) => {
+        const r = addPaving(f, 'vag', pavingMatSel, clean, { width: PAVING_DEFAULT.width });
+        id = r.id;
+        return r.floor;
+      });
+      st().setSelection({ kind: 'paving', id });
+    }
+    setPavePts([]);
+  };
+
   // ---------- Väggritning ----------
   const endChain = () => {
     setChain(null);
@@ -303,6 +329,7 @@ export function PlanEditor() {
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
     if (sel.kind === 'foundation') st().apply((f) => deleteFoundation(f, sel.id));
+    if (sel.kind === 'paving') st().apply((f) => deletePaving(f, sel.id));
     if (sel.kind === 'furniture') st().apply((f) => deleteFurniture(f, sel.id));
     if (sel.kind === 'zone') st().apply((f) => deleteZone(f, sel.id));
     if (sel.kind === 'el') {
@@ -362,7 +389,8 @@ export function PlanEditor() {
     }
     switch (e.key) {
       case 'Enter':
-        commitTyped();
+        if (st().tool === 'uppfart') finishPave();
+        else commitTyped();
         break;
       case 'Backspace':
         if (typed) setTyped((s) => s.slice(0, -1));
@@ -401,6 +429,7 @@ export function PlanEditor() {
         else if (chain) endChain();
         else if (rectStart) setRectStart(null);
         else if (grundStart) setGrundStart(null);
+        else if (pavePts.length) setPavePts([]);
         else if (zoneStart) setZoneStart(null);
         else if (st().selection) st().setSelection(null);
         else st().setTool('select');
@@ -440,6 +469,10 @@ export function PlanEditor() {
       case 'Z':
         st().setTool('zon');
         break;
+      case 'u':
+      case 'U':
+        st().setTool('uppfart');
+        break;
       case 'PageUp':
       case 'PageDown': {
         const target = house.floors.find((x) => x.level === floor.level + (e.key === 'PageUp' ? 1 : -1));
@@ -472,6 +505,7 @@ export function PlanEditor() {
       return;
     }
     if (e.button === 2) {
+      if (tool === 'uppfart') finishPave();
       endChain();
       setRectStart(null);
       setZoneStart(null);
@@ -483,6 +517,37 @@ export function PlanEditor() {
     if (tool === 'wall') {
       if (!chain) setChain({ start: sn.p, last: sn.p });
       else placeWallTo(sn.p);
+      return;
+    }
+    if (tool === 'uppfart') {
+      if (!groundLevel) return;
+      const p = { x: Math.round(sn.p.x / 50) * 50, y: Math.round(sn.p.y / 50) * 50 };
+      if (pavingKind === 'vag') {
+        setPavePts((pts) => [...pts, p]);
+        return;
+      }
+      if (!pavePts.length) {
+        setPavePts([p]);
+        return;
+      }
+      const a = pavePts[0];
+      let id = '';
+      if (pavingKind === 'rondell') {
+        const r = Math.round(dist(a, p) / 100) * 100;
+        if (r >= 2500)
+          st().apply((f) => {
+            const res = addPaving(f, 'rondell', pavingMatSel, [a], { r, island: Math.min(PAVING_DEFAULT.island, r - 2500) });
+            id = res.id;
+            return res.floor;
+          });
+      } else if (Math.abs(p.x - a.x) >= 1000 && Math.abs(p.y - a.y) >= 1000)
+        st().apply((f) => {
+          const res = addPaving(f, 'yta', pavingMatSel, [a, p], { r: PAVING_DEFAULT.corner });
+          id = res.id;
+          return res.floor;
+        });
+      if (id) st().setSelection({ kind: 'paving', id });
+      setPavePts([]);
       return;
     }
     if (tool === 'grund') {
@@ -682,6 +747,23 @@ export function PlanEditor() {
       return;
     }
     const room = roomAt(rooms, raw);
+    // Uppfart: handtagen på den markerade, annars hela ytan (bara utanför huset)
+    if (groundLevel) {
+      const sp = selection?.kind === 'paving' ? (floor.paving ?? []).find((x) => x.id === selection.id) : undefined;
+      const hi = sp ? sp.pts.findIndex((q) => dist(q, raw) < px(9)) : -1;
+      if (sp && hi >= 0) {
+        st().beginTransient();
+        drag.current = { kind: 'pavePt', id: sp.id, index: hi, moved: false };
+        return;
+      }
+      const pv = !room || room.type === 'ute' ? hitPaving(floor, raw) : undefined;
+      if (pv) {
+        st().setSelection({ kind: 'paving', id: pv.id });
+        st().beginTransient();
+        drag.current = { kind: 'paving', id: pv.id, start: raw, pts: pv.pts, moved: false };
+        return;
+      }
+    }
     // En egen grund under ett rum markeras med Grund-verktyget; utanför huset (eller i en innergård) går det direkt
     const fnd = lowestFloor && (!room || room.type === 'ute') ? hitFoundation(floor, raw) : undefined;
     if (fnd) {
@@ -781,6 +863,21 @@ export function PlanEditor() {
       }
       return;
     }
+    if (d?.kind === 'paving') {
+      const dx = Math.round((raw.x - d.start.x) / 50) * 50;
+      const dy = Math.round((raw.y - d.start.y) / 50) * 50;
+      d.moved = d.moved || dx !== 0 || dy !== 0;
+      if (d.moved) st().transient((f) => updatePaving(f, d.id, { pts: d.pts.map((q) => ({ x: q.x + dx, y: q.y + dy })) }));
+      return;
+    }
+    if (d?.kind === 'pavePt') {
+      const pv = (activeFloorOf(st().transientBase).paving ?? []).find((x) => x.id === d.id);
+      if (!pv) return;
+      const q = { x: Math.round(raw.x / 50) * 50, y: Math.round(raw.y / 50) * 50 };
+      d.moved = true;
+      st().transient((f) => updatePaving(f, d.id, { pts: pv.pts.map((p, i) => (i === d.index ? q : p)) }));
+      return;
+    }
     if (d?.kind === 'foundation') {
       const dx = Math.round((raw.x - d.start.x) / 50) * 50;
       const dy = Math.round((raw.y - d.start.y) / 50) * 50;
@@ -842,7 +939,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -880,6 +977,10 @@ export function PlanEditor() {
               : HINTS.el
             : tool === 'zon'
               ? (zoneMsg ?? (zoneStart ? HINTS.zonNext : HINTS.zon))
+            : tool === 'uppfart'
+              ? !groundLevel
+                ? HINTS.uppfartUpper
+                : (PAVING_KINDS.find((k) => k.id === pavingKind)?.hint ?? HINTS.uppfart)
             : tool === 'grund'
               ? !lowestFloor
                 ? HINTS.grundUpper
@@ -904,6 +1005,7 @@ export function PlanEditor() {
         onPointerLeave={() => setHover(null)}
         onDoubleClick={(e) => {
           if (tool === 'wall') return endChain();
+          if (tool === 'uppfart') return finishPave();
           if (tool !== 'select') return;
           // Dubbelklick på en vägg bryter den, på en brytpunkt tar bort den
           const raw = toWorld(e.clientX, e.clientY);
@@ -973,6 +1075,37 @@ export function PlanEditor() {
         <rect width={viewport.w} height={viewport.h} fill="url(#gridMajor)" />
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
+          {/* Uppfart och hårdgjorda ytor (under rummen) */}
+          {(floor.paving ?? []).map((pv) => {
+            const sel = selection?.kind === 'paving' && selection.id === pv.id;
+            const s = pavingShape(pv);
+            return (
+              <g key={pv.id}>
+                <path d={pavingSvgPath(s)} fillRule="evenodd" fill={pavingMat(pv.mat).color} stroke={sel ? '#2f6fde' : 'none'} strokeWidth={px(2.5)} />
+                {s.holes.map((h, i) => (
+                  <polygon key={i} points={polyPts(h)} fill={ISLAND_COLOR} />
+                ))}
+                {pv.edge !== false &&
+                  s.edges.map((l, i) => <polyline key={'e' + i} points={polyPts(l)} fill="none" stroke={EDGE_COLOR} strokeWidth={Math.max(100, px(1.5))} strokeLinejoin="round" />)}
+                {sel && s.path && <polyline points={polyPts(s.path)} fill="none" stroke="#2f6fde" strokeWidth={px(1)} strokeDasharray={`${px(6)} ${px(4)}`} />}
+                {sel &&
+                  pv.pts.map((q, i) => <circle key={'h' + i} cx={q.x} cy={q.y} r={px(6)} fill="#fff" stroke="#2f6fde" strokeWidth={px(2)} />)}
+              </g>
+            );
+          })}
+          {tool === 'uppfart' && groundLevel && previewEnd && (pavingKind === 'vag' ? pavePts.length > 0 : pavePts.length === 1) && (() => {
+            const a = pavePts[0];
+            const pv =
+              pavingKind === 'vag'
+                ? { id: '', kind: 'vag' as const, mat: pavingMatSel, pts: [...pavePts, previewEnd], width: PAVING_DEFAULT.width }
+                : pavingKind === 'rondell'
+                  ? { id: '', kind: 'rondell' as const, mat: pavingMatSel, pts: [a], r: Math.max(2500, dist(a, previewEnd)), island: Math.min(PAVING_DEFAULT.island, dist(a, previewEnd) - 2500) }
+                  : { id: '', kind: 'yta' as const, mat: pavingMatSel, pts: [a, previewEnd], r: PAVING_DEFAULT.corner };
+            return (
+              <path d={pavingSvgPath(pavingShape(pv))} fillRule="evenodd" fill={pavingMat(pavingMatSel).color} fillOpacity={0.7} stroke="#2f6fde" strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} />
+            );
+          })()}
+
           {/* Egna grunder (under rummen) */}
           {lowestFloor &&
             (floor.foundations ?? []).map((f) => {

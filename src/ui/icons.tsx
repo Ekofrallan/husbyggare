@@ -20,6 +20,13 @@ const PATHS: Record<string, React.ReactNode> = {
       <path {...P} d="M4 8.5 V4 H12 V8.5" strokeDasharray="1.6 1.4" strokeWidth={1.1} />
     </>
   ),
+  uppfart: (
+    <>
+      <path {...P} d="M3 14.5 C3 9 12 9.5 12 2" />
+      <path {...P} d="M7.5 14.5 C7.5 11.5 15 11 15 4.5" strokeWidth={1.1} />
+      <path {...P} d="M5.3 13 C6 10.5 10.5 10 12.3 6" strokeDasharray="1.4 1.6" strokeWidth={0.9} />
+    </>
+  ),
   door: (
     <>
       <path {...P} d="M3 14 V3" strokeWidth={2} />

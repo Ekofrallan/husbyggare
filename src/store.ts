@@ -2,17 +2,18 @@ import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
-import type { ElKind, Floor, FoundationKind, House, Opening, Point, WallKind } from './model/types';
+import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart';
 
 export type Selection =
   | { kind: 'wall'; id: string }
   | { kind: 'opening'; id: string }
   | { kind: 'stair'; id: string }
   | { kind: 'foundation'; id: string }
+  | { kind: 'paving'; id: string }
   | { kind: 'furniture'; id: string }
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }
@@ -79,6 +80,11 @@ interface State {
   /** Vilken sorts grund Grund-verktyget lägger ut */
   foundationKind: FoundationKind;
   setFoundationKind: (k: FoundationKind) => void;
+  /** Vad Uppfart-verktyget ritar och av vad */
+  pavingKind: PavingKind;
+  pavingMat: PavingMat;
+  setPavingKind: (k: PavingKind) => void;
+  setPavingMat: (m: PavingMat) => void;
   /** Vilken sorts dörr dörrverktyget sätter */
   doorKind: DoorKind;
   setDoorKind: (k: DoorKind) => void;
@@ -209,6 +215,10 @@ export const useStore = create<State>((set, get) => ({
   setWallKind: (wallKind, concrete = false) => set({ wallKind, wallConcrete: concrete && wallKind === 'innervagg' }),
   foundationKind: 'kallplatta',
   setFoundationKind: (foundationKind) => set({ foundationKind, tool: 'grund' }),
+  pavingKind: 'vag',
+  pavingMat: 'grus',
+  setPavingKind: (pavingKind) => set({ pavingKind, tool: 'uppfart' }),
+  setPavingMat: (pavingMat) => set({ pavingMat, tool: 'uppfart' }),
   clipOpening: null,
   pasting: false,
   copyOpening: (o) => set({ clipOpening: o }),

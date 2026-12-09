@@ -318,3 +318,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Plan (editor och ritning) visar skorstenen på våningarna ovanför, fasaderna visar den ovanför taket
 - [x] Bjälklaget växlas runt skorstenen med 10 cm brandavstånd. Varningar och råd: skorsten genom en vägg, inget tak ovanför, anmälan till kommunen, besiktning av skorstensfejaren, taksäkerhet för sotaren, tilluft i täta hus, takstolarnas placering och mynningens höjd
 - [x] Materiallistan: eldstaden, skorsten per meter (stål eller murad), takgenomföring, taksäkerhet, växling i bjälklaget och bygganmälan/besiktning – med priser
+
+### Uppfart (2026-12-09)
+- Nytt verktyg **Uppfart** (U) med tre sorter: **svängd infart** (klicka punkter, blir en mjuk kurva, dubbelklick/Enter avslutar), **rondell** (mitten + ytterkant, med planterad ö) och **parkering/vändplan** (rektangel med rundade hörn). Material **grus eller asfalt**.
+- Ritas på våningen i marknivå, syns i planen, i planritningen och i 3D med kantsten och grön ö. Markera för att flytta, dra i handtagen för att forma om; panelen ändrar material, bredd, radier och kantsten.
+- Materiallistan: grus- resp. asfaltsyta (m², med schakt, geotextil och bärlager), kantsten (m) och plantering i ön (m²), med à-priser.

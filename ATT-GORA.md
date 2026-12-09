@@ -13,8 +13,7 @@ Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.
 
 ### Tomten runt huset
-- [ ] **Uppfart:** rita en uppfart fram till huset och välj **grus eller asfalt**. Ska kunna ha mjuka, rundade former,
-  t.ex. en rondell eller en svängd infart. Med i materiallistan (yta, bärlager, kantsten).
+Uppfarten (svängd infart, rondell, parkering – grus eller asfalt) är klar (se PLAN.md).
 - [ ] **Enkel trädgård:** gräsmatta, träd, buskar, växter/rabatter och kantstenar som går att placera ut på tomten.
   Syns i 2D och 3D.
 

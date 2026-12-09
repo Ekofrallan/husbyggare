@@ -2,6 +2,7 @@
 // hjälptexten, så att verktygsraden överst inte växer när man byter verktyg.
 import { WALL_PRESETS } from '../model/defaults';
 import { FOUNDATION_KINDS } from '../model/foundations';
+import { PAVING_KINDS, PAVING_MATS } from '../model/paving';
 import { isBasement } from '../model/levels';
 import type { WallKind } from '../model/types';
 import { activeFloor, useStore } from '../store';
@@ -13,6 +14,8 @@ export function ToolOptions() {
   const basement = useStore((s) => isBasement(s.house, activeFloor(s)));
   const doorKind = useStore((s) => s.doorKind);
   const foundationKind = useStore((s) => s.foundationKind);
+  const pavingKind = useStore((s) => s.pavingKind);
+  const pavingMat = useStore((s) => s.pavingMat);
   const s = useStore.getState;
 
   let title = '';
@@ -62,6 +65,24 @@ export function ToolOptions() {
         {k.label}
       </button>
     ));
+  }
+  else if (tool === 'uppfart') {
+    title = 'Uppfart';
+    body = (
+      <>
+        {PAVING_KINDS.map((k) => (
+          <button key={k.id} className={pavingKind === k.id ? 'active' : ''} onClick={() => s().setPavingKind(k.id)} title={k.hint}>
+            {k.label}
+          </button>
+        ))}
+        <span className="tool-options-title">Material</span>
+        {PAVING_MATS.map((m) => (
+          <button key={m.id} className={pavingMat === m.id ? 'active' : ''} onClick={() => s().setPavingMat(m.id)}>
+            {m.label}
+          </button>
+        ))}
+      </>
+    );
   }
   if (!body) return null;
   return (

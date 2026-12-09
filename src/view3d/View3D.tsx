@@ -33,6 +33,8 @@ import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Furniture, House } from '../model/types';
 import { chimneyOutline, chimneys, chimneysThrough, type Chimney } from '../model/chimney';
+import { EDGE_COLOR, groundFloorOf, ISLAND_COLOR, pavingMat, pavingShape } from '../model/paving';
+import type { Paving } from '../model/types';
 
 const CUT_HEIGHT = 1100; // mm, höjd för nedskurna väggar
 
@@ -202,6 +204,7 @@ export default function View3D() {
         </directionalLight>
 
         <Ground house={house} center={b.center} visible={floor.level >= 0 && !show.grund && !show.va && !show.vent} />
+        {floor.level >= 0 && !show.grund && !show.va && !show.vent && <PavingMeshes house={house} selection={selection} />}
 
         {construction && (
           <>
@@ -687,6 +690,66 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
           </mesh>
         );
       })}
+    </group>
+  );
+}
+
+/** Uppfarter på tomten: ytan, en planterad ö och kantsten. Klick markerar uppfarten. */
+function PavingMeshes({ house, selection }: { house: House; selection: ReturnType<typeof useStore.getState>['selection'] }) {
+  const gf = groundFloorOf(house);
+  const list = gf?.paving ?? [];
+  return (
+    <>
+      {list.map((p) => (
+        <PavingMesh key={p.id} p={p} floorId={gf!.id} selected={selection?.kind === 'paving' && selection.id === p.id} />
+      ))}
+    </>
+  );
+}
+
+function PavingMesh({ p, floorId, selected }: { p: Paving; floorId: string; selected: boolean }) {
+  const shape = useMemo(() => pavingShape(p), [p]);
+  const v = (q: Point) => new THREE.Vector2(q.x * MM, -q.y * MM);
+  const geo = useMemo(() => {
+    const ccw = (pts: Point[], wantCcw: boolean) => ((polygonArea(pts) < 0) === wantCcw ? pts.slice().reverse() : pts);
+    const sh = new THREE.Shape(ccw(shape.outer, true).map(v));
+    for (const h of shape.holes) sh.holes.push(new THREE.Path(ccw(h, false).map(v)));
+    return new THREE.ShapeGeometry(sh, 6);
+  }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  const islands = useMemo(() => shape.holes.map((h) => new THREE.ExtrudeGeometry(new THREE.Shape(h.map(v)), { depth: 0.12, bevelEnabled: false })), [shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    geo.dispose();
+    islands.forEach((g) => g.dispose());
+  }, [geo, islands]);
+  const edges = useMemo(() => {
+    if (p.edge === false) return [];
+    const out: { pos: [number, number, number]; len: number; ang: number }[] = [];
+    for (const l of shape.edges)
+      for (let i = 1; i < l.length; i++) {
+        const a = l[i - 1];
+        const b = l[i];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 1) continue;
+        out.push({ pos: [((a.x + b.x) / 2) * MM, 0.04, ((a.y + b.y) / 2) * MM], len: (len + 40) * MM, ang: -Math.atan2(b.y - a.y, b.x - a.x) });
+      }
+    return out;
+  }, [shape, p.edge]);
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (e.delta > 4) return;
+    const s = useStore.getState();
+    if (s.floorId !== floorId) s.setFloor(floorId);
+    s.setSelection({ kind: 'paving', id: p.id });
+  };
+  return (
+    <group>
+      <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow material={selected ? mat.selected : colorMaterial(pavingMat(p.mat).color)} onClick={onClick} />
+      {islands.map((g, i) => (
+        <mesh key={i} geometry={g} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={colorMaterial(ISLAND_COLOR)} castShadow receiveShadow onClick={onClick} />
+      ))}
+      {edges.map((e, i) => (
+        <mesh key={'k' + i} geometry={boxGeo} position={e.pos} rotation={[0, e.ang, 0]} scale={[e.len, 0.08, 0.1]} material={colorMaterial(EDGE_COLOR)} receiveShadow onClick={onClick} />
+      ))}
     </group>
   );
 }

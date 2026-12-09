@@ -17,6 +17,7 @@ const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: strin
       { id: 'wall', label: 'Vägg', key: 'W', tip: 'Rita vägg för vägg' },
       { id: 'zon', label: 'Zon', key: 'Z', tip: 'Dela ett stort rum i zoner med en osynlig gräns, t.ex. kök och vardagsrum' },
       { id: 'grund', label: 'Grund', key: 'G', tip: 'Lägg ut en egen grund (carport, förråd, altan)' },
+      { id: 'uppfart', label: 'Uppfart', key: 'U', tip: 'Rita uppfart: svängd infart, rondell eller parkering – grus eller asfalt' },
     ],
   },
   {
