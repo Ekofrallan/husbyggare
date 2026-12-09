@@ -157,6 +157,10 @@ export function windowPassOpenings(house: House, floor: Floor, below: Floor | nu
       sill: 0,
       swing: 1 as const,
       hingeAtStart: true,
+      sashes: t.o.sashes,
+      bars: t.o.bars,
+      fullSill: t.o.sill - floorToFloor(below),
+      fullHeight: t.o.height,
     }));
 }
 

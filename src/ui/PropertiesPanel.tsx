@@ -1,3 +1,4 @@
+import { BARS_LABEL, SASH_LABEL, windowSashes, type WindowBars } from '../model/windowstyle';
 import { useEffect, useMemo, useRef } from 'react';
 import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
@@ -726,6 +727,35 @@ function TallWindowOptions({ o, w, floor, set }: { o: Opening; w: Wall; floor: F
   );
 }
 
+/** Fönstrets utseende: hel eller delad, och spröjs */
+function WindowStyleOptions({ o, set }: { o: Opening; set: (patch: Partial<Opening>) => void }) {
+  const sashes = windowSashes(o) as 1 | 2 | 3;
+  return (
+    <>
+      <label className="field">
+        <span>Bågar</span>
+        <select value={sashes} onChange={(e) => set({ sashes: Number(e.target.value) as 1 | 2 | 3 })}>
+          {([1, 2, 3] as const).map((k) => (
+            <option key={k} value={k}>
+              {SASH_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Spröjs</span>
+        <select value={o.bars ?? ''} onChange={(e) => set({ bars: (e.target.value || undefined) as WindowBars | undefined })}>
+          {(Object.keys(BARS_LABEL) as ('' | WindowBars)[]).map((k) => (
+            <option key={k} value={k}>
+              {BARS_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
 function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
   const { apply, setSelection } = useStore.getState();
   const w = floor.walls.find((x) => x.id === o.wallId);
@@ -738,6 +768,7 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
       {o.kind === 'fonster' && (
         <NumberField label="Bröstningshöjd" value={o.sill} unit="mm" onCommit={(v) => set({ sill: v })} />
       )}
+      {o.kind === 'fonster' && <WindowStyleOptions o={o} set={set} />}
       {o.kind === 'fonster' && w && <TallWindowOptions o={o} w={w} floor={floor} set={set} />}
       {w && (
         <NumberField

@@ -298,3 +298,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Stomme: ingen avväxling över fönstret, hammarbandet bryts och reglarna på var sida förstärks i hela höjden. Bjälklag: växel, dubbla bjälkar, balkskor och räcke i materiallistan med pris
 - [x] Planritningen på våningen ovanför visar fönstret i väggen och schaktet streckat med kryss. Sektionen och fasaderna visar fönstret i hela höjden och bjälklaget avbrutet
 - [x] Varningar: ingen våning eller vägg ovanför, fönstret slutar inne i bjälklaget, krock med en öppning i väggen ovanför, för smal vägg bredvid fönstret (under 40 cm) och fönster som går upp i taket
+
+### Fönster: hela, delade och spröjs (2026-12-09)
+- [x] Varje fönster har två nya val i panelen: **Bågar** (hel ruta utan mittpost, delad i två bågar eller tre bågar) och **Spröjs** (inga, en eller två tvärspröjs, korsspröjs med 4 rutor, 6 eller 9 rutor per båge). Fönster utan eget val ser ut som förut: hela under 80 cm bredd, annars delade (`src/model/windowstyle.ts`)
+- [x] Syns i 3D (mittposter och smala spröjsribbor på glaset) och i fasadritningarna. Fönster som går över två våningar delas i rutor över hela höjden
+- [x] Materiallistan: "Spröjs (tillägg per fönsterbåge)" med pris

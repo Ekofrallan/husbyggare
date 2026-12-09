@@ -206,6 +206,7 @@ const RULES: Rule[] = [
   [/Element|radiator/i, 3500, 1500],
   // Fönster, dörrar och invändigt
   [/^Fönster/i, 7000, 1500],
+  [/^Spröjs/i, 900, 0],
   [/Ytterdörr/i, 25000, 4000],
   [/glasparti mot altan/i, 30000, 5000],
   [/Innerdörr/i, 4000, 2000],

@@ -1,4 +1,5 @@
 import { isWindowPass } from '../model/tallwindow';
+import { windowLayout } from '../model/windowstyle';
 import { openSidePosts, solidSpans } from '../model/stairpass';
 // Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
@@ -288,7 +289,15 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
     out.push(wallBox(w, `${o.id}-fr`, o1 - f, o1, bottom, top, d, { ...ex, part: 'frame' }));
     if (!pass) out.push(wallBox(w, `${o.id}-fb`, o0, o1, bottom, bottom + f, d, { ...ex, part: 'frame' }));
     if (!continues) out.push(wallBox(w, `${o.id}-ft`, o0, o1, top - f, top, d, { ...ex, part: 'frame' }));
-    out.push(wallBox(w, `${o.id}-fm`, (o0 + o1) / 2 - f / 3, (o0 + o1) / 2 + f / 3, bottom, top, d * 0.6, { ...ex, part: 'frame' }));
+    // Mittposter mellan bågarna och spröjs (smala ribbor på glaset)
+    const lay = windowLayout(o, f);
+    lay.posts.forEach((s, i) => out.push(wallBox(w, `${o.id}-fm${i}`, o0 + s - f / 3, o0 + s + f / 3, bottom, top, d * 0.6, { ...ex, part: 'frame' })));
+    const gz0 = bottom + (pass ? 0 : f);
+    const gz1 = top - (continues ? 0 : f);
+    lay.vbars.forEach((s, i) => out.push(wallBox(w, `${o.id}-sv${i}`, o0 + s - 12, o0 + s + 12, gz0, gz1, 36, { ...ex, part: 'frame' })));
+    lay.hbars.forEach((z, i) => {
+      if (z - 12 > gz0 && z + 12 < gz1) out.push(wallBox(w, `${o.id}-sh${i}`, o0 + f, o1 - f, z - 12, z + 12, 36, { ...ex, part: 'frame' }));
+    });
   }
   return out.filter((b): b is Box => !!b);
 }

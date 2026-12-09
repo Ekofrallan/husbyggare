@@ -14,6 +14,7 @@ import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
+import { windowLayout } from '../model/windowstyle';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
 
@@ -113,7 +114,13 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       if (o.kind === 'fonster') {
         openingPrims.push(rect(x0, y0, x1, y1, LW.medium, '#eef3f7'));
         openingPrims.push(rect(x0 + f, y0 - f, x1 - f, y1 + f, LW.thin));
-        openingPrims.push({ t: 'line', a: { x: (x0 + x1) / 2, y: y0 - f }, b: { x: (x0 + x1) / 2, y: y1 + f }, width: LW.thin, layer: 'FASAD' });
+        // Mittposter mellan bågarna och spröjs
+        const lay = windowLayout(o, f);
+        const X = (s: number) => x0 + ((x1 - x0) * s) / o.width;
+        for (const s of lay.posts) openingPrims.push({ t: 'line', a: { x: X(s), y: y0 - f }, b: { x: X(s), y: y1 + f }, width: LW.thin, layer: 'FASAD' });
+        for (const s of lay.vbars) openingPrims.push({ t: 'line', a: { x: X(s), y: y0 - f }, b: { x: X(s), y: y1 + f }, width: LW.hair, layer: 'FASAD' });
+        for (const z of lay.hbars)
+          if (-(base + z) < y0 - f && -(base + z) > y1 + f) openingPrims.push({ t: 'line', a: { x: x0 + f, y: -(base + z) }, b: { x: x1 - f, y: -(base + z) }, width: LW.hair, layer: 'FASAD' });
         // Fönsterbleck
         openingPrims.push({ t: 'line', a: { x: x0 - 30, y: y0 + 20 }, b: { x: x1 + 30, y: y0 + 20 }, width: LW.medium, layer: 'FASAD' });
       } else if (o.kind === 'oppning') {

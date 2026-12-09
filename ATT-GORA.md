@@ -21,7 +21,7 @@ Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN
   Syns i 2D och 3D.
 
 ### Fönster
-- [ ] **Fler sorters fönster:** med eller utan **spröjs**, **delade** (flera bågar) eller **hela** (en ruta).
+Hela/delade fönster och spröjs är klart (se PLAN.md). Kvar:
 - [ ] **Fler former:** runda fönster, halvcirklar (t.ex. ovanför en dörr) och trekantiga (t.ex. upp mot en gavel).
   Ska synas rätt i 3D, plan, fasad och stomme (överstycke som passar formen).
 

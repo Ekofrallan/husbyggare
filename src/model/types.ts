@@ -77,6 +77,16 @@ export interface Opening {
   floorCut?: 'vaxel' | 'schakt';
   /** Schaktets djup från väggens insida (mm) */
   voidDepth?: number;
+  /** Fönster: antal bågar sida vid sida (1 = hel ruta). Utan värde: hel under 800 mm bredd, annars 2. */
+  sashes?: 1 | 2 | 3;
+  /** Fönster: spröjs per båge, kolumner × rader rutor (t.ex. '2x2'). Utan värde: inga spröjs. */
+  bars?: '1x2' | '1x3' | '2x2' | '2x3' | '3x3';
+  /**
+   * Bara på den automatiska fortsättningen av ett högt fönster: hela fönstrets underkant och höjd räknat
+   * från golvet på den här våningen (underkanten blir negativ), så att spröjsen hamnar rätt.
+   */
+  fullSill?: number;
+  fullHeight?: number;
 }
 
 export type RoomType =
