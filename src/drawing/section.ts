@@ -13,7 +13,7 @@ import { ceilingAt, wallInfills } from '../model/ceiling';
 import { JOIST } from '../model/defaults';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
-import { tallWindows } from '../model/tallwindow';
+import { isWindowPass, tallWindows } from '../model/tallwindow';
 
 export interface SectionLine {
   id: 'A' | 'B';
@@ -187,10 +187,12 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
         const s0 = base + o.sill;
         // Ett högt fönster fortsätter upp genom bjälklaget
         const cont = o.kind === 'fonster' && o.sill + o.height > w.height + 1 && !!floorAbove(house, f);
-        const s1 = Math.min(cont ? base + floorToFloor(f) : wTop, base + o.sill + o.height);
+        const tw = cont ? tallWindows(house, f).find((t) => t.o.id === o.id) : undefined;
+        const s1 = Math.min(cont ? base + floorToFloor(f) + (tw?.upperHeight ?? 0) : wTop, base + o.sill + o.height);
         if (s0 > base + 1) cutFills.push(rect(x0, base, x1, s0, '#000', 'VAGG_YTTER'));
         if (wTop > s1 + 1) cutFills.push(rect(x0, s1, x1, wTop, '#000', 'VAGG_YTTER'));
-        if (o.kind === 'fonster' || o.kind === 'skjutdorr') {
+        // Fortsättningen av ett högt fönster: glaset ritas redan av fönstret på våningen under
+        if ((o.kind === 'fonster' || o.kind === 'skjutdorr') && !isWindowPass(o)) {
           // Fönster i snitt: karm och glas som tunna linjer
           cutFills.push(rect(x0, s0, x1, s1, '#eef3f7', 'OPPNING', LW.thin));
           const xm = (x0 + x1) / 2;

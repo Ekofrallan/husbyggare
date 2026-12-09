@@ -1,3 +1,4 @@
+import { isWindowPass } from '../model/tallwindow';
 import { openSidePosts, solidSpans } from '../model/stairpass';
 // Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
@@ -220,6 +221,9 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
   const bottom = Math.min(o.sill, maxH);
   // Fönster som fortsätter upp på våningen ovanför: ingen karm upptill här (tvärposten sitter vid nästa golv)
   const continues = o.sill + o.height > w.height + 1;
+  // Fortsättningen på våningen ovanför: ingen karm nedtill, glaset går ner till golvet – ett obrutet fönster.
+  // Tunt glas i höga fönster så att skarven mellan våningarnas glasbitar inte syns som en linje.
+  const pass = isWindowPass(o);
   const out: (Box | null)[] = [];
   const ex = { openingId: o.id };
   if (o.kind === 'skjutdorr') {
@@ -279,10 +283,10 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
   } else {
     const f = 60; // karm
     const d = Math.min(120, w.thickness);
-    out.push(wallBox(w, `${o.id}-glass`, o0 + f, o1 - f, bottom + f, top - (continues ? 0 : f), 12, { ...ex, part: 'glass' }));
+    out.push(wallBox(w, `${o.id}-glass`, o0 + f, o1 - f, bottom + (pass ? 0 : f), top - (continues ? 0 : f), continues || pass ? 2 : 12, { ...ex, part: 'glass' }));
     out.push(wallBox(w, `${o.id}-fl`, o0, o0 + f, bottom, top, d, { ...ex, part: 'frame' }));
     out.push(wallBox(w, `${o.id}-fr`, o1 - f, o1, bottom, top, d, { ...ex, part: 'frame' }));
-    out.push(wallBox(w, `${o.id}-fb`, o0, o1, bottom, bottom + f, d, { ...ex, part: 'frame' }));
+    if (!pass) out.push(wallBox(w, `${o.id}-fb`, o0, o1, bottom, bottom + f, d, { ...ex, part: 'frame' }));
     if (!continues) out.push(wallBox(w, `${o.id}-ft`, o0, o1, top - f, top, d, { ...ex, part: 'frame' }));
     out.push(wallBox(w, `${o.id}-fm`, (o0 + o1) / 2 - f / 3, (o0 + o1) / 2 + f / 3, bottom, top, d * 0.6, { ...ex, part: 'frame' }));
   }

@@ -13,6 +13,7 @@ import { roofModel, extendedWallTop } from '../model/roof';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
+import { isWindowPass, tallWindows } from '../model/tallwindow';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
 
@@ -82,7 +83,9 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     wallRects.unshift({ t: 'poly', pts, closed: true, fill: '#000', stroke: '#000', width: LW.wall, layer: 'FASAD' });
     wallRects.push({ t: 'poly', pts, closed: true, fill: '#fff', stroke: '#fff', width: 0.12, layer: 'FASAD', cad: false });
     const u = wallDir(w);
-    for (const o of floor.openings.filter((x) => x.wallId === w.id)) {
+    const tall = tallWindows(house, floor0);
+    // Fortsättningen av ett högt fönster ritas ihop med fönstret på våningen under (ett obrutet fönster)
+    for (const o of floor.openings.filter((x) => x.wallId === w.id && !isWindowPass(x))) {
       const c = add(w.a, mul(u, o.offset));
       const e0 = h(add(c, mul(u, -o.width / 2)));
       const e1 = h(add(c, mul(u, o.width / 2)));
@@ -90,7 +93,8 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       const x1 = Math.max(e0, e1);
       const y0 = -(base + o.sill);
       // Ett högt fönster fortsätter upp genom bjälklaget till våningen ovanför
-      const y1 = -(base + Math.min(o.sill + o.height, floorAbove(house, floor) ? floorToFloor(floor) : w.height));
+      const tw = tall.find((t) => t.o.id === o.id);
+      const y1 = -(base + Math.min(o.sill + o.height, tw?.above ? floorToFloor(floor) + tw.upperHeight : w.height));
       const rect = (a: number, b: number, c2: number, d: number, width: number, fill?: string): Prim => ({
         t: 'poly',
         pts: [
