@@ -5,10 +5,11 @@ import { add, cross, leftNormal, mul, projectOnSegment, sub } from './geometry';
 import { wallDir } from './ops';
 import type { Floor, Furniture, Point } from './types';
 
-export type FurnCat = 'vardagsrum' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'ovrigt';
+export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'ovrigt';
 
 export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   vardagsrum: 'Vardagsrum',
+  eld: 'Kamin och eldstad',
   kok: 'Kök & matplats',
   sovrum: 'Sovrum',
   bad: 'Badrum & tvätt',
@@ -43,6 +44,11 @@ export interface FurnDef {
   lines?: [number, number, number, number][];
   /** Fäst ryggen mot närmaste vägg vid placering */
   wallSnap: boolean;
+  /**
+   * Eldstad: skorstenen börjar här (lokala mm, z = höjd över golvet) och går rakt upp genom våningarna
+   * och taket. stal = isolerad stålskorsten (rund, size = ytterdiameter), murad = kvadratisk (size = sida).
+   */
+  chimney?: { x: number; y: number; z: number; kind: 'stal' | 'murad'; size: number };
 }
 
 const box = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'box', x, y, w, d, z0, z1, c, plan });
@@ -281,6 +287,70 @@ export const FURNITURE: FurnDef[] = [
     color: '#3d4450',
     parts: [cyl(0, 0, 600, 600, 0, 60, DARK, false), cyl(0, 0, 60, 60, 60, 450, DARK, false), cyl(0, 30, 500, 480, 450, 520), box(0, -230, 460, 60, 540, 1050)],
     wallSnap: false,
+  },
+  // Kamin och eldstad. Bakom står ett obrännbart väggskydd och framför ett golvskydd – djupet räknar med
+  // avståndet till väggen bakom.
+  {
+    type: 'braskamin',
+    name: 'Braskamin',
+    cat: 'eld',
+    w: 900,
+    d: 950,
+    h: 1110,
+    color: '#2f2f30',
+    parts: [
+      box(0, -465, 900, 20, 0, 1500, '#cfcac2'),
+      box(0, 275, 900, 400, 0, 6, '#3c3c3e'),
+      box(0, -50, 500, 450, 0, 1100),
+      box(0, 177, 420, 2, 220, 820, '#141414', false),
+      box(0, 180, 320, 2, 260, 560, '#e2782f', false),
+      box(0, -50, 520, 470, 1100, 1110, '#1f1f20'),
+    ],
+    lines: [
+      [-450, 75, 450, 75],
+      [-250, 175, 250, 175],
+    ],
+    wallSnap: true,
+    chimney: { x: 0, y: -50, z: 1110, kind: 'stal', size: 250 },
+  },
+  {
+    type: 'kakelugn',
+    name: 'Kakelugn',
+    cat: 'eld',
+    w: 900,
+    d: 1000,
+    h: 2250,
+    color: '#f1ede3',
+    parts: [
+      box(0, 365, 900, 270, 0, 6, '#8a8a8c'),
+      box(0, -120, 780, 780, 0, 150, '#d9d3c6'),
+      box(0, -120, 700, 700, 150, 2100),
+      box(0, -120, 800, 800, 2100, 2250),
+      box(0, 231, 320, 6, 550, 900, '#b08d57', false),
+      box(0, 231, 220, 6, 1200, 1380, '#b08d57', false),
+    ],
+    lines: [[-450, 230, 450, 230]],
+    wallSnap: true,
+    chimney: { x: 0, y: -120, z: 2250, kind: 'stal', size: 250 },
+  },
+  {
+    type: 'oppenspis',
+    name: 'Öppen spis (murad)',
+    cat: 'eld',
+    w: 1500,
+    d: 1000,
+    h: 1300,
+    color: '#ddd6ca',
+    parts: [
+      box(0, 350, 1500, 300, 0, 40, '#6b6b6d'),
+      box(0, -150, 1400, 700, 0, 1300),
+      box(0, 202, 800, 2, 250, 900, '#1f1f20', false),
+      box(0, 205, 500, 2, 260, 520, '#e2782f', false),
+      box(0, 230, 1500, 120, 1300, 1360, '#9a7550', false),
+    ],
+    lines: [[-750, 200, 750, 200]],
+    wallSnap: true,
+    chimney: { x: 0, y: -200, z: 1300, kind: 'murad', size: 600 },
   },
   // Övrigt
   { type: 'vaxt', name: 'Krukväxt', cat: 'ovrigt', w: 450, d: 450, h: 1200, color: '#4f7a3a', parts: [cyl(0, 0, 340, 340, 0, 380, '#b0623a'), cyl(0, 0, 520, 520, 380, 1200)], wallSnap: false },

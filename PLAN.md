@@ -310,3 +310,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Fasadritningarna ritar formen, sektionen visar hur högt formen når just där snittet går
 - [x] Stommen: ett vanligt rektangulärt hål med överstycke som fönstret monteras i. Materiallistan räknar formens glasyta och ett tillägg per formfönster med pris
 - [x] Formfönster kan inte gå över två våningar och har inga bågar eller spröjs
+
+### Kamin, eldstad och skorsten (2026-12-09)
+- [x] Ny möbelgrupp **Kamin och eldstad**: braskamin, kakelugn och öppen spis (murad). Varje eldstad har obrännbart väggskydd bakom och golvskydd framför, och fäster mot väggen
+- [x] Varje eldstad får automatiskt en **skorsten** (räknas fram, sparas inte – `src/model/chimney.ts`): isolerad stålskorsten Ø 25 cm för braskamin och kakelugn, murad 60 × 60 cm för öppen spis. Den går rakt upp genom våningarna ovanför och ut genom taket, med mynningen 1 m över taket där den går ut (förenklad regel). Flyttas med eldstaden
+- [x] 3D: skorstenen inne i rummen, hål i golven ovanför och delen ovanför taket med huv/plåtavtäckning. Klick på skorstenen markerar eldstaden
+- [x] Plan (editor och ritning) visar skorstenen på våningarna ovanför, fasaderna visar den ovanför taket
+- [x] Bjälklaget växlas runt skorstenen med 10 cm brandavstånd. Varningar och råd: skorsten genom en vägg, inget tak ovanför, anmälan till kommunen, besiktning av skorstensfejaren, taksäkerhet för sotaren, tilluft i täta hus, takstolarnas placering och mynningens höjd
+- [x] Materiallistan: eldstaden, skorsten per meter (stål eller murad), takgenomföring, taksäkerhet, växling i bjälklaget och bygganmälan/besiktning – med priser

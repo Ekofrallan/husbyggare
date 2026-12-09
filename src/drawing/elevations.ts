@@ -14,6 +14,8 @@ import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
+import { chimneys } from '../model/chimney';
+import { roofZAt } from '../model/roof';
 import { isShaped, insetConvex, shapeOutline, windowLayout } from '../model/windowstyle';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
@@ -180,7 +182,36 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     levels.push({ y: -maxWall, label: `${fmtLevel(maxWall)} Vägg ök` });
   }
 
-  prims.push(...wallRects, ...roofPrims, ...openingPrims);
+  // Skorstenar ovanför taket: den del som syns över takytan framför skorstenen
+  const chimneyPrims: Prim[] = [];
+  for (const c of chimneys(house)) {
+    if (c.roofZ === null) continue;
+    let front = c.roofZ;
+    for (let d = 200; d < 30000; d += 200) {
+      const z = roofZAt(roof, add(c.center, mul(S.toViewer, d)), c.roofZ - 4000);
+      if (z !== null) front = Math.max(front, z);
+    }
+    if (front >= c.top) continue;
+    const x = h(c.center);
+    const r = c.size / 2;
+    const rect = (x0: number, z0: number, x1: number, z1: number, fill: string): Prim => ({
+      t: 'poly',
+      pts: [
+        { x: x0, y: -z0 },
+        { x: x1, y: -z0 },
+        { x: x1, y: -z1 },
+        { x: x0, y: -z1 },
+      ],
+      closed: true,
+      fill,
+      stroke: '#000',
+      width: LW.medium,
+      layer: 'TAK',
+    });
+    chimneyPrims.push(rect(x - r, front, x + r, c.top, c.kind === 'stal' ? '#eceeef' : '#e6d6cf'));
+    chimneyPrims.push(rect(x - r * 1.3, c.top, x + r * 1.3, c.top + (c.kind === 'stal' ? 120 : 60), '#cfd2d5'));
+  }
+  prims.push(...wallRects, ...roofPrims, ...chimneyPrims, ...openingPrims);
   // Mark
   prims.push({ t: 'line', a: { x: minH - P(12), y: 0 }, b: { x: maxH + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
   // Höjdmarkeringar till höger

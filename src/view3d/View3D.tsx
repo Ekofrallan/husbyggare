@@ -32,6 +32,7 @@ import { scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Furniture, House } from '../model/types';
+import { chimneyOutline, chimneys, chimneysThrough, type Chimney } from '../model/chimney';
 
 const CUT_HEIGHT = 1100; // mm, höjd för nedskurna väggar
 
@@ -225,12 +226,18 @@ export default function View3D() {
             stairsBelow={(() => {
               const fb = floorBelow(house, f);
               // Trapphål och schakt längs höga fönster från våningen under
-              return fb ? [...(fb.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(fb)).parts), ...windowVoids(house, fb)] : [];
+              const holes = fb ? [...(fb.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(fb)).parts), ...windowVoids(house, fb)] : [];
+              // Hål där en skorsten från en våning längre ner går upp genom golvet
+              return [...holes, ...chimneysThrough(house, f).map((c) => chimneyOutline(c, 5))];
             })()}
             selection={f.id === floor.id ? selection : null}
             show={show}
           />
         ))}
+
+        {(show.innervagg || show.mobler) && (
+          <Chimneys house={house} visible={visible} active={floor} cut={cut} roofShown={!!roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id))} />
+        )}
 
         {roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id)) && (
           <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
@@ -799,6 +806,59 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
         );
       })}
     </group>
+  );
+}
+
+/**
+ * Skorstenar från kaminer och eldstäder: rakt upp genom de synliga våningarna och – när taket visas –
+ * ut genom taket till mynningen. Klick markerar eldstaden.
+ */
+function Chimneys({ house, visible, active, cut, roofShown }: { house: House; visible: Floor[]; active: Floor; cut?: number; roofShown: boolean }) {
+  const elev = useMemo(() => floorElevations(house), [house]);
+  const list = useMemo(() => chimneys(house), [house]);
+  const ids = new Set(visible.map((f) => f.id));
+  const pieces: { key: string; c: Chimney; z0: number; z1: number; color: string; wider?: number }[] = [];
+  for (const c of list) {
+    const path = [c.floor, ...c.through].filter((f) => ids.has(f.id));
+    if (!path.length) continue;
+    const lastVis = path[path.length - 1];
+    let z1 = lastVis.id === c.last.id ? (roofShown ? c.top : (c.roofZ ?? c.top)) : (elev.get(lastVis.id) ?? 0) + floorToFloor(lastVis);
+    if (cut !== undefined && path.some((f) => f.id === active.id)) z1 = Math.min(z1, (elev.get(active.id) ?? 0) + cut);
+    const ceil1 = (elev.get(c.floor.id) ?? 0) + floorToFloor(c.floor);
+    const roofZ = c.roofZ ?? Infinity;
+    const stal = c.kind === 'stal';
+    const seg = (key: string, a: number, b: number, color: string, wider?: number) => b - a > 1 && pieces.push({ key: c.f.id + "-" + key, c, z0: a, z1: b, color, wider });
+    seg('rum', c.z0, Math.min(z1, ceil1, roofZ), stal ? '#2a2a2b' : '#ddd6ca');
+    seg('inne', ceil1, Math.min(z1, roofZ), stal ? '#9ea4a9' : '#d8d2c8');
+    seg('ute', roofZ, z1, stal ? '#b9bec3' : '#8b4a3c');
+    if (z1 >= c.top - 1) seg('huv', c.top, c.top + (stal ? 120 : 60), stal ? '#6f757a' : '#3a3d40', stal ? 1.5 : 1.15);
+  }
+  return (
+    <>
+      {pieces.map((p) => {
+        const s = p.c.size * (p.wider ?? 1) * MM;
+        const h = (p.z1 - p.z0) * MM;
+        return (
+          <mesh
+            key={p.key}
+            geometry={p.c.kind === 'stal' ? cylGeo : boxGeo}
+            material={colorMaterial(p.color)}
+            position={[p.c.center.x * MM, ((p.z0 + p.z1) / 2) * MM, p.c.center.y * MM]}
+            rotation={[0, (-p.c.f.rotation * Math.PI) / 180, 0]}
+            scale={[s, h, s]}
+            castShadow
+            receiveShadow
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.delta > 4) return;
+              const st = useStore.getState();
+              if (st.floorId !== p.c.floor.id) st.setFloor(p.c.floor.id);
+              st.setSelection({ kind: 'furniture', id: p.c.f.id });
+            }}
+          />
+        );
+      })}
+    </>
   );
 }
 

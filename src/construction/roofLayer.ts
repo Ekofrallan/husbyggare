@@ -8,6 +8,7 @@ import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
 import { wallInfills } from '../model/ceiling';
 import { studDepth } from './framing';
+import { ABOVE_ROOF, chimneys, FIRE_GAP } from '../model/chimney';
 
 const inRect = (p: { x: number; y: number }, w: Wing, m = 1) =>
   p.x > w.rect.minX + m && p.x < w.rect.maxX - m && p.y > w.rect.minY + m && p.y < w.rect.maxY - m;
@@ -550,6 +551,26 @@ export function buildRoofLayer(house: House): LayerResult {
           'Takstege, glidskydd och snörasskydd enligt krav.',
           truss === 'fackverk' ? 'Inifrån: ångspärr, glespanel och gips i taket, lösull blåses in på vinden.' : 'Inifrån: isolering mellan takstolarna, ångspärr, glespanel och gips följer takets lutning.',
         ];
+  // Skorstenar genom taket
+  const chs = chimneys(house);
+  for (const c of chs) {
+    for (const w of c.warnings) res.notes.push({ level: 'warn', text: w });
+    for (const t of c.info) res.notes.push({ level: 'info', text: t });
+  }
+  if (chs.length) {
+    res.notes.push({
+      level: 'info',
+      text: `Skorstenen går ut genom taket. Takstolarna placeras så att den hamnar mellan två (annars växlas en takstol – fråga takstolstillverkaren), med minst ${FIRE_GAP / 10} cm luft till trä. Appen sätter mynningen ${ABOVE_ROOF / 1000} m över taket där skorstenen går ut – en förenklad regel. Nära nocken, vid höga träd eller grannhus kan den behöva vara högre: kontrollera med skorstensfejaren.`,
+    });
+    res.notes.push({
+      level: 'warn',
+      text: 'Eldstad och skorsten kräver anmälan till kommunen (byggnadsnämnden) innan de installeras, och skorstensfejaren ska besikta dem innan första eldningen. På taket krävs taksäkerhet för sotaren: takstege, glidskydd och plattform vid skorstenen.',
+    });
+    res.notes.push({
+      level: 'info',
+      text: 'I ett tätt hus med FTX eller frånluft behöver eldstaden egen tilluft – välj en kamin med direkt uteluftsanslutning, så drar den inte rök in i rummet.',
+    });
+  }
   res.notes.push({ level: 'info', text: TRUSS_TYPES.find((t) => t.id === truss)?.hint ?? '' });
   res.notes.push({
     level: 'info',

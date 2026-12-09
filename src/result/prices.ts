@@ -15,6 +15,16 @@ type Rule = [RegExp, number, number, string?];
 // Ordningen spelar roll: första regeln som passar gäller (mer specifika först).
 const RULES: Rule[] = [
   // Namn som annars skulle fångas av en bredare regel
+  // Eldstad och skorsten
+  [/^Braskamin/i, 25000, 6000],
+  [/^Kakelugn/i, 90000, 20000],
+  [/^Öppen spis/i, 45000, 30000],
+  [/^Isolerad stålskorsten/i, 4500, 1200],
+  [/^Murad skorsten/i, 6000, 4000],
+  [/^Takgenomföring för skorsten/i, 3500, 2500],
+  [/^Taksäkerhet vid skorsten/i, 6000, 3000],
+  [/^Bygganmälan och besiktning av eldstad/i, 0, 4500],
+  [/^Växling och brandskyddad genomföring för skorsten/i, 2500, 3500],
   // Öppen trappa
   [/^Trappa, öppen/i, 15000, 12000],
   [/Vangstycken limträ/i, 900, 400],

@@ -9,6 +9,7 @@ import { detectRooms, isFloorRoom } from '../model/rooms';
 import { isOuterKind } from '../model/types';
 import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
+import { chimneys } from '../model/chimney';
 
 export type SectionId = LayerId | 'komplettering' | 'ovrigt';
 
@@ -133,6 +134,17 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
+  // Eldstäder och skorstenar
+  const chs = chimneys(house);
+  const count = (t: string) => chs.filter((c) => c.f.type === t).length;
+  add('Eldstad och skorsten', 'Braskamin inkl. golvskydd och väggskydd', 'st', count('braskamin'));
+  add('Eldstad och skorsten', 'Kakelugn (nytillverkad) inkl. montering och golvskydd', 'st', count('kakelugn'));
+  add('Eldstad och skorsten', 'Öppen spis, murad (eldstad, härd och eldstadsplan)', 'st', count('oppenspis'));
+  add('Eldstad och skorsten', 'Isolerad stålskorsten (Ø 150 inv.) inkl. genomföringar', 'm', chs.filter((c) => c.kind === 'stal').reduce((s, c) => s + c.length / 1000, 0));
+  add('Eldstad och skorsten', 'Murad skorsten (skorstensblock med rökkanal), putsad', 'm', chs.filter((c) => c.kind === 'murad').reduce((s, c) => s + c.length / 1000, 0));
+  add('Eldstad och skorsten', 'Takgenomföring för skorsten med plåtbeslag', 'st', chs.filter((c) => c.roofZ !== null).length);
+  add('Eldstad och skorsten', 'Taksäkerhet vid skorsten: takstege, glidskydd och plattform', 'st', chs.filter((c) => c.roofZ !== null).length);
+  add('Eldstad och skorsten', 'Bygganmälan och besiktning av eldstad (skorstensfejare)', 'st', chs.length);
   add('Golv och ytskikt', 'Golv i torra rum (parkett/laminat inkl. underlag och lister)', 'm²', floorDry * 1.05, '5 % spill');
   add('Golv och ytskikt', 'Garagegolv: slipad och målad betong (epoxi), med fall mot brunn', 'm²', floorGarage, 'Uppvärmt garage');
   add('Golv och ytskikt', 'Klinker på golv i våtrum', 'm²', floorWet * 1.1, '10 % spill');

@@ -1,3 +1,4 @@
+import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
 import { BARS_LABEL, SASH_LABEL, SHAPE_LABEL, windowSashes, type WindowBars, type WindowShape } from '../model/windowstyle';
 import { useEffect, useMemo, useRef } from 'react';
 import { ElPanel } from './ElPanel';
@@ -1269,6 +1270,33 @@ function FloorSection({ floor }: { floor: Floor }) {
 
 const COLORS = ['#f6f5f2', '#d9d4ca', '#9a9a96', '#3a3a3a', '#6b7a8f', '#8fa7b8', '#7d9b7a', '#c9b79c', '#b5835a', '#a07a52', '#8a3b2e', '#d8b44a'];
 
+/** Skorstenen till en kamin eller eldstad: hur den går och vad som ska tänkas på */
+function ChimneyInfo({ f }: { f: Furniture }) {
+  const house = useStore((st) => st.house);
+  const c = chimneyOf(house, f.id);
+  if (!c) return null;
+  const via = c.through.map((x) => x.name).join(' och ');
+  return (
+    <>
+      <p className="note">
+        {CHIMNEY_LABEL[c.kind]} ({c.kind === 'stal' ? `Ø ${c.size / 10} cm` : `${c.size / 10} × ${c.size / 10} cm`}) går rakt upp
+        {via ? ` genom bjälklaget till ${via}` : ''}
+        {c.roofZ !== null ? ' och ut genom taket' : ''}, totalt {(c.length / 1000).toFixed(1).replace('.', ',')} m. Mynningen hamnar {(ABOVE_ROOF / 1000).toFixed(1).replace('.', ',')} m över
+        taket där den går ut. Skorstenen följer med när eldstaden flyttas.
+      </p>
+      <p className="note">
+        Bakom eldstaden står ett obrännbart väggskydd och framför den ett golvskydd. Följ tillverkarens avstånd till brännbart material. Eldstaden ska
+        anmälas till kommunen och besiktas av skorstensfejaren innan den används.
+      </p>
+      {c.warnings.map((w) => (
+        <p key={w} className="warn">
+          {w}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function FurnitureProps({ f }: { f: Furniture }) {
   const { apply, setSelection } = useStore.getState();
   const def = furnDef(f.type);
@@ -1276,6 +1304,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
   return (
     <section>
       <h3>{def?.name ?? 'Möbel'}</h3>
+      {def?.chimney && <ChimneyInfo f={f} />}
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />

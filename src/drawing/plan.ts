@@ -13,6 +13,7 @@ import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furnitur
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
+import { chimneyOutline, chimneysThrough } from '../model/chimney';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
 export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
@@ -72,6 +73,14 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
       prims.push({ t: 'poly', pts: v, closed: true, width: LW.hair, dash: true, layer: 'OPPNING' });
       prims.push({ t: 'line', a: v[0], b: v[2], width: LW.hair, dash: true, layer: 'OPPNING' });
       prims.push({ t: 'line', a: v[1], b: v[3], width: LW.hair, dash: true, layer: 'OPPNING' });
+    }
+
+  // Skorstenar från eldstäder på våningarna under: fylld kontur med ett streck
+  if (house)
+    for (const c of chimneysThrough(house, floor0)) {
+      const o = chimneyOutline(c);
+      prims.push({ t: 'poly', pts: o, closed: true, fill: '#d9d4cc', stroke: '#000', width: LW.medium, layer: 'VAGG_YTTER' });
+      prims.push({ t: 'line', a: o[0], b: o[Math.floor(o.length / 2)], width: LW.thin, layer: 'VAGG_YTTER' });
     }
 
   // Rumstexter

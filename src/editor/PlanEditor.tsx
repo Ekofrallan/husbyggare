@@ -27,6 +27,7 @@ import {
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { isAutoOpening, isStairPass, withStairOpenings } from '../model/stairpass';
 import { windowVoids } from '../model/tallwindow';
+import { chimneyOutline, chimneysThrough } from '../model/chimney';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
@@ -1120,6 +1121,18 @@ export function PlanEditor() {
               <title>Öppet schakt ner till våningen under, längs det höga fönstret – räcke minst 1,1 m</title>
             </g>
           ))}
+          {/* Skorstenar från eldstäder på våningarna under */}
+          {chimneysThrough(house, floor).map((c) => {
+            const o = chimneyOutline(c);
+            const [a, b] = [o[0], o[Math.floor(o.length / 2)]];
+            return (
+              <g key={`ch-${c.f.id}`} pointerEvents="none">
+                <polygon points={o.map((p) => `${p.x},${p.y}`).join(' ')} fill="#d9d4cc" stroke="#55524d" strokeWidth={px(1.4)} />
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#55524d" strokeWidth={px(1)} />
+                <title>Skorsten från eldstaden på {c.floor.name} (flyttas med eldstaden)</title>
+              </g>
+            );
+          })}
           {/* Trapphål (trappan står på våningen under) */}
           {stairsBelow.map((s) => (
             <StairSymbol key={`h-${s.id}`} s={s} f2f={below ? floorToFloor(below) : f2f} px={px} mode="hole" />

@@ -10,9 +10,7 @@ flyttas in i `PLAN.md`.
 Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN.md). Inget kvar just nu.
 
 ### Kamin och skorsten
-- [ ] **Kamin eller eldstad** att ställa ut i ett rum (t.ex. braskamin, kakelugn, öppen spis). Den måste alltid få en
-  **skorsten** som går rakt upp genom bjälklag och tak, med hål i varje våning, rätt höjd över taknocken och
-  brandskydd mot trä. Syns i 3D, plan, sektion, stomme och materiallista.
+Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.
 
 ### Tomten runt huset
 - [ ] **Uppfart:** rita en uppfart fram till huset och välj **grus eller asfalt**. Ska kunna ha mjuka, rundade former,

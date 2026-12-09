@@ -3,6 +3,7 @@ import { JOIST } from '../model/defaults';
 import { floorAbove, floorElevations, sortedFloors } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { stairGeometry, floorToFloor } from '../model/levels';
+import { chimneyHolesAbove, FIRE_GAP } from '../model/chimney';
 import { wallDir } from '../model/ops';
 import type { Floor, House, Point } from '../model/types';
 import { wingsFor, type Rect } from '../model/roof';
@@ -39,6 +40,16 @@ export function buildJoists(house: House): LayerResult {
     const voids = detectRooms(above).filter((r) => r.type === 'luftrum').map((r) => asHole(r.inner));
     // Trapphål (hela trappan; kantbalkarna nedan läggs bara där det finns bjälklag)
     const stairHoles = (floor.stairs ?? []).map((s) => asHole(stairGeometry(s, floorToFloor(floor)).outline));
+    // Skorstenar som går upp genom bjälklaget: hål med brandavstånd, växlat som ett trapphål
+    const chimneyHoles = chimneyHolesAbove(house, floor).map(asHole);
+    stairHoles.push(...chimneyHoles);
+    if (chimneyHoles.length) {
+      res.notes.push({
+        level: 'info',
+        text: `Skorsten genom bjälklaget mellan ${floor.name} och ${above.name}: bjälkarna växlas runt skorstenen med dubbla bjälkar och minst ${FIRE_GAP / 10} cm luft till brännbart material. Genomföringen tätas med obrännbart material (följ skorstenstillverkarens anvisning).`,
+      });
+      q(`Bjälklag ${floor.name}/${above.name}`, 'Växling och brandskyddad genomföring för skorsten', 'st', chimneyHoles.length);
+    }
     // Höga fönster som går upp genom bjälklaget: bjälklaget tas bort genom väggen (och ev. ett schakt innanför)
     const tall = tallWindows(house, floor).filter((t) => t.above);
     const strips = tall.map((t) => asHole(t.strip));
