@@ -287,18 +287,30 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
 
   // Syll och hammarband
   beam(`Syll 45×${D}`, along(0, T / 2), along(L, T / 2), D, T);
-  beam(`Hammarband 45×${D}`, along(0, H - T / 2), along(L, H - T / 2), D, T);
-  add1(D, 2 * L);
-  if (w.bearing) {
-    beam(`Hammarband (dubbelt) 45×${D}`, along(0, H - 1.5 * T), along(L, H - 1.5 * T), D, T);
-    add1(D, L);
+  // Höga fönster som går upp genom bjälklaget: hammarbandet bryts där fönstret går igenom
+  const through = (o: Opening) => o.kind === 'fonster' && o.sill + o.height > H + 1;
+  const plateSpans = solidSpans(
+    L,
+    floor.openings
+      .filter((o) => o.wallId === w.id && through(o))
+      .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as [number, number])
+      .sort((a, b) => a[0] - b[0]),
+  );
+  add1(D, L);
+  for (const [p0, p1] of plateSpans) {
+    beam(`Hammarband 45×${D}`, along(p0, H - T / 2), along(p1, H - T / 2), D, T);
+    add1(D, p1 - p0);
+    if (w.bearing) {
+      beam(`Hammarband (dubbelt) 45×${D}`, along(p0, H - 1.5 * T), along(p1, H - 1.5 * T), D, T);
+      add1(D, p1 - p0);
+    }
   }
   const top = H - T * (w.bearing ? 2 : 1);
 
   const ops = floor.openings.filter((o) => o.wallId === w.id).sort((a, b) => a.offset - b.offset);
   // Öppningar som ligger dikt an varandra (kopplade fönster, dörr + fönster) blir en gemensam
   // öppning i stommen: en avväxling över alltihop och inga reglar emellan
-  const groups: { o0: number; o1: number; top: number; items: typeof ops }[] = [];
+  const groups: { o0: number; o1: number; top: number; items: typeof ops; through: boolean }[] = [];
   for (const o of ops) {
     // En infälld skjutdörr tar dubbla bredden i stommen: öppningen plus kassetten bredvid
     const pr = pocketRange(o);
@@ -306,11 +318,11 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
     const o1 = Math.min(L, Math.max(o.offset + o.width / 2, pr?.[1] ?? -Infinity));
     const oTop = Math.min(o.sill + o.height, H - T * (w.bearing ? 2 : 1) - 50);
     const g = groups.at(-1);
-    if (g && o0 - g.o1 < 4 * T) {
+    if (g && o0 - g.o1 < 4 * T && !through(o) && !g.through) {
       g.o1 = Math.max(g.o1, o1);
       g.top = Math.max(g.top, oTop);
       g.items.push(o);
-    } else groups.push({ o0, o1, top: oTop, items: [o] });
+    } else groups.push({ o0, o1, top: oTop, items: [o], through: through(o) });
   }
   const blocked = (s: number) => groups.some((g) => s > g.o0 - T && s < g.o1 + T);
   const stud = (s: number, z0 = T, z1 = top, name = `Regel 45×${D}`) => {
@@ -328,6 +340,23 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
   for (const g of groups) {
     const { o0, o1 } = g;
     const oTop = g.top;
+    if (g.through) {
+      // Fönstret går upp genom bjälklaget: ingen avväxling, i stället förstärkta reglar i hela höjden på
+      // var sida (de bär växeln i bjälklaget och väggen ovanför)
+      for (const s of [o0 - T / 2, o1 + T / 2]) stud(s, T, H, 'Förstärkt regel vid högt fönster (limträ)');
+      for (const s of [o0 - 1.5 * T, o1 + 1.5 * T]) stud(s, T, H, 'Förstärkt regel vid högt fönster (limträ)');
+      for (const o of g.items) {
+        out.netArea -= o.width * (H - o.sill);
+        if (o.sill > 100) {
+          const a0 = o.offset - o.width / 2;
+          const a1 = o.offset + o.width / 2;
+          for (let s = Math.ceil(a0 / CC) * CC; s < a1; s += CC) stud(s, T, o.sill - T, 'Kortling');
+          beam('Bröstningsregel', along(a0, o.sill - T / 2), along(a1, o.sill - T / 2), D, T);
+          add1(D, o.width);
+        }
+      }
+      continue;
+    }
     // Dubbla reglar på var sida (bärande: hel regel + avväxlingsregel)
     stud(o0 - T / 2);
     stud(o1 + T / 2);

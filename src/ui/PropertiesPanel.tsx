@@ -38,6 +38,7 @@ import { doorStart, isPassable } from '../model/walkstart';
 import { DEFAULT_MAT } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import type { Furniture } from '../model/types';
+import { FLOOR_CUT_LABEL, isTallWindow, tallWindows, VOID_DEPTH, type FloorCut } from '../model/tallwindow';
 
 const TABS: { id: PanelTab; label: string; tip: string }[] = [
   { id: 'hus', label: 'Hus', tip: 'Husets namn, väderstreck, fasad och takmaterial' },
@@ -672,6 +673,59 @@ function WallPaint({ w }: { w: Wall }) {
   );
 }
 
+/** Fönster som går över två våningar: hur bjälklaget löses, och varningar */
+function TallWindowOptions({ o, w, floor, set }: { o: Opening; w: Wall; floor: Floor; set: (p: Partial<Opening>) => void }) {
+  const house = useStore((s) => s.house);
+  const above = floorAbove(house, floor);
+  if (!isTallWindow(o, w))
+    return above ? (
+      <p className="note">
+        Ska fönstret gå över två våningar (t.ex. ett högt glasparti vid en trappa eller i ett rum med dubbel takhöjd)? Gör det högre än
+        väggen ({w.height} mm räknat från golvet), så fortsätter det upp i väggen på {above.name}.
+      </p>
+    ) : null;
+  const t = tallWindows(house, floor).find((x) => x.o.id === o.id);
+  if (!t) return null;
+  return (
+    <>
+      {above && (
+        <p className="note">
+          Fönstret är högre än väggen och går upp genom bjälklaget till {above.name}
+          {t.upperHeight > 0 ? `, där det fortsätter ${t.upperHeight} mm upp från golvet` : ''}. Det ändras här, på våningen där det börjar.
+        </p>
+      )}
+      {above && !t.luftrum && (
+        <label className="field">
+          <span>Bjälklaget vid fönstret</span>
+          <select value={t.cut} onChange={(e) => set({ floorCut: e.target.value as FloorCut })}>
+            {(Object.keys(FLOOR_CUT_LABEL) as FloorCut[]).map((k) => (
+              <option key={k} value={k}>
+                {FLOOR_CUT_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {above && t.luftrum && <p className="note">Rummet ovanför är ett luftrum, så golvet är redan borta innanför fönstret.</p>}
+      {above && !t.luftrum && t.cut === 'schakt' && (
+        <NumberField label="Schaktets djup (från väggen)" value={o.voidDepth ?? VOID_DEPTH} unit="mm" min={300} onCommit={(v) => set({ voidDepth: v })} />
+      )}
+      {above && !t.luftrum && (
+        <p className="note">
+          {t.cut === 'vaxel'
+            ? 'Golvet ovanför går fram till fönstret och golvkanten syns genom glaset. Bjälkarna vid fönstret hängs i en växel (tvärbalk) som vilar på dubbla bjälkar på var sida.'
+            : 'Golvet ovanför hålls borta längs fönstret, så att ljuset når ner. Kanten får dubbla bjälkar och en växel, och mot schaktet behövs ett räcke på minst 1,1 m.'}
+        </p>
+      )}
+      {t.warnings.map((x) => (
+        <p key={x} className="warn">
+          {x}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
   const { apply, setSelection } = useStore.getState();
   const w = floor.walls.find((x) => x.id === o.wallId);
@@ -684,6 +738,7 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
       {o.kind === 'fonster' && (
         <NumberField label="Bröstningshöjd" value={o.sill} unit="mm" onCommit={(v) => set({ sill: v })} />
       )}
+      {o.kind === 'fonster' && w && <TallWindowOptions o={o} w={w} floor={floor} set={set} />}
       {w && (
         <NumberField
           label="Avstånd från väggens start till mitt"

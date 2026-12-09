@@ -11,6 +11,8 @@ import { detectRooms } from '../model/rooms';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { roofModel, extendedWallTop } from '../model/roof';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { withStairOpenings } from '../model/stairpass';
+import { floorToFloor } from '../model/levels';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
 
@@ -44,7 +46,9 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
 
   const levels: { y: number; label: string }[] = [];
   const roofForWalls = roofModel(house);
-  for (const floor of sortedFloors(house)) {
+  for (const floor0 of sortedFloors(house)) {
+    // Med automatiska öppningar (höga fönster som fortsätter från våningen under)
+    const floor = withStairOpenings(house, floor0);
   const base = elev.get(floor.id) ?? 0;
   const under = base < 0; // källare: under mark, ritas streckad
   const rooms = detectRooms(floor);
@@ -85,7 +89,8 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       const x0 = Math.min(e0, e1);
       const x1 = Math.max(e0, e1);
       const y0 = -(base + o.sill);
-      const y1 = -(base + Math.min(o.sill + o.height, w.height));
+      // Ett högt fönster fortsätter upp genom bjälklaget till våningen ovanför
+      const y1 = -(base + Math.min(o.sill + o.height, floorAbove(house, floor) ? floorToFloor(floor) : w.height));
       const rect = (a: number, b: number, c2: number, d: number, width: number, fill?: string): Prim => ({
         t: 'poly',
         pts: [

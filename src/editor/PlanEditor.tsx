@@ -25,7 +25,8 @@ import {
   wallLength,
 } from '../model/ops';
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
-import { isStairPass, withStairOpenings } from '../model/stairpass';
+import { isAutoOpening, isStairPass, withStairOpenings } from '../model/stairpass';
+import { windowVoids } from '../model/tallwindow';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
@@ -1101,15 +1102,24 @@ export function PlanEditor() {
           })}
 
           {/* Automatiska öppningar där en trappa från våningen under kommer upp genom en vägg eller ett räcke */}
-          {withStairOpenings(house, floor).openings.filter(isStairPass).map((o) => {
+          {withStairOpenings(house, floor).openings.filter(isAutoOpening).map((o) => {
             const w = floor.walls.find((x) => x.id === o.wallId);
             return w ? (
               <g key={o.id} pointerEvents="none">
-                <title>Öppning där trappan kommer upp (automatisk)</title>
+                <title>{isStairPass(o) ? 'Öppning där trappan kommer upp (automatisk)' : 'Högt fönster från våningen under som fortsätter här (ändras på våningen under)'}</title>
                 <OpeningSymbol o={o} w={shiftedWall(floor, w)} px={px} selected={false} bg={BG} />
               </g>
             ) : null;
           })}
+          {/* Öppet schakt längs ett högt fönster från våningen under */}
+          {windowVoids(house, below).map((v, i) => (
+            <g key={`void${i}`} pointerEvents="none">
+              <polygon points={v.map((p) => `${p.x},${p.y}`).join(' ')} fill="#ffffff" stroke="#6b7280" strokeWidth={px(1.2)} strokeDasharray={`${px(5)} ${px(4)}`} />
+              <line x1={v[0].x} y1={v[0].y} x2={v[2].x} y2={v[2].y} stroke="#9aa1ab" strokeWidth={px(1)} strokeDasharray={`${px(5)} ${px(4)}`} />
+              <line x1={v[1].x} y1={v[1].y} x2={v[3].x} y2={v[3].y} stroke="#9aa1ab" strokeWidth={px(1)} strokeDasharray={`${px(5)} ${px(4)}`} />
+              <title>Öppet schakt ner till våningen under, längs det höga fönstret – räcke minst 1,1 m</title>
+            </g>
+          ))}
           {/* Trapphål (trappan står på våningen under) */}
           {stairsBelow.map((s) => (
             <StairSymbol key={`h-${s.id}`} s={s} f2f={below ? floorToFloor(below) : f2f} px={px} mode="hole" />

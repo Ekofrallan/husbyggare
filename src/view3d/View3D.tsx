@@ -25,6 +25,7 @@ import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
+import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL } from '../model/ground';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
 import { scaledParts } from '../model/furniture';
@@ -196,7 +197,8 @@ export default function View3D() {
             walk={walk}
             stairsBelow={(() => {
               const fb = floorBelow(house, f);
-              return fb ? (fb.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(fb)).parts) : [];
+              // Trapphål och schakt längs höga fönster från våningen under
+              return fb ? [...(fb.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(fb)).parts), ...windowVoids(house, fb)] : [];
             })()}
             selection={f.id === floor.id ? selection : null}
             show={show}
@@ -381,6 +383,9 @@ function FloorGroup({
       ),
     );
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
+    // Räcken runt öppna schakt längs höga fönster från våningen under
+    const rails = voidRailings(house, floorBelow(house, floor));
+    if (rails.length) walls.push(...buildWalls({ ...floor, walls: rails, openings: [] }, cut));
     const all = [...walls, ...stairs].filter((bx) =>
       bx.kind === 'racke'
         ? show.innervagg

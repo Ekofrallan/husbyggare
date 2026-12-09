@@ -290,3 +290,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Klick på överlappande möbler markerar den som sitter högst (överskåpet framför bänkskåpet, inte mattan under soffan)
 - [x] Ny möbel: tvättmaskin och torktumlare staplade (tvättpelare). Den får vatten och avlopp som en tvättmaskin och två uttag bredvid sig, ett lågt för tvättmaskinen och ett högt för torktumlaren
 - [x] Nya möbler: L-format hörnskåp 90 × 90 cm för köksraden, för vänster och för höger hörn. Det fäster in i rummets hörn, bänkskåpen på vinkelväggen ställer sig framför armen och raden fortsätter på den andra sidan. Ett uttag över bänken
+
+### Fönster över flera våningar (2026-12-09)
+- [x] Ett fönster som görs högre än väggen (bröstning + höjd över vägghöjden) går upp genom bjälklaget och fortsätter i väggen rakt ovanför på våningen över (`src/model/tallwindow.ts`). Fortsättningen räknas fram automatiskt och sparas inte; fönstret ändras på våningen där det börjar
+- [x] Bjälklaget vid fönstret, valbart i fönstrets panel: växel (golvet går fram till fönstret, kantbalken bryts och bjälkarna hängs i en växel på dubbla bjälkar) eller öppet schakt med valbart djup (golvet hålls borta, räcke runt schaktet). Vid ett luftrum ovanför behövs inget val
+- [x] 3D: ett genomgående glasparti med tvärpost vid bjälklaget, hål i golvet och räcke runt schaktet. Gå-läget stoppas av räcket
+- [x] Stomme: ingen avväxling över fönstret, hammarbandet bryts och reglarna på var sida förstärks i hela höjden. Bjälklag: växel, dubbla bjälkar, balkskor och räcke i materiallistan med pris
+- [x] Planritningen på våningen ovanför visar fönstret i väggen och schaktet streckat med kryss. Sektionen och fasaderna visar fönstret i hela höjden och bjälklaget avbrutet
+- [x] Varningar: ingen våning eller vägg ovanför, fönstret slutar inne i bjälklaget, krock med en öppning i väggen ovanför, för smal vägg bredvid fönstret (under 40 cm) och fönster som går upp i taket

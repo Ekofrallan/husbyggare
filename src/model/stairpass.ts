@@ -5,10 +5,13 @@ import { pointInPolygon, projectOnSegment, segmentIntersection } from './geometr
 import { openSideSpans } from './defaults';
 import { floorBelow, floorToFloor, stairGeometry } from './levels';
 import type { Floor, House, Opening, Point, Wall } from './types';
+import { isWindowPass, windowPassOpenings } from './tallwindow';
 
 /** Id-prefix för automatiska öppningar (kan inte markeras eller ändras) */
 export const STAIR_PASS_PREFIX = 'trappgenomgang:';
 export const isStairPass = (o: Opening) => o.id.startsWith(STAIR_PASS_PREFIX);
+/** Automatisk öppning (trappa eller högt fönster från våningen under) – kan inte markeras */
+export const isAutoOpening = (o: Opening) => isStairPass(o) || isWindowPass(o);
 
 /** Kortaste avstånd från en punkt till en polygons kant */
 function edgeDist(p: Point, poly: Point[]) {
@@ -89,7 +92,7 @@ export function withStairOpenings(house: House, floor: Floor): Floor {
   if (!m) cache.set(house, (m = new WeakMap()));
   const hit = m.get(floor);
   if (hit) return hit;
-  const extra = stairPassOpenings(house, floor);
+  const extra = [...stairPassOpenings(house, floor), ...windowPassOpenings(house, floor, floorBelow(house, floor))];
   const res = extra.length ? { ...floor, openings: [...floor.openings, ...extra] } : floor;
   m.set(floor, res);
   return res;

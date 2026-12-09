@@ -12,6 +12,7 @@ import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } fro
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
+import { windowVoids } from '../model/tallwindow';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
 export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
@@ -64,6 +65,14 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
     prims.push({ t: 'line', a: { x: x0, y: y0 }, b: { x: x1, y: y1 }, width: LW.hair, dash: true, layer: 'OPPNING' });
     prims.push({ t: 'line', a: { x: x0, y: y1 }, b: { x: x1, y: y0 }, width: LW.hair, dash: true, layer: 'OPPNING' });
   }
+
+  // Öppet schakt längs höga fönster från våningen under: streckad kontur med kryss
+  if (house)
+    for (const v of windowVoids(house, floorBelow(house, floor0))) {
+      prims.push({ t: 'poly', pts: v, closed: true, width: LW.hair, dash: true, layer: 'OPPNING' });
+      prims.push({ t: 'line', a: v[0], b: v[2], width: LW.hair, dash: true, layer: 'OPPNING' });
+      prims.push({ t: 'line', a: v[1], b: v[3], width: LW.hair, dash: true, layer: 'OPPNING' });
+    }
 
   // Rumstexter
   for (const r of rooms) {

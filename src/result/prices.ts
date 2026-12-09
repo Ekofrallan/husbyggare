@@ -37,6 +37,7 @@ const RULES: Rule[] = [
   // Bjälklag med bjälkar åt olika håll
   [/^Limträbalk 115/i, 1600, 600, 'm'],
   [/^Balksko/i, 60, 40],
+  [/^Växel och dubbla bjälkar/i, 950, 450, 'm'],
   // Källare
   [/^Spont/i, 900, 600, 'm²'],
   [/^Bortforsling av schaktmassor/i, 250, 100, 'm³'],

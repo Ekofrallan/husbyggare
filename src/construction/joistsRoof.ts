@@ -9,6 +9,7 @@ import { wingsFor, type Rect } from '../model/roof';
 import { pointInPolygon, polygonArea } from '../model/geometry';
 export { buildRoofLayer } from './roofLayer';
 import { COLORS, r1, sv, sv2, type LayerResult, type QtyLine } from './types';
+import { tallWindows } from '../model/tallwindow';
 
 function bbox(pts: { x: number; y: number }[]) {
   const xs = pts.map((p) => p.x);
@@ -38,11 +39,25 @@ export function buildJoists(house: House): LayerResult {
     const voids = detectRooms(above).filter((r) => r.type === 'luftrum').map((r) => asHole(r.inner));
     // Trapphål (hela trappan; kantbalkarna nedan läggs bara där det finns bjälklag)
     const stairHoles = (floor.stairs ?? []).map((s) => asHole(stairGeometry(s, floorToFloor(floor)).outline));
+    // Höga fönster som går upp genom bjälklaget: bjälklaget tas bort genom väggen (och ev. ett schakt innanför)
+    const tall = tallWindows(house, floor).filter((t) => t.above);
+    const strips = tall.map((t) => asHole(t.strip));
+    const inStrip = (p: Point, skip?: Point[]) => strips.some((s) => s !== skip && pointInPolygon(p, s));
     const solid = [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)];
     const inSolid = (p: Point) => solid.filter((c) => pointInPolygon(p, c)).length % 2 === 1 && !voids.some((v) => pointInPolygon(p, v));
     const holes = [...(upper.length ? upperFp.holes : lowerFp.holes), ...voids, ...stairHoles];
     // Husets form med gårdar (jämn/udda-regeln), därefter dras luftrum och trapphål bort var för sig
-    const clipPolys = { solid: [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)], cut: [...voids, ...stairHoles] };
+    const clipPolys = { solid: [...contours, ...(upper.length ? upperFp.holes : lowerFp.holes)], cut: [...voids, ...stairHoles, ...strips] };
+    for (const t of tall) {
+      for (const w of t.warnings) res.notes.push({ level: 'warn', text: `Högt fönster på ${floor.name}: ${w}` });
+      res.notes.push({
+        level: 'info',
+        text:
+          t.cut === 'schakt' && t.depth > 0
+            ? `Högt fönster på ${floor.name}: golvet på ${above.name} hålls borta ${sv2(t.depth / 1000)} m från fönstret (öppet schakt). Kanten får dubbla bjälkar och en växel, och mot schaktet behövs räcke minst 1,1 m.`
+            : `Högt fönster på ${floor.name}: kantbalken bryts där fönstret går upp genom bjälklaget. Bjälkarna vid fönstret hängs i en växel med balkskor, och dubbla bjälkar på var sida för lasten till väggen bredvid fönstret. Golvkanten syns genom glaset – klä den med en mörk skiva eller ett emaljerat glas.`,
+      });
+    }
     if (voids.length)
       res.notes.push({
         level: 'info',
@@ -120,19 +135,33 @@ export function buildJoists(house: House): LayerResult {
     // Kantbalk runt hela bjälklaget, i liv med ytterväggens utsida
     let rim = 0;
     const stairEdges = new Set<Point[]>();
-    const rimPolys = [...contours, ...holes.map((h) => {
-      const r = h.slice().reverse();
-      if (stairHoles.includes(h)) stairEdges.add(r);
-      return r;
-    })];
+    const stripEdges = new Map<Point[], Point[]>();
+    const rimPolys = [
+      ...contours,
+      ...holes.map((h) => {
+        const r = h.slice().reverse();
+        if (stairHoles.includes(h)) stairEdges.add(r);
+        return r;
+      }),
+      ...strips.map((s) => {
+        const r = s.slice().reverse();
+        stripEdges.set(r, s);
+        return r;
+      }),
+    ];
+    let trim = 0;
     for (const c of rimPolys) {
       const isHole = !contours.includes(c);
+      const strip = stripEdges.get(c);
       c.forEach((p, i) => {
         const nx = c[(i + 1) % c.length];
         const d = Math.hypot(nx.x - p.x, nx.y - p.y);
         if (d < 1) return;
-        // Trapphål: kantbalk bara på de delar av kanten som ligger i bjälklaget
-        if (isHole && stairEdges.has(c)) {
+        // Trapphål och höga fönster: kantbalk bara på de delar av kanten som ligger i bjälklaget.
+        // Ytterkanten bryts där ett högt fönster går igenom.
+        if ((isHole && stairEdges.has(c)) || strip || (!isHole && strips.length)) {
+          const keep = (q: Point) => (strip ? inSolid(q) && !inStrip(q, strip) : isHole ? inSolid(q) && !inStrip(q) : !inStrip(q));
+          const name = strip ? 'Växel och dubbla bjälkar vid högt fönster' : 'Kantbalk';
           const n = Math.max(1, Math.ceil(d / 50));
           const pt = (f: number) => ({ x: p.x + (nx.x - p.x) * f, y: p.y + (nx.y - p.y) * f });
           const u = { x: (nx.x - p.x) / d, y: (nx.y - p.y) / d };
@@ -140,11 +169,12 @@ export function buildJoists(house: House): LayerResult {
           const off = (q: { x: number; y: number }) => ({ x: q.x + inw.x * 22.5, y: q.y + inw.y * 22.5, z: zc });
           let s0 = -1;
           for (let k = 0; k <= n; k++) {
-            const inside = k < n && inSolid(pt((k + 0.5) / n));
+            const inside = k < n && keep(pt((k + 0.5) / n));
             if (inside && s0 < 0) s0 = k / n;
             if (!inside && s0 >= 0) {
-              res.parts.push({ layer: 'bjalklag', name: 'Kantbalk', color, shape: { t: 'beam', a: off(pt(s0)), b: off(pt(k / n)), across: 45, thick: dim, side: { x: inw.x, y: inw.y, z: 0 } } });
-              rim += d * (k / n - s0);
+              res.parts.push({ layer: 'bjalklag', name, color: strip ? COLORS.limtra : color, shape: { t: 'beam', a: off(pt(s0)), b: off(pt(k / n)), across: strip ? 90 : 45, thick: dim, side: { x: inw.x, y: inw.y, z: 0 } } });
+              if (strip) trim += d * (k / n - s0);
+              else rim += d * (k / n - s0);
               s0 = -1;
             }
           }
@@ -159,7 +189,14 @@ export function buildJoists(house: House): LayerResult {
     }
     checkOverhang(upper, lower, above.name, floor.name, res);
     const len = count ? total / count / 1000 : 0;
-    const area = ((contours.reduce((s, c) => s + polygonArea(c), 0) - holes.reduce((s, h) => s + Math.abs(polygonArea(h)), 0)) / 1e6) * 0.92;
+    const area = ((contours.reduce((s, c) => s + polygonArea(c), 0) - [...holes, ...tall.flatMap((t) => (t.void ? [t.void] : []))].reduce((s, h) => s + Math.abs(polygonArea(h)), 0)) / 1e6) * 0.92;
+    if (trim > 0) {
+      const G = `Bjälklag ${floor.name}/${above.name}`;
+      q(G, 'Växel och dubbla bjälkar vid högt fönster (limträ 90 mm)', 'm', (trim / 1000) * 1.1, 'Där bjälklaget avbryts för fönster som går över två våningar');
+      q(G, 'Balksko för golvbjälke', 'st', tall.reduce((s, t) => s + Math.ceil(t.o.width / cc) + 3, 0));
+    }
+    const railM = tall.reduce((s, t) => s + (t.void ? t.o.width + 2 * t.depth : 0), 0);
+    if (railM > 0) q('Räcken', 'Räcke 1,1 m (stolpar, handledare, glas eller spjälor)', 'm', railM / 1000, 'Runt schaktet längs det höga fönstret');
     q(`Bjälklag ${floor.name}/${above.name}`, `Golvbjälke ${kind}, c/c ${cc}`, 'st', count, `i snitt ${sv2(len)} m, totalt ${sv(total / 1000)} m`);
     q(`Bjälklag ${floor.name}/${above.name}`, 'Kantbalk', 'm', rim / 1000);
     q(`Bjälklag ${floor.name}/${above.name}`, 'Golvspånskiva 22 mm (limmad och skruvad)', 'm²', area * 1.05);

@@ -70,6 +70,13 @@ export interface Opening {
    * väggens startpunkt, och swing vilken sida en vägghängd dörr sitter på.)
    */
   model?: SlideModel;
+  /**
+   * Fönster som är högre än väggen och går upp genom bjälklaget: växel (golvet ovanför går fram till
+   * fönstret) eller öppet schakt längs fönstret. Standard växel.
+   */
+  floorCut?: 'vaxel' | 'schakt';
+  /** Schaktets djup från väggens insida (mm) */
+  voidDepth?: number;
 }
 
 export type RoomType =

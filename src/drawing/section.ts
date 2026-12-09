@@ -12,6 +12,8 @@ import { roofModel } from '../model/roof';
 import { ceilingAt, wallInfills } from '../model/ceiling';
 import { JOIST } from '../model/defaults';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { withStairOpenings } from '../model/stairpass';
+import { tallWindows } from '../model/tallwindow';
 
 export interface SectionLine {
   id: 'A' | 'B';
@@ -96,7 +98,10 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
   const prims: Prim[] = [];
   const cutFills: Prim[] = [];
   const elev = floorElevations(house);
-  const floors = sortedFloors(house).filter((f) => f.walls.length > 0);
+  // Med automatiska öppningar (trappor och höga fönster som fortsätter från våningen under)
+  const floors = sortedFloors(house)
+    .filter((f) => f.walls.length > 0)
+    .map((f) => withStairOpenings(house, f));
   const roof = roofModel(house);
   const at = (p: Point) => dot(sub(p, S.at), S.right);
   const pt = (x: number, z: number) => ({ x, y: -z });
@@ -142,7 +147,14 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
     const below = floorBelow(house, f);
     if (fi === 0 || !below)
       for (const [x0, x1] of slabs) cutFills.push(rect(x0, base - 300, x1, base, '#bdbdbd', 'MARK'));
-    else for (const [x0, x1] of slabs) cutFills.push(rect(x0, base - JOIST, x1, base, '#e2e2e2', 'TAK'));
+    else {
+      // Där ett högt fönster går upp genom bjälklaget (och ev. schaktet innanför) finns inget bjälklag
+      const cuts = tallWindows(house, below).flatMap((t) => cutIntervals(t.strip, S));
+      let iv = slabs;
+      for (const [c0, c1] of cuts)
+        iv = iv.flatMap(([a, b]): [number, number][] => (c1 <= a || c0 >= b ? [[a, b]] : ([[a, Math.min(b, c0)], [Math.max(a, c1), b]] as [number, number][]).filter(([p, q]) => q - p > 1)));
+      for (const [x0, x1] of iv) cutFills.push(rect(x0, base - JOIST, x1, base, '#e2e2e2', 'TAK'));
+    }
 
     // Väggar som snittet går igenom (svarta), med öppningar där snittet går genom en dörr eller ett fönster
     const polys = wallPolygons(f);
@@ -173,7 +185,9 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
         }
         const o = ops[0];
         const s0 = base + o.sill;
-        const s1 = Math.min(wTop, base + o.sill + o.height);
+        // Ett högt fönster fortsätter upp genom bjälklaget
+        const cont = o.kind === 'fonster' && o.sill + o.height > w.height + 1 && !!floorAbove(house, f);
+        const s1 = Math.min(cont ? base + floorToFloor(f) : wTop, base + o.sill + o.height);
         if (s0 > base + 1) cutFills.push(rect(x0, base, x1, s0, '#000', 'VAGG_YTTER'));
         if (wTop > s1 + 1) cutFills.push(rect(x0, s1, x1, wTop, '#000', 'VAGG_YTTER'));
         if (o.kind === 'fonster' || o.kind === 'skjutdorr') {

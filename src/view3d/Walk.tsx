@@ -10,6 +10,7 @@ import { shiftedWall } from '../model/wallshift';
 import { defaultStart, doorStart, isPassable } from '../model/walkstart';
 import { MM } from './build';
 import { withStairOpenings } from '../model/stairpass';
+import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL, onGround } from '../model/ground';
 
 /**
@@ -56,11 +57,15 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
   for (const f of floors) {
     const e = elev.get(f.id) ?? 0;
     const fp = buildingFootprint(f);
-    const voids = detectRooms(f)
-      .filter((r) => r.type === 'luftrum')
-      .map((r) => r.inner);
     // Trapphålet från våningen under
     const below = floorBelow(house, f);
+    // Luftrum och schakt längs höga fönster från våningen under
+    const voids = [
+      ...detectRooms(f)
+        .filter((r) => r.type === 'luftrum')
+        .map((r) => r.inner),
+      ...windowVoids(house, below),
+    ];
     const cuts = below ? (below.stairs ?? []).flatMap((st) => stairGeometry(st, floorToFloor(below)).parts) : [];
     const polys = [...fp.outer, ...fp.holes];
     if (fp.outer.length)
@@ -72,7 +77,7 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
       });
 
     // Väggar, med glapp där det finns dörrar och öppningar
-    for (const w0 of f.walls) {
+    for (const w0 of [...f.walls, ...voidRailings(house, below)]) {
       if (w0.kind === 'oppen') continue; // carportens öppna sida: bara stolpar
       const w = shiftedWall(f, w0);
       const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
