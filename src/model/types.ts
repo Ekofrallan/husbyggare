@@ -81,6 +81,8 @@ export interface Opening {
   sashes?: 1 | 2 | 3;
   /** Fönster: spröjs per båge, kolumner × rader rutor (t.ex. '2x2'). Utan värde: inga spröjs. */
   bars?: '1x2' | '1x3' | '2x2' | '2x3' | '3x3';
+  /** Fönster: form inom bredd × höjd. Utan värde: rektangulärt. */
+  shape?: 'rund' | 'halvcirkel' | 'triangel';
   /**
    * Bara på den automatiska fortsättningen av ett högt fönster: hela fönstrets underkant och höjd räknat
    * från golvet på den här våningen (underkanten blir negativ), så att spröjsen hamnar rätt.

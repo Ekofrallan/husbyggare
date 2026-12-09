@@ -7,7 +7,7 @@ import { floorAbove, floorToFloor, isSpiral, OPEN_STAIR, sortedFloors, stairBuil
 import { dist } from '../model/geometry';
 import { detectRooms, isFloorRoom } from '../model/rooms';
 import { isOuterKind } from '../model/types';
-import { windowSashes } from '../model/windowstyle';
+import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
 
 export type SectionId = LayerId | 'komplettering' | 'ovrigt';
@@ -43,6 +43,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let winArea = 0;
   let winCount = 0;
   let barSashes = 0;
+  let shaped = 0;
   let outerDoors = 0;
   let innerDoors = 0;
   let glassSlides = 0;
@@ -67,7 +68,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
       const outer = isOuterKind(w.kind);
       if (o.kind === 'fonster') {
         winCount++;
-        winArea += (o.width * o.height) / 1e6;
+        winArea += windowArea(o);
+        if (isShaped(o)) shaped++;
         if (o.bars) barSashes += windowSashes(o);
       } else if (o.kind === 'dorr') outer ? outerDoors++ : innerDoors++;
       else if (o.kind === 'skjutdorr') {
@@ -124,6 +126,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   }
   add('Fönster och dörrar', 'Fönster (3-glas, U ≤ 0,9) inkl. bleck och foder', 'm²', winArea, `${winCount} fönster`);
   add('Fönster och dörrar', 'Spröjs (tillägg per fönsterbåge)', 'st', barSashes);
+  add('Fönster och dörrar', 'Formfönster – runt, halvcirkel eller trekant (tillägg per fönster)', 'st', shaped);
   add('Fönster och dörrar', 'Ytterdörr (isolerad, med karm och lås)', 'st', outerDoors);
   add('Fönster och dörrar', 'Skjutdörr/glasparti mot altan', 'st', glassSlides);
   add('Fönster och dörrar', 'Innerdörr med karm, foder och trycke', 'st', innerDoors);

@@ -1,5 +1,5 @@
 import { isWindowPass } from '../model/tallwindow';
-import { windowLayout } from '../model/windowstyle';
+import { clipBelow, insetConvex, isShaped, shapeOutline, shapeWallFills, windowLayout } from '../model/windowstyle';
 import { openSidePosts, solidSpans } from '../model/stairpass';
 // Översätter husmodellen till enkla 3D-byggklossar. Ingen Three.js här – bara siffror,
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
@@ -32,6 +32,11 @@ export interface Box {
   part: 'wall' | 'door' | 'glass' | 'frame' | 'stair';
   /** Fri form i stället för låda: polygon i planen (mm) som sträcks upp från h0 till h1 (mm). pos/size/rotY används då inte. */
   prism?: { pts: Point[]; h0: number; h1: number };
+  /**
+   * Fri form i väggens plan i stället för låda: polygon [s längs väggen från a, h höjd] (mm) som sträcks
+   * genom väggen med tjockleken size[2]. pos är väggens startpunkt (a) vid golvet. Används runt formfönster.
+   */
+  face?: [number, number][];
   /** Hörnbit (prisma) vid ett snett hörn: vilken sida av väggen den hör till (1 = vänster, -1 = höger) – ger rätt material */
   prismSide?: 1 | -1;
   /** Bara fasadskiktet visas: den här sidan (1 = vänster om a→b, -1 = höger) är vindskyddet inåt */
@@ -66,6 +71,13 @@ function wallBox(
     u: ((s0 + s1) / 2) * MM,
     ...extra,
   };
+}
+
+/** Form i väggens plan (s, h i mm) som sträcks genom väggen, t.ex. väggbitarna runt ett runt fönster */
+function wallFace(w: Wall, key: string, pts: [number, number][], depth: number, extra: Partial<Box>): Box | null {
+  if (pts.length < 3) return null;
+  const u = wallDir(w);
+  return { key, pos: toWorld(w.a, 0), size: [0, 0, depth * MM], rotY: -Math.atan2(u.y, u.x), wallId: w.id, kind: w.kind, part: 'wall', face: pts, ...extra };
 }
 
 /**
@@ -119,6 +131,11 @@ export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: W
       push(wallBox(w, `${w.id}-s${i}`, s, o0, 0, H, w.thickness, {}));
       push(wallBox(w, `${w.id}-b${i}`, o0, o1, 0, Math.min(o.sill, H), w.thickness, {}));
       push(wallBox(w, `${w.id}-t${i}`, o0, o1, top, H, w.thickness, {}));
+      // Formfönster: väggen fylls ut runt formen inom fönstrets rektangel
+      if (isShaped(o))
+        shapeWallFills(o).forEach((poly, k) =>
+          push(wallFace(w, `${w.id}-sf${i}-${k}`, clipBelow(poly.map(([ps, ph]): [number, number] => [o0 + ps, o.sill + ph]), H), w.thickness, {})),
+        );
       boxes.push(...buildOpening(w, o, H));
       s = o1;
       i++;
@@ -281,6 +298,17 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
     }
   } else if (o.kind === 'oppning') {
     // Bara ett hål
+  } else if (isShaped(o)) {
+    // Formfönster (runt, halvcirkel, trekant): karm längs konturen och glas innanför
+    const f = 60;
+    const d = Math.min(120, w.thickness);
+    const outline = shapeOutline(o).map(([ps, ph]): [number, number] => [o0 + ps, o.sill + ph]);
+    const inner = insetConvex(outline, f);
+    out.push(wallFace(w, `${o.id}-glass`, clipBelow(inner, maxH), 12, { ...ex, part: 'glass' }));
+    outline.forEach((p, i) => {
+      const j = (i + 1) % outline.length;
+      out.push(wallFace(w, `${o.id}-fr${i}`, clipBelow([p, outline[j], inner[j], inner[i]], maxH), d, { ...ex, part: 'frame' }));
+    });
   } else {
     const f = 60; // karm
     const d = Math.min(120, w.thickness);

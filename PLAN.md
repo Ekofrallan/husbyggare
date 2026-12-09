@@ -303,3 +303,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Varje fönster har två nya val i panelen: **Bågar** (hel ruta utan mittpost, delad i två bågar eller tre bågar) och **Spröjs** (inga, en eller två tvärspröjs, korsspröjs med 4 rutor, 6 eller 9 rutor per båge). Fönster utan eget val ser ut som förut: hela under 80 cm bredd, annars delade (`src/model/windowstyle.ts`)
 - [x] Syns i 3D (mittposter och smala spröjsribbor på glaset) och i fasadritningarna. Fönster som går över två våningar delas i rutor över hela höjden
 - [x] Materiallistan: "Spröjs (tillägg per fönsterbåge)" med pris
+
+### Fönster i olika former (2026-12-09)
+- [x] Fönstrets panel har valet **Form**: rektangulärt, runt (eller ovalt), halvcirkel (t.ex. ovanför en dörr) eller trekantigt (t.ex. uppe i en gavel). Formen ryms inom bredd × höjd; runt sätter höjden lika med bredden och halvcirkel halva bredden, sedan kan måtten ändras fritt (`src/model/windowstyle.ts`)
+- [x] 3D: karm längs konturen och glas innanför, och väggen fylls ut runt formen med rätt fasad- och väggmaterial (ny väggdel i väggens plan, `face` i `src/view3d/build.ts`)
+- [x] Fasadritningarna ritar formen, sektionen visar hur högt formen når just där snittet går
+- [x] Stommen: ett vanligt rektangulärt hål med överstycke som fönstret monteras i. Materiallistan räknar formens glasyta och ett tillägg per formfönster med pris
+- [x] Formfönster kan inte gå över två våningar och har inga bågar eller spröjs

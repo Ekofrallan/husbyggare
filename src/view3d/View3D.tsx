@@ -66,6 +66,33 @@ function prismGeo(pts: Point[], h: number) {
 }
 const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 
+/**
+ * Form i väggens plan (s, h i mm) sträckt genom väggen (djup i meter), centrerad på väggens mittlinje.
+ * Materialgrupper som väggarnas lådor: 5 = höger sida (−z), 4 = vänster sida (+z), 0 = kanterna (smygar).
+ */
+function faceGeo(pts: [number, number][], depth: number) {
+  const shape = new THREE.Shape(pts.map(([s, h]) => new THREE.Vector2(s * MM, h * MM)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  g.translate(0, 0, -depth / 2);
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(nor.getZ(i)) > 0.5) uv.setXY(i, pos.getX(i), pos.getY(i));
+    else uv.setXY(i, pos.getZ(i), pos.getY(i));
+  }
+  uv.needsUpdate = true;
+  const [cap, side] = g.groups;
+  if (cap) {
+    const half = cap.count / 2;
+    g.clearGroups();
+    g.addGroup(cap.start, half, 5);
+    g.addGroup(cap.start + half, half, 4);
+    if (side) g.addGroup(side.start, side.count, 0);
+  }
+  return g;
+}
+
 const matOf = (house: House, id: string | undefined | null, fallback: string) =>
   getMaterial(house, id) ?? getMaterial(house, fallback)!;
 
@@ -469,8 +496,8 @@ function BoxMesh({
 }) {
   const textured = b.part === 'wall' && !!sides;
   const geometry = useMemo(
-    () => (b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
-    [b.prism, textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (b.face ? faceGeo(b.face, b.size[2]) : b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
+    [b.face, b.prism, textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => () => {
     if (geometry !== boxGeo) geometry.dispose();
@@ -503,6 +530,18 @@ function BoxMesh({
     else if (b.wallId) s.setSelection({ kind: 'wall', id: b.wallId });
   };
 
+  if (b.face)
+    return (
+      <mesh
+        geometry={geometry}
+        material={Array.isArray(materials) ? materials : [materials, materials, materials, materials, materials, materials]}
+        position={b.pos}
+        rotation={[0, b.rotY, 0]}
+        castShadow={b.part !== 'glass'}
+        receiveShadow
+        onClick={onClick}
+      />
+    );
   if (b.prism)
     return (
       <mesh

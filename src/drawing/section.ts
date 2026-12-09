@@ -14,6 +14,7 @@ import { JOIST } from '../model/defaults';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
+import { isShaped, shapeSpan } from '../model/windowstyle';
 
 export interface SectionLine {
   id: 'A' | 'B';
@@ -184,11 +185,17 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
           continue;
         }
         const o = ops[0];
-        const s0 = base + o.sill;
+        // Formfönster: hur högt formen når just där snittet går
+        const span = isShaped(o) ? shapeSpan(o, s - o.offset + o.width / 2) : null;
+        if (isShaped(o) && !span) {
+          cutFills.push(rect(x0, base, x1, wTop, '#000', 'VAGG_YTTER'));
+          continue;
+        }
+        const s0 = base + o.sill + (span ? span[0] : 0);
         // Ett högt fönster fortsätter upp genom bjälklaget
         const cont = o.kind === 'fonster' && o.sill + o.height > w.height + 1 && !!floorAbove(house, f);
         const tw = cont ? tallWindows(house, f).find((t) => t.o.id === o.id) : undefined;
-        const s1 = Math.min(cont ? base + floorToFloor(f) + (tw?.upperHeight ?? 0) : wTop, base + o.sill + o.height);
+        const s1 = Math.min(cont ? base + floorToFloor(f) + (tw?.upperHeight ?? 0) : wTop, base + o.sill + (span ? span[1] : o.height));
         if (s0 > base + 1) cutFills.push(rect(x0, base, x1, s0, '#000', 'VAGG_YTTER'));
         if (wTop > s1 + 1) cutFills.push(rect(x0, s1, x1, wTop, '#000', 'VAGG_YTTER'));
         // Fortsättningen av ett högt fönster: glaset ritas redan av fönstret på våningen under

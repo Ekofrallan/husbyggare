@@ -14,7 +14,7 @@ import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
-import { windowLayout } from '../model/windowstyle';
+import { isShaped, insetConvex, shapeOutline, windowLayout } from '../model/windowstyle';
 
 export type Side = 'soder' | 'norr' | 'oster' | 'vaster';
 
@@ -111,7 +111,15 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
         layer: 'FASAD',
       });
       const f = 60;
-      if (o.kind === 'fonster') {
+      if (isShaped(o)) {
+        // Formfönster: konturen och karmens insida
+        const X = (s: number) => x0 + ((x1 - x0) * s) / o.width;
+        const outline = shapeOutline(o);
+        const pts = outline.map(([s, z]) => ({ x: X(s), y: -(base + o.sill + z) }));
+        openingPrims.push({ t: 'poly', pts, closed: true, fill: '#eef3f7', stroke: '#000', width: LW.medium, layer: 'FASAD' });
+        openingPrims.push({ t: 'poly', pts: insetConvex(outline, f).map(([s, z]) => ({ x: X(s), y: -(base + o.sill + z) })), closed: true, stroke: '#000', width: LW.thin, layer: 'FASAD' });
+        if (o.shape !== 'rund') openingPrims.push({ t: 'line', a: { x: x0 - 30, y: y0 + 20 }, b: { x: x1 + 30, y: y0 + 20 }, width: LW.medium, layer: 'FASAD' });
+      } else if (o.kind === 'fonster') {
         openingPrims.push(rect(x0, y0, x1, y1, LW.medium, '#eef3f7'));
         openingPrims.push(rect(x0 + f, y0 - f, x1 - f, y1 + f, LW.thin));
         // Mittposter mellan bågarna och spröjs

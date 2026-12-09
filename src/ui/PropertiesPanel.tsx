@@ -1,4 +1,4 @@
-import { BARS_LABEL, SASH_LABEL, windowSashes, type WindowBars } from '../model/windowstyle';
+import { BARS_LABEL, SASH_LABEL, SHAPE_LABEL, windowSashes, type WindowBars, type WindowShape } from '../model/windowstyle';
 import { useEffect, useMemo, useRef } from 'react';
 import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
@@ -730,8 +730,33 @@ function TallWindowOptions({ o, w, floor, set }: { o: Opening; w: Wall; floor: F
 /** Fönstrets utseende: hel eller delad, och spröjs */
 function WindowStyleOptions({ o, set }: { o: Opening; set: (patch: Partial<Opening>) => void }) {
   const sashes = windowSashes(o) as 1 | 2 | 3;
+  const setShape = (shape: WindowShape | undefined) => {
+    // Rimliga mått när formen väljs: runt blir lika högt som brett, halvcirkeln hälften så hög
+    const patch: Partial<Opening> = { shape };
+    if (shape === 'rund') patch.height = o.width;
+    if (shape === 'halvcirkel') patch.height = Math.round(o.width / 2);
+    set(patch);
+  };
   return (
     <>
+      <label className="field">
+        <span>Form</span>
+        <select value={o.shape ?? ''} onChange={(e) => setShape((e.target.value || undefined) as WindowShape | undefined)}>
+          {(Object.keys(SHAPE_LABEL) as ('' | WindowShape)[]).map((k) => (
+            <option key={k} value={k}>
+              {SHAPE_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {o.shape && (
+        <p className="note">
+          Formen ryms inom fönstrets bredd och höjd. Väggen byggs med ett vanligt rektangulärt hål med överstycke, och
+          fönstret monteras i det – resten fylls ut runt formen.
+        </p>
+      )}
+      {!o.shape && (
+        <>
       <label className="field">
         <span>Bågar</span>
         <select value={sashes} onChange={(e) => set({ sashes: Number(e.target.value) as 1 | 2 | 3 })}>
@@ -752,6 +777,8 @@ function WindowStyleOptions({ o, set }: { o: Opening; set: (patch: Partial<Openi
           ))}
         </select>
       </label>
+        </>
+      )}
     </>
   );
 }

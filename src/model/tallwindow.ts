@@ -21,7 +21,7 @@ export const FLOOR_CUT_LABEL: Record<FloorCut, string> = {
 export const VOID_DEPTH = 900;
 
 /** Är fönstret högre än sin vägg, så att det går upp genom bjälklaget? */
-export const isTallWindow = (o: Opening, w: Wall | undefined) => !!w && o.kind === 'fonster' && o.sill + o.height > w.height + 1;
+export const isTallWindow = (o: Opening, w: Wall | undefined) => !!w && o.kind === 'fonster' && !o.shape && o.sill + o.height > w.height + 1;
 
 export interface TallWindow {
   o: Opening;
