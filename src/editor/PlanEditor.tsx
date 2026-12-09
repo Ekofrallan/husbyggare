@@ -58,11 +58,11 @@ function VoidSymbol({ poly, px }: { poly: { x: number; y: number }[]; px: (n: nu
 import { saveHouse } from '../io/server';
 import { FurnitureSymbol } from './FurnitureSymbol';
 import { startOn } from '../model/walkstart';
-import { furnCorners, furnDef, snapToWall, toPlan } from '../model/furniture';
+import { furnCorners, furnDef, furnTop, snapToFurniture, snapToWall, toPlan, wcTurnArea } from '../model/furniture';
 import { getMaterial, materialUrl } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import { wallPolygons } from '../model/wallgeom';
-import type { Floor, Opening, Point, Wall } from '../model/types';
+import type { Floor, Furniture, Opening, Point, Wall } from '../model/types';
 import { CONCRETE_WALL, isConcrete } from '../model/types';
 import { activeFloor, useStore } from '../store';
 import { electricPoints, type ElPoint } from '../construction/electrical';
@@ -168,13 +168,25 @@ export function PlanEditor() {
     return [...keys.entries()].map(([id, v]) => ({ id, ...v }));
   }, [floor.roomTags, house]);
 
-  /** Var en möbel hamnar: fäst mot vägg om möjligt */
-  const placeFurniture = (type: string, p: Point, rotation: number, free: boolean, d: number) => {
+  /**
+   * Var en möbel hamnar: fäst mot vägg om möjligt, och sedan mot en möbel den brukar stå ihop med
+   * (bänkskåp i rad, stolar runt bordet …). `label` säger vad den fäste mot.
+   */
+  const placeFurniture = (
+    type: string,
+    p: Point,
+    rotation: number,
+    free: boolean,
+    size: { w: number; d: number },
+    selfId: string | null = null,
+  ): { center: Point; rotation: number; label?: string } => {
     const def = furnDef(type);
     const center = { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 };
-    if (free || !def?.wallSnap) return { center, rotation };
-    return snapToWall(floor, p, d, Math.max(250, px(25))) ?? { center, rotation };
+    if (free) return { center, rotation };
+    const base = (def?.wallSnap ? snapToWall(floor, p, size.d, Math.max(250, px(25))) : null) ?? { center, rotation };
+    return snapToFurniture(floor, selfId, { type, ...size }, base, Math.max(200, px(20))) ?? base;
   };
+  const [furnHint, setFurnHint] = useState<{ p: Point; label: string } | null>(null);
   const [hover, setHover] = useState<{ raw: Point; snap: SnapResult } | null>(null);
   const [chain, setChain] = useState<{ start: Point; last: Point } | null>(null);
   const [rectStart, setRectStart] = useState<Point | null>(null);
@@ -537,7 +549,7 @@ export function PlanEditor() {
     if (tool === 'furniture') {
       if (!placeType) return;
       const def = furnDef(placeType)!;
-      const pl = placeFurniture(placeType, raw, placeRot, e.altKey, def.d);
+      const pl = placeFurniture(placeType, raw, placeRot, e.altKey, def);
       // Verktyget och möbeltypen ligger kvar, så att man kan ställa ut flera i rad
       st().apply((f) => {
         const r = addFurniture(f, placeType, pl.center, pl.rotation);
@@ -635,9 +647,9 @@ export function PlanEditor() {
     }
     // Möbler ligger överst – högsta först (t.ex. en lampa på ett bord)
     const furn = (floor.furniture ?? [])
-      .slice()
-      .reverse()
-      .find((fu) => pointInPolygon(raw, furnCorners(fu)));
+      .map((fu, i) => ({ fu, i, top: furnTop(fu) }))
+      .filter((x) => pointInPolygon(raw, furnCorners(x.fu)))
+      .sort((a, b) => b.top - a.top || b.i - a.i)[0]?.fu;
     if (furn) {
       st().setSelection({ kind: 'furniture', id: furn.id });
       st().beginTransient();
@@ -759,9 +771,12 @@ export function PlanEditor() {
       const fu = activeFloorOf(st().transientBase).furniture?.find((x) => x.id === d.id);
       if (!fu) return;
       const target = { x: d.center.x + raw.x - d.start.x, y: d.center.y + raw.y - d.start.y };
-      const pl = placeFurniture(fu.type, target, d.rotation, e.altKey, fu.d);
+      const pl = placeFurniture(fu.type, target, d.rotation, e.altKey, fu, fu.id);
       d.moved = d.moved || Math.hypot(raw.x - d.start.x, raw.y - d.start.y) > px(3);
-      if (d.moved) st().transient((f) => updateFurniture(f, d.id, pl));
+      if (d.moved) {
+        st().transient((f) => updateFurniture(f, d.id, { center: pl.center, rotation: pl.rotation }));
+        setFurnHint(pl.label ? { p: pl.center, label: pl.label } : null);
+      }
       return;
     }
     if (d?.kind === 'foundation') {
@@ -824,6 +839,7 @@ export function PlanEditor() {
       return;
     }
     if (!d || d.kind === 'pan') return;
+    setFurnHint(null);
     if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
@@ -1135,6 +1151,8 @@ export function PlanEditor() {
             const h = furnHandle(fu, px(22));
             return (
               <g style={{ cursor: 'grab' }}>
+                {fu.type === 'wc' && <WcTurn floor={floor} wc={fu} px={px} />}
+                {furnHint && <FurnLabel p={furnHint.p} label={furnHint.label} px={px} />}
                 <line x1={edge.x} y1={edge.y} x2={h.x} y2={h.y} stroke="#2f6fde" strokeWidth={px(1.5)} />
                 <circle cx={h.x} cy={h.y} r={px(6)} fill="#fff" stroke="#2f6fde" strokeWidth={px(2)}>
                   <title>Dra för att vrida (15°-steg, Shift = fritt)</title>
@@ -1144,13 +1162,14 @@ export function PlanEditor() {
           })()}
           {tool === 'furniture' && placeType && hover && (() => {
             const def = furnDef(placeType)!;
-            const pl = placeFurniture(placeType, hover.raw, placeRot, false, def.d);
+            const pl = placeFurniture(placeType, hover.raw, placeRot, false, def);
+            const ghost = { id: 'preview', type: placeType, center: pl.center, rotation: pl.rotation, w: def.w, d: def.d, h: def.h, color: def.color };
             return (
-              <FurnitureSymbol
-                f={{ id: 'preview', type: placeType, center: pl.center, rotation: pl.rotation, w: def.w, d: def.d, h: def.h, color: def.color }}
-                px={px}
-                ghost
-              />
+              <>
+                <FurnitureSymbol f={ghost} px={px} ghost />
+                {placeType === 'wc' && <WcTurn floor={floor} wc={ghost} px={px} />}
+                {pl.label && <FurnLabel p={pl.center} label={pl.label} px={px} />}
+              </>
             );
           })()}
           {tool === 'stair' && hover && (
@@ -1688,4 +1707,31 @@ function SnapMarker({ s, kind }: { s: Point; kind: SnapResult['kind'] }) {
       <path d={`M ${s.x - 5} ${s.y} L ${s.x + 5} ${s.y} M ${s.x} ${s.y - 5} L ${s.x} ${s.y + 5}`} stroke={color} strokeWidth={1.5} />
     );
   return <circle cx={s.x} cy={s.y} r={4} fill="none" stroke={color} strokeWidth={2} />;
+}
+
+/** Liten etikett som visar vad en möbel fäste mot */
+function FurnLabel({ p, label, px }: { p: Point; label: string; px: (n: number) => number }) {
+  const w = px(label.length * 6.4 + 14);
+  return (
+    <g pointerEvents="none">
+      <rect x={p.x - w / 2} y={p.y - px(9)} width={w} height={px(18)} rx={px(4)} fill="#2f6fde" opacity={0.9} />
+      <text x={p.x} y={p.y + px(4)} textAnchor="middle" fontSize={px(11)} fill="#fff" fontWeight={600}>
+        {label}
+      </text>
+    </g>
+  );
+}
+
+/** Vändyta för rullstol framför WC:n – röd om den krockar med väggar eller möbler */
+function WcTurn({ floor, wc, px }: { floor: Floor; wc: Furniture; px: (n: number) => number }) {
+  const t = wcTurnArea(floor, wc);
+  const c = t.blocked ? '#d14343' : '#2e9b5a';
+  return (
+    <g pointerEvents="none">
+      <circle cx={t.center.x} cy={t.center.y} r={t.r} fill={c} fillOpacity={0.08} stroke={c} strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} />
+      <text x={t.center.x} y={t.center.y + px(4)} textAnchor="middle" fontSize={px(11)} fill={c} fontWeight={600}>
+        {t.blocked ? 'Vändyta Ø 1,3 m ryms inte (krävs i minst ett badrum)' : 'Vändyta Ø 1,3 m'}
+      </text>
+    </g>
+  );
 }

@@ -301,3 +301,165 @@ export function snapToWall(floor: Floor, p: Point, d: number, tol: number): { ce
   }
   return best ? { center: best.center, rotation: best.rotation } : null;
 }
+
+// ---------- Möbler som fäster mot varandra ----------
+
+/** Möbler som ställs sida vid sida i rad med ryggarna i linje (samma grupp = passar ihop) */
+const ROW_GROUP: Record<string, string> = {
+  kokbank: 'kok',
+  diskbank: 'kok',
+  spis: 'kok',
+  diskmaskin: 'kok',
+  kyl: 'kok',
+  garderob: 'garderob',
+  bokhylla: 'bokhylla',
+  tvattmaskin: 'tvatt',
+  torktumlare: 'tvatt',
+  overskap: 'overskap',
+  nattduksbord: 'sang',
+  byra: 'byra',
+};
+const isBed = (t: string) => t.startsWith('sang');
+const KITCHEN_BASE = new Set(['kokbank', 'diskbank', 'spis', 'diskmaskin']);
+/** Hur långt in under bordet en stol skjuts */
+const CHAIR_TUCK = 120;
+/** Avstånd mellan soffans framkant och soffbordet */
+const SOFA_TABLE_GAP = 450;
+
+export interface FurnSnap {
+  center: Point;
+  rotation: number;
+  /** Kort text om vad möbeln fäste mot (visas i ritverktyget) */
+  label: string;
+}
+
+const norm = (r: number) => ((Math.round(r) % 360) + 360) % 360;
+const sameRot = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) < 1;
+const perpRot = (a: number, b: number) => Math.abs(Math.abs(((a - b + 540) % 360) - 180) - 90) < 1;
+
+/** Topphöjd (mm) – den översta delen av möbeln */
+export function furnTop(f: Furniture): number {
+  return Math.max(0, ...scaledParts(f).map((p) => p.z1));
+}
+
+/**
+ * Fäst en möbel mot en annan möbel som den brukar stå ihop med: bänkskåp och garderober i rad, överskåp
+ * ovanför bänkskåpen, nattduksbord intill sängen, stolar jämnt runt bordet, kontorsstol vid skrivbordet,
+ * soffbord framför soffan och matta under soffgruppen eller bordet. `cand` är var möbeln annars skulle
+ * hamna (redan fäst mot vägg om det gick). Returnerar null om ingen möbel är nära.
+ */
+export function snapToFurniture(
+  floor: Floor,
+  selfId: string | null,
+  f: Pick<Furniture, 'type' | 'w' | 'd'>,
+  cand: { center: Point; rotation: number },
+  tol: number,
+): FurnSnap | null {
+  const others = (floor.furniture ?? []).filter((o) => o.id !== selfId);
+  let best: (FurnSnap & { dist: number }) | null = null;
+  const consider = (center: Point, rotation: number, label: string) => {
+    const dist = Math.hypot(center.x - cand.center.x, center.y - cand.center.y);
+    if (dist > tol || (best && dist >= best.dist)) return;
+    best = { center: { x: Math.round(center.x), y: Math.round(center.y) }, rotation: norm(rotation), label, dist };
+  };
+  const at = (o: Furniture, x: number, y: number) => toPlan(o, { x, y });
+  const group = ROW_GROUP[f.type];
+
+  for (const o of others) {
+    const od = furnDef(o.type);
+    const name = od?.name.toLowerCase() ?? 'möbeln';
+    const og = ROW_GROUP[o.type];
+    // Sida vid sida med ryggarna i linje (rad)
+    const rowMate =
+      (group && group === og) ||
+      (group === 'sang' && isBed(o.type)) ||
+      (isBed(f.type) && og === 'sang');
+    if (rowMate && sameRot(o.rotation, cand.rotation)) {
+      const y = -o.d / 2 + f.d / 2;
+      const x = o.w / 2 + f.w / 2;
+      consider(at(o, -x, y), o.rotation, `Intill ${name}`);
+      consider(at(o, x, y), o.rotation, `Intill ${name}`);
+    }
+    // Köksrad runt ett hörn: kortsidan mot framkanten på skåpet som står vinkelrätt
+    if (group === 'kok' && og === 'kok' && perpRot(o.rotation, cand.rotation)) {
+      const { ax } = furnAxes(cand.rotation);
+      const { ax: oax, ay: oay } = furnAxes(o.rotation);
+      const k = ax.x * oay.x + ax.y * oay.y;
+      const rel = sub(cand.center, o.center);
+      const cur = rel.x * oay.x + rel.y * oay.y;
+      const t = (o.d / 2 + f.w / 2 - cur) / k;
+      const c2 = add(cand.center, mul(ax, t));
+      // Skåpen ska dela en bit kant (inte bara nudda hörn mot hörn)
+      const along = (c2.x - o.center.x) * oax.x + (c2.y - o.center.y) * oax.y;
+      const lo = Math.max(along - f.d / 2, -o.w / 2);
+      const hi = Math.min(along + f.d / 2, o.w / 2);
+      if (hi - lo > 100) consider(c2, cand.rotation, `Hörn mot ${name}`);
+    }
+    // Överskåp rakt ovanför bänkskåpen: ryggarna i linje, mitt för eller kant i kant
+    if (f.type === 'overskap' && KITCHEN_BASE.has(o.type) && sameRot(o.rotation, cand.rotation)) {
+      const y = -o.d / 2 + f.d / 2;
+      for (const x of [0, -(o.w / 2 - f.w / 2), o.w / 2 - f.w / 2]) consider(at(o, x, y), o.rotation, `Ovanför ${name}`);
+    }
+    // Stolar jämnt fördelade runt matbordet
+    if (f.type === 'stol' && (o.type === 'matbord' || o.type === 'matbordrunt')) {
+      const chairs = others.filter((c) => c.type === 'stol');
+      const free = (p: Point) => !chairs.some((c) => Math.hypot(c.center.x - p.x, c.center.y - p.y) < 150);
+      const slots: { p: Point; rot: number }[] = [];
+      if (o.type === 'matbordrunt') {
+        const r = Math.min(o.w, o.d) / 2 + f.d / 2 - CHAIR_TUCK;
+        const n = Math.max(3, Math.floor((Math.PI * Math.min(o.w, o.d)) / 700));
+        for (let i = 0; i < n; i++) {
+          const a = o.rotation + (360 * i) / n;
+          const u = { x: Math.cos((a * Math.PI) / 180), y: Math.sin((a * Math.PI) / 180) };
+          slots.push({ p: add(o.center, mul(u, r)), rot: a + 90 });
+        }
+      } else {
+        const n = Math.max(1, Math.floor((o.w - 100) / 600));
+        const y = o.d / 2 + f.d / 2 - CHAIR_TUCK;
+        for (let i = 0; i < n; i++) {
+          const x = -o.w / 2 + (o.w * (i + 0.5)) / n;
+          slots.push({ p: at(o, x, y), rot: o.rotation + 180 }, { p: at(o, x, -y), rot: o.rotation });
+        }
+        if (o.d >= 700) {
+          const x = o.w / 2 + f.d / 2 - CHAIR_TUCK;
+          slots.push({ p: at(o, x, 0), rot: o.rotation + 90 }, { p: at(o, -x, 0), rot: o.rotation - 90 });
+        }
+      }
+      for (const s of slots) if (free(s.p)) consider(s.p, s.rot, `Vid ${name}`);
+    }
+    // Kontorsstol framför skrivbordet
+    if (f.type === 'kontorsstol' && o.type === 'skrivbord') consider(at(o, 0, o.d / 2 + f.d / 2 - 200), o.rotation + 180, 'Vid skrivbordet');
+    // Soffbord framför soffan
+    if (f.type === 'soffbord' && (o.type === 'soffa3' || o.type === 'soffa2'))
+      consider(at(o, 0, o.d / 2 + SOFA_TABLE_GAP + f.d / 2), o.rotation, `Framför ${name}`);
+    // Matta under soffbordet/soffgruppen eller under matbordet
+    if (f.type === 'matta' && (o.type === 'soffbord' || o.type === 'matbord' || o.type === 'matbordrunt'))
+      consider(o.center, o.rotation, `Under ${name}`);
+  }
+  return best ? { center: (best as FurnSnap).center, rotation: (best as FurnSnap).rotation, label: (best as FurnSnap).label } : null;
+}
+
+/** Vändyta för rullstol framför en WC (Ø 1,3 m enligt BBR för bostäder) */
+export const WC_TURN_D = 1300;
+
+/** Vändytan framför WC:n: mitt och om den krockar med väggar eller andra möbler */
+export function wcTurnArea(floor: Floor, wc: Furniture): { center: Point; r: number; blocked: boolean } {
+  const r = WC_TURN_D / 2;
+  const center = toPlan(wc, { x: 0, y: wc.d / 2 + r });
+  let blocked = false;
+  for (const w of floor.walls) {
+    const pr = projectOnSegment(center, w.a, w.b);
+    if (pr.dist < r + w.thickness / 2 - 5) blocked = true;
+  }
+  for (const o of floor.furniture ?? []) {
+    if (o.id === wc.id || o.type === 'matta') continue;
+    // Närmaste punkt på möbelns rektangel
+    const { ax, ay } = furnAxes(o.rotation);
+    const rel = sub(center, o.center);
+    const lx = Math.max(-o.w / 2, Math.min(o.w / 2, rel.x * ax.x + rel.y * ax.y));
+    const ly = Math.max(-o.d / 2, Math.min(o.d / 2, rel.x * ay.x + rel.y * ay.y));
+    const q = toPlan(o, { x: lx, y: ly });
+    if (Math.hypot(q.x - center.x, q.y - center.y) < r - 5) blocked = true;
+  }
+  return { center, r, blocked };
+}

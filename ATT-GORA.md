@@ -7,19 +7,9 @@ flyttas in i `PLAN.md`.
 ## Idéer att ta tag i
 
 ### Möbler
-- [ ] **Möbler som brukar sitta ihop snäpper mot varandra**
-  - Garderober i rad: dikt an med samma djup och fronterna i linje.
-  - Köksbänkar: bänkskåp, diskbänk, spis och diskmaskin i en rad med en gemensam bänkskiva.
-  - Överskåp hamnar rakt ovanför bänkskåpen.
-  - Köksrad som svänger runt ett hörn, med hörnskåp.
-  - Kyl och frys (högskåp) i änden av bänkraden.
-  - Tvättmaskin och torktumlare bredvid varandra, eller staplade.
-  - Nattduksbord på var sida om sängen.
-  - Stolar fördelas jämnt runt matbordet.
-  - Kontorsstol vid skrivbordet.
-  - Soffbord framför soffan och matta under soffgruppen.
-  - Bokhyllor i rad.
-  - Badrum: kommod med handfat mot väggen, och WC med rätt fritt utrymme runt sig (tillgänglighet).
+Möbler fäster mot varandra (se PLAN.md). Kvar:
+- [ ] Tvättmaskin och torktumlare staplade – kräver att en möbel kan stå ovanpå en annan (höjd över golvet).
+- [ ] Hörnskåp som egen möbel i köksraden (i dag möts två skåp i hörnet).
 
 ### Fönster
 - [ ] **Fönster som sträcker sig över flera våningar**, till exempel ett högt glasparti i ett rum med dubbel

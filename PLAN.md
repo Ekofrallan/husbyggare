@@ -279,3 +279,12 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Relief- och glansbild räknas fram ur färgbilden en gång per material (`surfaceMaps` i src/view3d/materials3d.ts): fogar i kakel, klinker och tegel ligger lägre, brädor och panel får skuggade skarvar, puts och betong blir ojämna, kakel är blankt medan fogarna är matta
 - [x] Gäller även egna material från bilder
 - [x] Rättat: synliga takbjälkar (tak med nockbalk) låg med mittlinjen i takets plan och stack upp ca 18 cm genom taket – syntes som läkt ovanpå pannorna. Nu ligger bjälkens överkant i takets plan, och limträbjälkarna ritas 66 mm breda
+
+### Möbler som fäster mot varandra (2026-12-09)
+- [x] När en möbel ställs ut eller dras fäster den mot en möbel den brukar stå ihop med (`snapToFurniture` i src/model/furniture.ts), efter att den fäst mot väggen. En blå etikett visar vad den fäste mot. Håll Alt för att ställa fritt
+- [x] Sida vid sida med ryggarna i linje: köksbänkar (bänkskåp, diskbänk, spis, diskmaskin, kyl/frys i änden), garderober, bokhyllor, tvättmaskin och torktumlare, byråer, nattduksbord intill sängen
+- [x] Köksrad runt ett hörn: skåpet ställs med kortsidan mot framkanten på raden som går vinkelrätt
+- [x] Överskåp rakt ovanför bänkskåpen – mitt för eller kant i kant
+- [x] Stolar jämnt fördelade runt matbordet (långsidor, kortsidor och runt bord), en stol per plats; kontorsstol vid skrivbordet; soffbord framför soffan; matta under soffbordet eller matbordet
+- [x] WC: när den markeras eller ställs ut visas vändytan för rullstol (Ø 1,3 m) framför den, röd om väggar eller möbler är i vägen
+- [x] Klick på överlappande möbler markerar den som sitter högst (överskåpet framför bänkskåpet, inte mattan under soffan)
