@@ -58,7 +58,7 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
   // Trappor upp och trapphål från våningen under
   if (house) prims.push(...stairPrims(house, floor, P));
 
-  // Träd och buskar ritas alltid (de hör till tomten), övriga möbler bara när de ska med
+  // Träd, buskar och bilar ritas alltid (de hör till tomten), övriga möbler bara när de ska med
   prims.push(...furniturePrims(floor, opts.furniture === false));
 
   // Luftrum: streckat kryss över öppningen i bjälklaget
@@ -334,7 +334,7 @@ function furniturePrims(floor: Floor, plantsOnly = false): Prim[] {
   const out: Prim[] = [];
   for (const f of floor.furniture ?? []) {
     const plant = furnDef(f.type)?.plant;
-    if (plantsOnly && !plant) continue;
+    if (plantsOnly && !furnDef(f.type)?.outdoor) continue;
     if (!plant) out.push({ t: 'poly', pts: furnCorners(f), closed: true, fill: '#fff', stroke: '#555', width: LW.hair, layer: 'MOBLER' });
     for (const p of scaledParts(f)) {
       if (p.plan === false) continue;

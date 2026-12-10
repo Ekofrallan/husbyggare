@@ -5,7 +5,7 @@ import { add, cross, leftNormal, mul, projectOnSegment, sub } from './geometry';
 import { wallDir } from './ops';
 import type { Floor, Furniture, Point } from './types';
 
-export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'tradgard' | 'ovrigt';
+export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'tradgard' | 'bilar' | 'ovrigt';
 
 export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   vardagsrum: 'Vardagsrum',
@@ -15,12 +15,13 @@ export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   bad: 'Badrum & tvätt',
   kontor: 'Kontor',
   tradgard: 'Trädgård',
+  bilar: 'Bilar',
   ovrigt: 'Övrigt',
 };
 
 export interface Part {
-  /** ball = klot (trädkrona, buske), cone = kon (gran) */
-  s: 'box' | 'cyl' | 'ball' | 'cone';
+  /** ball = klot (trädkrona, buske), cone = kon (gran), wheel = liggande cylinder längs x (hjul) */
+  s: 'box' | 'cyl' | 'ball' | 'cone' | 'wheel';
   x: number;
   y: number;
   w: number;
@@ -53,6 +54,8 @@ export interface FurnDef {
   chimney?: { x: number; y: number; z: number; kind: 'stal' | 'murad'; size: number };
   /** Växt på tomten: ritas utan ram i planen och syns i 3D även när möblerna är dolda */
   plant?: boolean;
+  /** Står ute (växter, bilar): syns i 3D även när möblerna är dolda och kommer alltid med på planritningen */
+  outdoor?: boolean;
 }
 
 const box = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'box', x, y, w, d, z0, z1, c, plan });
@@ -61,6 +64,45 @@ const cyl = (x: number, y: number, w: number, d: number, z0: number, z1: number,
 const ball = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main'): Part => ({ s: 'ball', x, y, w, d, z0, z1, c });
 const cone = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main'): Part => ({ s: 'cone', x, y, w, d, z0, z1, c });
 const BARK = '#6b4f35';
+
+/**
+ * Bil sedd i lokala mm: bredden längs x, längden längs y med fronten åt +y.
+ * hood = höjden på motorhuven/karossens överkant, cabin = kupéns början och slut som andel av längden (−0,5…0,5).
+ * van = skåp: hela bakdelen är hög.
+ */
+function car(w: number, d: number, h: number, o: { hood: number; cabin: [number, number]; wheel?: number; van?: boolean }): Part[] {
+  const wd = o.wheel ?? 660;
+  const GLASS = '#33404d';
+  const [c0, c1] = o.cabin;
+  const cy = ((c0 + c1) / 2) * d;
+  const cl = (c1 - c0) * d;
+  const ax = w / 2 - 170;
+  const ay = d / 2 - Math.max(750, d * 0.17);
+  const wheel = (x: number, y: number): Part => ({ s: 'wheel', x, y, w: 230, d: wd, z0: 0, z1: wd, c: '#1d1d1f', plan: false });
+  const parts: Part[] = [
+    box(0, 0, w - 60, d, wd * 0.42, o.hood),
+    box(0, 0, w - 120, d - 120, 160, wd * 0.42 + 10, '#2a2a2c', false),
+    wheel(-ax, ay),
+    wheel(ax, ay),
+    wheel(-ax, -ay),
+    wheel(ax, -ay),
+    box(-(w / 2 - 230), d / 2 - 8, 320, 30, o.hood - 200, o.hood - 90, '#f4f1e4', false),
+    box(w / 2 - 230, d / 2 - 8, 320, 30, o.hood - 200, o.hood - 90, '#f4f1e4', false),
+    box(-(w / 2 - 200), -d / 2 + 8, 260, 30, o.hood - 190, o.hood - 70, '#b3261e', false),
+    box(w / 2 - 200, -d / 2 + 8, 260, 30, o.hood - 190, o.hood - 70, '#b3261e', false),
+  ];
+  if (o.van) {
+    // Skåpet bakom förarhytten och en vindruta framtill
+    const back = -d / 2;
+    parts.push(box(0, (back + c0 * d) / 2, w - 60, c0 * d - back + 1, o.hood - 1, h));
+    parts.push(box(0, ((c0 + c1) / 2) * d, w - 120, (c1 - c0) * d, o.hood, h - 80, GLASS, false));
+    parts.push(box(0, ((c0 + c1) / 2) * d - 40, w - 100, (c1 - c0) * d - 80, h - 80, h));
+  } else {
+    parts.push(box(0, cy, w - 220, cl, o.hood - 1, h - 70, GLASS, false));
+    parts.push(box(0, cy, w - 260, cl - 220, h - 70, h));
+  }
+  return parts;
+}
 
 const DARK = '#3a3a3a';
 const WHITE = '#f6f5f2';
@@ -132,20 +174,33 @@ function cabinet(w: number, extra: Part[] = []): Part[] {
 }
 
 export const FURNITURE: FurnDef[] = [
+  // Bilar: ställs i garaget, carporten eller på uppfarten. Fronten pekar åt samma håll som möbelns framsida.
+  { type: 'smabil', name: 'Liten bil', cat: 'bilar', w: 1750, d: 3900, h: 1480, color: '#b8322a', wallSnap: false, outdoor: true,
+    parts: car(1750, 3900, 1480, { hood: 860, cabin: [-0.4, 0.17], wheel: 620 }) },
+  { type: 'kombi', name: 'Kombi', cat: 'bilar', w: 1850, d: 4800, h: 1500, color: '#7c8893', wallSnap: false, outdoor: true,
+    parts: car(1850, 4800, 1500, { hood: 880, cabin: [-0.46, 0.12] }) },
+  { type: 'suv', name: 'SUV', cat: 'bilar', w: 1950, d: 4750, h: 1750, color: '#2c3e50', wallSnap: false, outdoor: true,
+    parts: car(1950, 4750, 1750, { hood: 1060, cabin: [-0.44, 0.14], wheel: 760 }) },
+  { type: 'elbil', name: 'Elbil', cat: 'bilar', w: 1900, d: 4700, h: 1450, color: '#f2f2ef', wallSnap: false, outdoor: true,
+    parts: car(1900, 4700, 1450, { hood: 820, cabin: [-0.33, 0.2], wheel: 680 }) },
+  { type: 'skapbil', name: 'Skåpbil', cat: 'bilar', w: 2050, d: 5400, h: 2400, color: '#ececea', wallSnap: false, outdoor: true,
+    parts: car(2050, 5400, 2400, { hood: 1150, cabin: [0.22, 0.34], wheel: 700, van: true }) },
+  { type: 'husbil', name: 'Husbil', cat: 'bilar', w: 2300, d: 7000, h: 3000, color: '#f1efe9', wallSnap: false, outdoor: true,
+    parts: [...car(2300, 7000, 3000, { hood: 1200, cabin: [0.26, 0.36], wheel: 760, van: true }), box(0, -400, 2310, 5300, 1500, 1650, '#5d7590', false)] },
   // Trädgård: placeras ute på tomten (våningen i marknivå). Storleken går att ändra i panelen.
-  { type: 'lovtrad', name: 'Lövträd', cat: 'tradgard', w: 4500, d: 4500, h: 7000, color: '#5b8a3c', wallSnap: false, plant: true,
+  { type: 'lovtrad', name: 'Lövträd', cat: 'tradgard', w: 4500, d: 4500, h: 7000, color: '#5b8a3c', wallSnap: false, plant: true, outdoor: true,
     parts: [cyl(0, 0, 320, 320, 0, 3200, BARK), ball(0, 0, 4500, 4500, 2200, 7000), ball(700, -500, 2600, 2600, 4200, 6900)] },
-  { type: 'frukttrad', name: 'Fruktträd', cat: 'tradgard', w: 3000, d: 3000, h: 4000, color: '#6c9a44', wallSnap: false, plant: true,
+  { type: 'frukttrad', name: 'Fruktträd', cat: 'tradgard', w: 3000, d: 3000, h: 4000, color: '#6c9a44', wallSnap: false, plant: true, outdoor: true,
     parts: [cyl(0, 0, 200, 200, 0, 1800, BARK), ball(0, 0, 3000, 3000, 1100, 4000), ball(600, 900, 220, 220, 1800, 2020, '#c8382e'), ball(-900, 300, 220, 220, 2100, 2320, '#c8382e'), ball(200, -1000, 220, 220, 2500, 2720, '#c8382e')] },
-  { type: 'barrtrad', name: 'Gran/barrträd', cat: 'tradgard', w: 3000, d: 3000, h: 8000, color: '#2f5e34', wallSnap: false, plant: true,
+  { type: 'barrtrad', name: 'Gran/barrträd', cat: 'tradgard', w: 3000, d: 3000, h: 8000, color: '#2f5e34', wallSnap: false, plant: true, outdoor: true,
     parts: [cyl(0, 0, 300, 300, 0, 900, BARK), cone(0, 0, 3000, 3000, 500, 8000)] },
-  { type: 'buske', name: 'Buske', cat: 'tradgard', w: 1600, d: 1600, h: 1400, color: '#5f8f45', wallSnap: false, plant: true,
+  { type: 'buske', name: 'Buske', cat: 'tradgard', w: 1600, d: 1600, h: 1400, color: '#5f8f45', wallSnap: false, plant: true, outdoor: true,
     parts: [ball(0, 0, 1600, 1600, -150, 1400), ball(350, 250, 900, 900, 600, 1400)] },
-  { type: 'litenbuske', name: 'Liten buske', cat: 'tradgard', w: 700, d: 700, h: 600, color: '#6f9c4e', wallSnap: false, plant: true,
+  { type: 'litenbuske', name: 'Liten buske', cat: 'tradgard', w: 700, d: 700, h: 600, color: '#6f9c4e', wallSnap: false, plant: true, outdoor: true,
     parts: [ball(0, 0, 700, 700, -80, 600)] },
-  { type: 'hack', name: 'Häck', cat: 'tradgard', w: 3000, d: 600, h: 1300, color: '#4b7a37', wallSnap: false, plant: true,
+  { type: 'hack', name: 'Häck', cat: 'tradgard', w: 3000, d: 600, h: 1300, color: '#4b7a37', wallSnap: false, plant: true, outdoor: true,
     parts: [box(0, 0, 3000, 600, 0, 1300)] },
-  { type: 'blommor', name: 'Blommor/perenner', cat: 'tradgard', w: 800, d: 800, h: 500, color: '#7aa356', wallSnap: false, plant: true,
+  { type: 'blommor', name: 'Blommor/perenner', cat: 'tradgard', w: 800, d: 800, h: 500, color: '#7aa356', wallSnap: false, plant: true, outdoor: true,
     parts: [ball(0, 0, 800, 800, -60, 380), ball(-180, 120, 240, 240, 280, 500, '#d9577a'), ball(200, -80, 240, 240, 280, 500, '#f2c94c'), ball(-40, -220, 220, 220, 270, 480, '#9b6bd6'), ball(150, 230, 200, 200, 260, 460, '#f4f1ea')] },
   // Vardagsrum
   { type: 'soffa3', name: 'Soffa 3-sits', cat: 'vardagsrum', w: 2200, d: 900, h: 800, color: '#6b7a8f', parts: sofa(2200), wallSnap: true },

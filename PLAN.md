@@ -332,3 +332,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 ### Fotorealistisk bild (2026-12-10)
 - Knappen **📷 Fotobild** i 3D-vyn räknar fram en verklighetstrogen bild (3:2, 1600 eller 2560 px) från kameran som den står. Bilden räknas 160–400 varv och slås ihop: solen flyttas inom solskivan (mjuka skuggkanter), ett himmelsljus med skuggor flyttas över hela himlen (naturligt mörkare hörn, takfot och under träd) och kameran skakas en bråkdels pixel (mjuka kanter). Egen tonkurva och sRGB. Tar några sekunder; kan avbrytas och sparas som JPG.
 - Ligger i `src/view3d/Photo.tsx` (`PhotoRenderer` inne i 3D-scenen, `PhotoDialog` för fönstret). Inga nya paket.
+
+### Bilar i garage och på uppfart (2026-12-10)
+- Ny möbelgrupp **Bilar**: liten bil, kombi, SUV, elbil, skåpbil och husbil med riktiga mått (går att ändra). Kaross, kupé med rutor, hjul, strålkastare och bakljus i 3D; syns i 3D även när möblerna är dolda och alltid på planritningen.
+- Panelen kontrollerar (`src/model/cars.ts`): att bilen får plats i rummet, att det finns ca 50 cm bredvid för dörrarna och 30 cm framför/bakom, att den inte står i eller för nära en annan bil, och att garageporten är minst bilens bredd + 50 cm och 10 cm högre än bilen. Ute visas om den står på uppfarten.

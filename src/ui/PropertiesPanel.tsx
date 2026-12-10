@@ -1,3 +1,4 @@
+import { carCheck } from '../model/cars';
 import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
 import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
@@ -1337,6 +1338,25 @@ function FloorSection({ floor }: { floor: Floor }) {
 const COLORS = ['#f6f5f2', '#d9d4ca', '#9a9a96', '#3a3a3a', '#6b7a8f', '#8fa7b8', '#7d9b7a', '#c9b79c', '#b5835a', '#a07a52', '#8a3b2e', '#d8b44a'];
 
 /** Skorstenen till en kamin eller eldstad: hur den går och vad som ska tänkas på */
+function CarInfo({ f }: { f: Furniture }) {
+  const house = useStore((st) => st.house);
+  const floor = useStore((st) => activeFloor(st));
+  const c = useMemo(() => carCheck(house, floor, f), [house, floor, f]);
+  return (
+    <>
+      <p className="note">
+        {(f.w / 1000).toFixed(2).replace('.', ',')} m bred (utan backspeglar), {(f.d / 1000).toFixed(2).replace('.', ',')} m lång och{' '}
+        {(f.h / 1000).toFixed(2).replace('.', ',')} m hög. Ändra måtten nedan om du har en viss bil i tankarna. {c.info.join(' ')}
+      </p>
+      {c.warnings.map((w) => (
+        <p key={w} className="warn">
+          {w}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function ChimneyInfo({ f }: { f: Furniture }) {
   const house = useStore((st) => st.house);
   const c = chimneyOf(house, f.id);
@@ -1371,6 +1391,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
     <section>
       <h3>{def?.name ?? 'Möbel'}</h3>
       {def?.chimney && <ChimneyInfo f={f} />}
+      {def?.cat === 'bilar' && <CarInfo f={f} />}
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />

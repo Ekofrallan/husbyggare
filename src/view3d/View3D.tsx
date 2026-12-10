@@ -71,6 +71,7 @@ function prismGeo(pts: Point[], h: number) {
 const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 const ballGeo = new THREE.SphereGeometry(0.5, 22, 14);
 const coneGeo = new THREE.ConeGeometry(0.5, 1, 22);
+const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateZ(Math.PI / 2);
 
 /**
  * Form i väggens plan (s, h i mm) sträckt genom väggen (djup i meter), centrerad på väggens mittlinje.
@@ -505,7 +506,7 @@ function FloorGroup({
       {boxes.map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
-      {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.plant).map((fu) => (
+      {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (
         <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />
       ))}
     </group>
@@ -886,7 +887,7 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
         return (
           <mesh
             key={i}
-            geometry={p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : boxGeo}
+            geometry={p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : boxGeo}
             material={m}
             position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
             scale={[p.w * MM, h, p.d * MM]}
