@@ -13,7 +13,8 @@ Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.
 
 ### Tomten runt huset
-Uppfart och enkel trädgård (gräsmatta, rabatter, träd, buskar, häck, blommor, kantsten) är klara (se PLAN.md). Inget kvar just nu.
+Uppfart och enkel trädgård (gräsmatta, rabatter, träd, buskar, häck, blommor, kantsten) är klara (se PLAN.md).
+- [ ] **Bilar:** några olika bilmodeller (t.ex. liten bil, kombi, SUV, elbil och en skåpbil eller husbil) som man kan ställa i garaget, carporten eller på uppfarten. Syns i plan och 3D med riktiga mått, så att man ser om de får plats och om det går att öppna dörrarna och komma förbi. Gärna en varning om garaget eller porten är för smal eller kort för bilen.
 
 ### Teknikrummet
 - [ ] **Flytta tekniken:** värmepump (och utedelen till luft/vatten), elcentral, mätarskåp, varmvattenberedare, fördelarskåp för vatten, golvvärmefördelare och ventilationsaggregat (FTX eller frånluft) placeras i dag automatiskt. Man ska kunna dra dem till en annan plats eller ett annat rum, och rör, kablar och kanaler ska räknas om från den nya platsen.
