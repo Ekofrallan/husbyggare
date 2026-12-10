@@ -342,3 +342,6 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Markera och dra: delen fäster mot närmaste vägg i rummet med framsidan inåt (mätarskåp och utedel mot fasaden, utåt); Alt flyttar fritt. Panelen kan vrida, vända, låsa den automatiska platsen och återställa (Delete återställer också). Flyttad teknik sparas i `house.equipment` och rör, kablar och kanaler dras från den nya platsen; delar som hänger ihop (t.ex. utedelen efter värmepumpen) följer med så länge de inte är flyttade själva.
 - Kontroller (`src/construction/equipment.ts`): fritt utrymme framför för service (elcentral 80 cm, aggregat 70 cm, värmepump/fördelare/beredare 60 cm, golvvärmefördelare 50 cm) som visas grönt eller rött, krockar med annan teknik eller möbler, in i vägg, utanför huset, elcentral i våtrum, mätarskåp borta från fasaden och utedel inne i huset.
 - VA och el räknas nu bara en gång per hus (minne), så att allt går snabbare.
+
+### Dörr i serviceutrymmet (2026-12-10)
+- Vanliga dörrar räknas med den yta dörrbladet sveper över när det öppnas (`doorSwings` i `src/construction/equipment.ts`). Slår en dörr i en teknikdel, eller upp i det fria utrymmet framför den, varnar panelen och serviceytan blir röd. Skjutdörrar och portar tar ingen plats.

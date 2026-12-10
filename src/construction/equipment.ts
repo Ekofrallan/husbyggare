@@ -3,8 +3,9 @@
 // vrida den – då sparas platsen i `house.equipment` och rör, kablar och kanaler dras från den nya platsen.
 import { add, dist, leftNormal, mul, pointInPolygon } from '../model/geometry';
 import { furnCorners, furnDef } from '../model/furniture';
+import { wallDir } from '../model/ops';
 import { buildingFootprint, detectRooms, roomAt } from '../model/rooms';
-import type { EquipPlace, House, Point } from '../model/types';
+import type { EquipPlace, Floor, House, Point } from '../model/types';
 
 export interface Equip {
   /** Nyckel i house.equipment, t.ex. 'elcentral' eller 'gvf:<våningens id>' */
@@ -76,6 +77,33 @@ export function clearCorners(e: Equip): Point[] {
   return [b[3], b[2], c[2], c[3]];
 }
 
+/**
+ * Ytan som en vanlig dörr sveper över när den öppnas (en kvartscirkel, som en konvex polygon).
+ * Skjutdörrar, portar och öppningar tar ingen plats.
+ */
+export function doorSwings(floor: Floor): Point[][] {
+  const out: Point[][] = [];
+  for (const o of floor.openings) {
+    if (o.kind !== 'dorr') continue;
+    const w = floor.walls.find((x) => x.id === o.wallId);
+    if (!w) continue;
+    const u = wallDir(w);
+    const n = leftNormal(u);
+    const c = add(w.a, mul(u, o.offset));
+    const hs = o.hingeAtStart ? -1 : 1;
+    const face = mul(n, o.swing * (w.thickness / 2));
+    const H = add(add(c, mul(u, (hs * o.width) / 2)), face);
+    const pts: Point[] = [H];
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * (Math.PI / 2);
+      // Från stängt läge (mot andra karmen) till öppet 90° (ut från väggen)
+      pts.push(add(H, add(mul(u, -hs * o.width * Math.cos(a)), mul(n, o.swing * o.width * Math.sin(a)))));
+    }
+    out.push(pts);
+  }
+  return out;
+}
+
 function overlap(a: Point[], b: Point[]) {
   for (const poly of [a, b])
     for (let i = 0; i < poly.length; i++) {
@@ -89,7 +117,7 @@ function overlap(a: Point[], b: Point[]) {
   return true;
 }
 
-const theName = (e: Equip) => e.label.charAt(0).toLowerCase() + e.label.slice(1);
+const theName = (e: Equip) => (/^.[A-ZÅÄÖ]/.test(e.label) ? e.label : e.label.charAt(0).toLowerCase() + e.label.slice(1));
 
 /** Varningar och upplysningar för en teknikdel (trångt, fel sida om fasaden, krockar) */
 export function equipCheck(house: House, list: Equip[], e: Equip): { info: string[]; warnings: string[] } {
@@ -122,6 +150,8 @@ export function equipCheck(house: House, list: Equip[], e: Equip): { info: strin
       info.push(`Står i ${room.name.toLowerCase()} – ett teknik- eller tvättrum med golvbrunn är bättre om något läcker.`);
   }
 
+  const swings = doorSwings(floor);
+  if (swings.some((sw) => overlap(me, sw))) warnings.push(`En dörr slår i ${theName(e)} när den öppnas – flytta tekniken eller vänd dörren.`);
   const hit = others.find((o) => overlap(me, equipCorners(o)));
   if (hit) warnings.push(`Krockar med ${theName(hit)} – flytta isär dem.`);
 
@@ -129,12 +159,13 @@ export function equipCheck(house: House, list: Equip[], e: Equip): { info: strin
     const cl = clearCorners(e);
     const blockedBy =
       others.find((o) => overlap(cl, equipCorners(o)))?.label ??
+      (swings.some((sw) => overlap(cl, sw)) ? 'DÖRR' : undefined) ??
       ((floor.furniture ?? []).filter((f) => !furnDef(f.type)?.outdoor).some((f) => overlap(cl, furnCorners(f))) ? 'en möbel' : undefined);
     const inside = meta.outdoor ? !fp.some((poly) => cl.some((p) => pointInPolygon(p, poly))) : !!room && cl.every((p) => pointInPolygon(p, room.inner));
     const cm = Math.round(meta.clear / 10);
     if (!inside || blockedBy)
       warnings.push(
-        `För trångt framför: det behövs ca ${cm} cm fritt framför ${theName(e)} för service${blockedBy ? ` (${String(blockedBy).toLowerCase()} står i vägen)` : ''}.`,
+        `För trångt framför: det behövs ca ${cm} cm fritt framför ${theName(e)} för service${blockedBy === 'DÖRR' ? ' (en dörr slår upp där – flytta tekniken eller vänd dörren)' : blockedBy ? ` (${String(blockedBy).toLowerCase()} står i vägen)` : ''}.`,
       );
     else info.push(`Det finns ${cm} cm fritt framför för service.`);
   }
