@@ -1001,7 +1001,7 @@ export function PlanEditor() {
     }
     if (d?.kind === 'equip') {
       const pr = equipDrag;
-      if (d.moved && pr && pr.key === d.e.key) st().applyHouse((h) => ({ ...h, equipment: { ...(h.equipment ?? {}), [d.e.key]: toPlace(pr) } }));
+      if (d.moved && pr && pr.key === d.e.key) st().applyHouse((h) => ({ ...h, equipment: { ...(h.equipment ?? {}), [d.e.key]: toPlace({ ...pr, floorId: d.e.floorId }) } }));
       setEquipDrag(null);
       return;
     }

@@ -16,8 +16,7 @@ Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak 
 Uppfart, enkel trädgård och bilar är klara (se PLAN.md). Inget kvar just nu.
 
 ### Teknikrummet
-Tekniken går att flytta, vrida, låsa och återställa, med varning för trångt, krockar och dörrar som slår upp (se PLAN.md). Kvar:
-- [ ] Kunna flytta tekniken till en annan våning (t.ex. ner i källaren).
+Tekniken går att flytta, vrida, låsa och återställa, med varning för trångt, krockar och dörrar som slår upp, och kan stå på en annan våning (se PLAN.md). Inget kvar just nu.
 
 ### Fönster
 Hela/delade fönster, spröjs och formerna runt, halvcirkel och trekant är klara (se PLAN.md). Inget kvar just nu.

@@ -12,7 +12,7 @@ import type { House, Point, RoomType } from '../model/types';
 import { offsetPolygon } from './foundation';
 import { roofModel, roofZAt } from '../model/roof';
 import { insideRoutes, riserPoint } from './electrical';
-import { placeEquip, type Equip } from './equipment';
+import { equipFloor, placeEquip, type Equip } from './equipment';
 import { r1, sv, type CPart, type LayerResult, type QtyLine, type V3 } from './types';
 
 const C = {
@@ -289,8 +289,11 @@ function buildPlumbing0(house: House): LayerResult {
   } else if (exitIn) F = add(exitIn, mul(n, -500));
   // Användaren kan ha flyttat fördelarskåpet
   const F0 = F as Point | null;
+  // Fördelarskåpet (och beredaren som hör till det) kan stå på en annan våning – rören går då i ett schakt
+  const ff = equipFloor(house, floors, 'fordelare');
+  const vf = equipFloor(house, floors, 'vvb', ff);
   if (F0) {
-    const pf = placeEquip(house, 'fordelare', F0, along, inwardF, { floor: floors[0], w: 500, d: 200 });
+    const pf = placeEquip(house, 'fordelare', F0, along, inwardF, { floor: floors[ff], w: 500, d: 200 });
     F = pf.c;
     along = pf.along;
     inwardF = pf.front;
@@ -299,22 +302,28 @@ function buildPlumbing0(house: House): LayerResult {
   const inSlab = waterRoute(house) === 'platta';
   let tapPoints = 0;
   if (F && tapsWater.length) {
-    const z0 = E(0);
+    const z0 = E(ff);
+    const zV = E(vf);
     box('Fördelarskåp (KV/VV)', F, 500, 200, z0 + 500, z0 + 1300, C.skap);
     const pv = placeEquip(house, 'vvb', add(add(F, mul(along, 750)), mul(inwardF, 150)), along, inwardF, {
-      floor: floors[0],
+      floor: floors[vf],
       w: 600,
       d: 600,
-      avoid: [{ key: 'fordelare', c: F, along, front: inwardF, w: 500, d: 200 }],
+      avoid: vf === ff ? [{ key: 'fordelare', c: F, along, front: inwardF, w: 500, d: 200 }] : [],
     });
     const Vp = pv.c;
     const eq: Equip[] = (res.equipment = []);
-    eq.push({ key: 'fordelare', label: 'Fördelarskåp', floorId: floors[0].id, c: F, along, front: inwardF, w: 500, d: 200, z0: z0 + 500, z1: z0 + 1300, color: C.skap, locked: !!house.equipment?.fordelare });
-    eq.push({ key: 'vvb', label: 'Varmvattenberedare', floorId: floors[0].id, c: Vp, along: pv.along, front: pv.front, w: 600, d: 600, z0, z1: z0 + 1750, color: C.vvb, round: true, locked: pv.locked });
+    eq.push({ key: 'fordelare', label: 'Fördelarskåp', floorId: floors[ff].id, c: F, along, front: inwardF, w: 500, d: 200, z0: z0 + 500, z1: z0 + 1300, color: C.skap, locked: !!house.equipment?.fordelare });
+    eq.push({ key: 'vvb', label: 'Varmvattenberedare', floorId: floors[vf].id, c: Vp, along: pv.along, front: pv.front, w: 600, d: 600, z0: zV, z1: zV + 1750, color: C.vvb, round: true, locked: pv.locked });
     const vvbLiters = drains.filter((d) => d.name === 'Dusch' || d.name === 'Badkar').length > 1 ? 300 : 200;
-    res.parts.push({ layer: 'va', name: `Varmvattenberedare ${vvbLiters} l`, color: C.vvb, shape: { t: 'pipe', a: v3(Vp, z0), b: v3(Vp, z0 + 1750), d: 600 } } as CPart);
-    level('Varmvattenberedare: anslutning KV', lRoute(Vp, F), z0 + 400, 22, C.kv, 'kvfor');
-    level('Varmvattenberedare: anslutning VV', lRoute(Vp, F), z0 + 1500, 22, C.vv, 'kvfor');
+    res.parts.push({ layer: 'va', name: `Varmvattenberedare ${vvbLiters} l`, color: C.vvb, shape: { t: 'pipe', a: v3(Vp, zV), b: v3(Vp, zV + 1750), d: 600 } } as CPart);
+    level('Varmvattenberedare: anslutning KV', lRoute(Vp, F), zV + 400, 22, C.kv, 'kvfor');
+    level('Varmvattenberedare: anslutning VV', lRoute(Vp, F), zV + 1500, 22, C.vv, 'kvfor');
+    if (vf !== ff) {
+      // Beredaren på en annan våning: rören går upp eller ner genom bjälklaget vid skåpet
+      pipe('Varmvattenberedare: anslutning KV', v3(F, zV + 400), v3(F, z0 + 400), 22, C.kv, 'kvfor');
+      pipe('Varmvattenberedare: anslutning VV', v3(F, zV + 1500), v3(F, z0 + 1300), 22, C.vv, 'kvfor');
+    }
     // Inkommande vatten (servis) under mark in till skåpet
     if (exitIn) {
       const sIn = add(exitIn, mul(wallDirAtExit, 900));
@@ -341,22 +350,28 @@ function buildPlumbing0(house: House): LayerResult {
         const pref = Math.abs(a.x - b.x) > Math.abs(a.y - b.y);
         // Välj den svängriktning som håller rören under ovanvåningen (i bjälklaget) om det går
         const route = [lRoute(a, b, pref), lRoute(a, b, !pref)].find((r) => r.every(underAbove)) ?? lRoute(a, b, pref);
-        const zr = t.fi === 0 ? (inSlab ? E(0) - 150 : ceilingZ(route)) : E(t.fi) - 80;
+        // Rörens nivå på en våning: i plattan eller taket på bottenvåningen, annars i bjälklaget under golvet
+        const levelZ = (fi: number, r: Point[]) => (fi === 0 ? (inSlab ? E(0) - 150 : ceilingZ(r)) : E(fi) - 80);
+        const inner = (fi: number, p: Point, q: Point) => insideRoutes(p, q, buildingFootprint(floors[fi]).outer, rooms[fi].map((r) => r.label))[0];
         const name = `${t.name}: ${hot ? 'varmvatten' : 'kallvatten'} (rör-i-rör)`;
         const key = hot ? 'vv' : 'kv';
-        if (t.fi > 0) {
-          // Till en övre våning: först på bottenvåningen (i plattan eller taket) till ett schakt under våningen, sedan upp
+        let zr: number;
+        if (t.fi !== ff) {
+          // Till en annan våning: först på skåpets våning till ett schakt, sedan upp eller ner genom bjälklaget
           const R = add(riserPoint(F, buildingFootprint(floors[t.fi]).outer), o);
           const r0 = lRoute(a, R);
-          const z0r = inSlab ? E(0) - 150 : ceilingZ(r0);
+          const z0r = levelZ(ff, r0);
           pipe(name, v3(a, z0r < z0 ? z0 + 550 : z0 + 900), v3(a, z0r), 25, hot ? C.vv : C.kv, key);
           level(name, r0, z0r, 25, hot ? C.vv : C.kv, key);
+          const r1 = inner(t.fi, R, b);
+          zr = levelZ(t.fi, r1);
           pipe(name, v3(R, z0r), v3(R, zr), 25, hot ? C.vv : C.kv, key);
-          const r1 = insideRoutes(R, b, buildingFootprint(floors[t.fi]).outer, rooms[t.fi].map((r) => r.label))[0];
           level(name, r1, zr, 25, hot ? C.vv : C.kv, key);
         } else {
+          const rt = ff === 0 ? route : inner(ff, a, b);
+          zr = levelZ(ff, rt);
           pipe(name, v3(a, zr < z0 ? z0 + 550 : z0 + 900), v3(a, zr), 25, hot ? C.vv : C.kv, key);
-          level(name, route, zr, 25, hot ? C.vv : C.kv, key);
+          level(name, rt, zr, 25, hot ? C.vv : C.kv, key);
         }
         pipe(name, v3(b, zr), v3(b, t.z), 25, hot ? C.vv : C.kv, key);
         tapPoints++;

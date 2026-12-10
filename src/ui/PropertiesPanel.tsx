@@ -1,5 +1,5 @@
 import { equipmentOf } from '../construction';
-import { equipCheck, equipInfo, toPlace } from '../construction/equipment';
+import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
 import type { EquipPlace } from '../model/types';
 import { carCheck } from '../model/cars';
 import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
@@ -12,7 +12,7 @@ import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
 import { OPENING_PRESETS, ROOM_TYPES, roomTypeInfo, SLIDE_MODELS, STAIR_RULES, WALL_PRESETS } from '../model/defaults';
 import { FLOAT_FIX_LABEL, floatFix, floatInfo, type FloatFix } from '../model/floatstair';
-import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, SPIRAL, spiralDefaultSweep, spiralHeadroom, stairBuild, stairGeometry, standUnder } from '../model/levels';
+import { clearUnder, floorAbove, floorElevations, floorHeight, floorToFloor, isBasement, sortedFloors, SPIRAL, spiralDefaultSweep, spiralHeadroom, stairBuild, stairGeometry, standUnder } from '../model/levels';
 import {
   deleteOpening,
   deleteStair,
@@ -145,6 +145,30 @@ function EquipProps({ k }: { k: string }) {
     });
   const chk = equipCheck(house, list, e);
   const cur = toPlace(e);
+  const floors = sortedFloors(house).filter((f) => f.walls.some((w) => w.kind === 'yttervagg'));
+  /**
+   * Flytta till en annan våning: en ledig plats mot en vägg, helst i ett teknik-, tvätt- eller förrådsrum.
+   * Beredaren följer med fördelarskåpet och värmepumpen med aggregatet, om de inte är flyttade själva.
+   */
+  const moveTo = (floorId: string) => {
+    const f = floors.find((x) => x.id === floorId);
+    if (!f) return;
+    let lst = list;
+    const out: Record<string, EquipPlace> = {};
+    const place = (x: Equip) => {
+      const pl = freePlaceOn(lst, x, f, cur.p) ?? { ...toPlace(x), floorId };
+      out[x.key] = pl;
+      lst = lst.map((o) => (o.key === x.key ? { ...o, ...fromPlace(pl), floorId } : o));
+    };
+    place(e);
+    const follower = k === 'fordelare' ? 'vvb' : k === 'aggregat' ? 'varmepump' : null;
+    const fe = follower ? list.find((x) => x.key === follower && !x.locked && x.floorId === e.floorId) : undefined;
+    if (fe) place(fe);
+    applyHouse((h) => ({ ...h, equipment: { ...(h.equipment ?? {}), ...out } }));
+    // Visa våningen den flyttades till, med delen fortfarande markerad
+    useStore.getState().setFloor(floorId);
+    useStore.getState().setSelection({ kind: 'equip', key: k });
+  };
   return (
     <section>
       <h3>{e.label}</h3>
@@ -160,6 +184,18 @@ function EquipProps({ k }: { k: string }) {
         </p>
       ))}
       {chk.info.length > 0 && <p className="note">{chk.info.join(' ')}</p>}
+      {canChangeFloor(k) && floors.length > 1 && (
+        <label className="field">
+          <span>Våning</span>
+          <select value={e.floorId} onChange={(ev) => moveTo(ev.target.value)}>
+            {floors.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="row">
         <button onClick={() => setPlace({ ...cur, rot: (cur.rot + 90) % 360 })}>↻ Vrid</button>
         <button onClick={() => setPlace({ ...cur, rot: (cur.rot + 180) % 360 })}>⇅ Vänd</button>

@@ -115,8 +115,73 @@ function avoidDoors(fit: Fit, key: string, c: Point, along: Point, front: Point)
   return best ?? here;
 }
 
+/** Teknik som kan stå på en annan våning (mätarskåp och utedel sitter alltid ute, golvvärmefördelaren finns per våning) */
+export const canChangeFloor = (key: string) => ['fordelare', 'vvb', 'elcentral', 'aggregat', 'varmepump'].includes(key);
+
+/**
+ * Vilken våning (index i `floors`) en teknikdel står på. Utan egen plats: `def` (t.ex. samma våning som
+ * delen den hör ihop med). En flyttad del utan sparad våning står på bottenvåningen.
+ */
+export function equipFloor(house: House, floors: Floor[], key: string, def = 0): number {
+  const o = house.equipment?.[key];
+  if (!o) return def;
+  const i = o.floorId ? floors.findIndex((f) => f.id === o.floorId) : -1;
+  return i >= 0 ? i : 0;
+}
+
+/** Mitt, längdriktning och framsida ur en sparad plats */
+export function fromPlace(pl: EquipPlace) {
+  const a = (pl.rot * Math.PI) / 180;
+  const front = { x: Math.cos(a), y: Math.sin(a) };
+  return { c: pl.p, along: { x: front.y, y: -front.x }, front };
+}
+
+/**
+ * En ledig plats för en teknikdel på en våning (när den flyttas dit): helst i ett teknik-, tvätt- eller
+ * förrådsrum, annars rummet vid `near` eller det största. Mot en vägg, med serviceutrymmet inne i rummet,
+ * fritt från dörrar, möbler och annan teknik – så nära `near` som möjligt. Null om inget får plats.
+ */
+export function freePlaceOn(list: Equip[], e: Equip, floor: Floor, near: Point): EquipPlace | null {
+  const clear = equipInfo(e.key).clear;
+  const others = list.filter((o) => o.key !== e.key && o.floorId === floor.id);
+  const swings = doorSwings(floor);
+  const furn = (floor.furniture ?? []).filter((f) => !furnDef(f.type)?.outdoor).map((f) => furnCorners(f));
+  const rooms = detectRooms(floor).filter((r) => r.type !== 'ute' && r.type !== 'luftrum' && r.type !== 'carport');
+  const good = ['teknik', 'tvatt', 'forrad', 'kladkammare'];
+  const here = roomAt(rooms, near);
+  const rank = (r: (typeof rooms)[number]) => (good.includes(r.type) ? good.indexOf(r.type) : r === here ? 10 : 20);
+  for (const room of rooms.slice().sort((a, b) => rank(a) - rank(b) || b.area - a.area)) {
+    const poly = room.inner;
+    let best: { cost: number; pl: EquipPlace } | null = null;
+    poly.forEach((a, i) => {
+      const b = poly[(i + 1) % poly.length];
+      const L = dist(a, b);
+      if (L < e.w + 100) return;
+      const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+      let n = leftNormal(u);
+      if (!pointInPolygon(add(add(a, mul(u, L / 2)), mul(n, 100)), poly)) n = mul(n, -1);
+      for (let s = e.w / 2 + 50; s <= L - e.w / 2 - 50; s += 100) {
+        const c = add(add(a, mul(u, s)), mul(n, e.d / 2 + 10));
+        const t = { c, along: { x: n.y, y: -n.x }, front: n, w: e.w, d: e.d };
+        const body = equipCorners(t);
+        const all = equipCorners(t, clear);
+        if (!all.every((q) => pointInPolygon(q, poly))) continue;
+        if (swings.some((sw) => overlap(all, sw))) continue;
+        if (furn.some((f) => overlap(all, f))) continue;
+        if (others.some((o) => overlap(body, equipCorners(o, equipInfo(o.key).clear)) || overlap(all, equipCorners(o)))) continue;
+        const cost = dist(c, near);
+        if (!best || cost < best.cost)
+          best = { cost, pl: { p: { x: Math.round(c.x), y: Math.round(c.y) }, rot: Math.round((Math.atan2(n.y, n.x) * 180) / Math.PI), floorId: floor.id } };
+      }
+    });
+    if (best) return (best as { pl: EquipPlace }).pl;
+  }
+  return null;
+}
+
 /** Den sparade formen av en plats (för att låsa den automatiska platsen) */
-export const toPlace = (e: Pick<Equip, 'c' | 'front'>): EquipPlace => ({
+export const toPlace = (e: Pick<Equip, 'c' | 'front' | 'floorId'>): EquipPlace => ({
+  floorId: e.floorId,
   p: { x: Math.round(e.c.x), y: Math.round(e.c.y) },
   rot: Math.round((Math.atan2(e.front.y, e.front.x) * 180) / Math.PI),
 });

@@ -21,6 +21,8 @@ export type FoundationKind = 'platta' | 'kallplatta' | 'plintar';
 export interface EquipPlace {
   p: Point;
   rot: number;
+  /** Våningen den står på. Utan värde: bottenvåningen. */
+  floorId?: Id;
 }
 
 export type PavingKind = 'vag' | 'rondell' | 'yta';

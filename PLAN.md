@@ -346,3 +346,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 ### Dörr i serviceutrymmet (2026-12-10)
 - Vanliga dörrar räknas med den yta dörrbladet sveper över när det öppnas (`doorSwings` i `src/construction/equipment.ts`). Slår en dörr i en teknikdel, eller upp i det fria utrymmet framför den, varnar panelen och serviceytan blir röd. Skjutdörrar och portar tar ingen plats.
 - Den automatiska platsen undviker dörrar: slår en dörr i delen eller upp i serviceytan flyttas den till närmaste plats längs rummets väggar där dörren går fri, allt ryms i rummet och den inte står i annan tekniks eller möblers väg (`avoidDoors`). Teknik som användaren har flyttat själv rörs inte.
+
+### Teknik på en annan våning (2026-12-10)
+- Fördelarskåp, varmvattenberedare, elcentral, ventilationsaggregat och värmepump har ett val **Våning** i panelen. Delen flyttas till en ledig plats mot en vägg på den våningen, helst i ett teknik-, tvätt- eller förrådsrum, fri från dörrar, möbler och annan teknik (`freePlaceOn`). Beredaren följer med fördelarskåpet och värmepumpen med aggregatet om de inte är flyttade själva. Våningen sparas i `house.equipment[nyckel].floorId`.
+- Rör, kablar och kanaler dras från den våningen: längs delens våning till ett schakt och upp (i taket) eller ner (i bjälklaget) till de andra våningarna. Matarkabeln, servisledningen, rören till utedelen och golvvärmens matning går upp eller ner vid tekniken. Golvvärmefördelaren på en våning ställer sig undan teknik som flyttats dit.
