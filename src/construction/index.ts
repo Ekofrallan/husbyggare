@@ -8,6 +8,17 @@ import { buildElectrical } from './electrical';
 import { buildVentilation } from './ventilation';
 import type { LayerId, LayerResult, QtyLine } from './types';
 
+/** All flyttbar teknik i huset (fördelarskåp, elcentral, aggregat, värmepump …) */
+const eqCache = new WeakMap<House, import('./equipment').Equip[]>();
+export function equipmentOf(house0: House) {
+  const hit = eqCache.get(house0);
+  if (hit) return hit;
+  const house = houseWithStairOpenings(house0);
+  const list = [...(buildPlumbing(house).equipment ?? []), ...(buildElectrical(house).equipment ?? []), ...(buildVentilation(house).equipment ?? [])];
+  eqCache.set(house0, list);
+  return list;
+}
+
 export const LAYER_ORDER: LayerId[] = ['grund', 'stomme', 'bjalklag', 'tak', 'va', 'el', 'vent'];
 
 /** Räknar fram alla byggdelslager ur husmodellen */

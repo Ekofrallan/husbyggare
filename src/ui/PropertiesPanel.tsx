@@ -1,3 +1,6 @@
+import { equipmentOf } from '../construction';
+import { equipCheck, equipInfo, toPlace } from '../construction/equipment';
+import type { EquipPlace } from '../model/types';
 import { carCheck } from '../model/cars';
 import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
 import type { Paving, PavingMat } from '../model/types';
@@ -82,6 +85,8 @@ export function PropertiesPanel() {
   } else if (selection?.kind === 'foundation') {
     const fo = (floor.foundations ?? []).find((x) => x.id === selection.id);
     content = fo ? <FoundationProps f={fo} /> : null;
+  } else if (selection?.kind === 'equip') {
+    content = <EquipProps k={selection.key} />;
   } else if (selection?.kind === 'paving') {
     const pv = (floor.paving ?? []).find((x) => x.id === selection.id);
     content = pv ? <PavingProps p={pv} /> : null;
@@ -122,6 +127,50 @@ export function PropertiesPanel() {
       )}
       <div className="panel-body">{content}</div>
     </aside>
+  );
+}
+
+function EquipProps({ k }: { k: string }) {
+  const house = useStore((st) => st.house);
+  const list = useMemo(() => equipmentOf(house), [house]);
+  const e = list.find((x) => x.key === k);
+  if (!e) return <p className="note">Den här tekniken finns inte längre (t.ex. för att uppvärmningen eller ventilationen ändrats).</p>;
+  const { applyHouse } = useStore.getState();
+  const setPlace = (pl: EquipPlace | null) =>
+    applyHouse((h) => {
+      const rest = { ...(h.equipment ?? {}) };
+      if (pl) rest[k] = pl;
+      else delete rest[k];
+      return { ...h, equipment: rest };
+    });
+  const chk = equipCheck(house, list, e);
+  const cur = toPlace(e);
+  return (
+    <section>
+      <h3>{e.label}</h3>
+      <p className="note">{equipInfo(k).hint}</p>
+      <p className="note">
+        {e.locked
+          ? 'Du har flyttat den hit – den ligger kvar här även om du ändrar rummen. Rör, kablar och kanaler dras från den här platsen.'
+          : 'Automatisk plats: appen väljer platsen och flyttar den om du ändrar rummen. Dra den i ritningen (den fäster mot väggen) för att flytta den – Alt flyttar fritt.'}
+      </p>
+      {chk.warnings.map((w) => (
+        <p key={w} className="warn">
+          {w}
+        </p>
+      ))}
+      {chk.info.length > 0 && <p className="note">{chk.info.join(' ')}</p>}
+      <div className="row">
+        <button onClick={() => setPlace({ ...cur, rot: (cur.rot + 90) % 360 })}>↻ Vrid</button>
+        <button onClick={() => setPlace({ ...cur, rot: (cur.rot + 180) % 360 })}>⇅ Vänd</button>
+        {!e.locked && <button onClick={() => setPlace(cur)}>🔒 Lås här</button>}
+        {e.locked && (
+          <button onClick={() => setPlace(null)} title="Låt appen välja platsen igen">
+            ⟲ Automatisk plats
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

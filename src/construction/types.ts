@@ -54,6 +54,8 @@ export interface LayerResult {
   qty: QtyLine[];
   notes: CNote[];
   steps: string[];
+  /** Teknik som går att flytta (fördelarskåp, elcentral, aggregat …) */
+  equipment?: import('./equipment').Equip[];
 }
 
 export const LAYER_TITLES: Record<LayerId, string> = {

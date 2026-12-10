@@ -336,3 +336,9 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 ### Bilar i garage och på uppfart (2026-12-10)
 - Ny möbelgrupp **Bilar**: liten bil, kombi, SUV, elbil, skåpbil och husbil med riktiga mått (går att ändra). Kaross, kupé med rutor, hjul, strålkastare och bakljus i 3D; syns i 3D även när möblerna är dolda och alltid på planritningen.
 - Panelen kontrollerar (`src/model/cars.ts`): att bilen får plats i rummet, att det finns ca 50 cm bredvid för dörrarna och 30 cm framför/bakom, att den inte står i eller för nära en annan bil, och att garageporten är minst bilens bredd + 50 cm och 10 cm högre än bilen. Ute visas om den står på uppfarten.
+
+### Flytta tekniken i teknikrummet (2026-12-10)
+- Fördelarskåp, varmvattenberedare, elcentral, mätarskåp, ventilationsaggregat, värmepump (eller fjärrvärmecentral), utedel och golvvärmefördelare visas i planen med riktiga mått och kortnamn (FS, VVB, EL, MÄT, VENT, VP, UTE, GVF), och som lådor i 3D.
+- Markera och dra: delen fäster mot närmaste vägg i rummet med framsidan inåt (mätarskåp och utedel mot fasaden, utåt); Alt flyttar fritt. Panelen kan vrida, vända, låsa den automatiska platsen och återställa (Delete återställer också). Flyttad teknik sparas i `house.equipment` och rör, kablar och kanaler dras från den nya platsen; delar som hänger ihop (t.ex. utedelen efter värmepumpen) följer med så länge de inte är flyttade själva.
+- Kontroller (`src/construction/equipment.ts`): fritt utrymme framför för service (elcentral 80 cm, aggregat 70 cm, värmepump/fördelare/beredare 60 cm, golvvärmefördelare 50 cm) som visas grönt eller rött, krockar med annan teknik eller möbler, in i vägg, utanför huset, elcentral i våtrum, mätarskåp borta från fasaden och utedel inne i huset.
+- VA och el räknas nu bara en gång per hus (minne), så att allt går snabbare.

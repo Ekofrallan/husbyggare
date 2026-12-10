@@ -16,9 +16,9 @@ Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak 
 Uppfart, enkel trädgård och bilar är klara (se PLAN.md). Inget kvar just nu.
 
 ### Teknikrummet
-- [ ] **Flytta tekniken:** värmepump (och utedelen till luft/vatten), elcentral, mätarskåp, varmvattenberedare, fördelarskåp för vatten, golvvärmefördelare och ventilationsaggregat (FTX eller frånluft) placeras i dag automatiskt. Man ska kunna dra dem till en annan plats eller ett annat rum, och rör, kablar och kanaler ska räknas om från den nya platsen.
-- [ ] Visa sakerna som riktiga föremål i planen och i 3D (med rätt mått), så att man ser om de får plats, och varna om det är för trångt framför elcentralen eller för lite plats för service.
-- [ ] Kunna låsa en sak på sin plats eller återställa till den automatiska platsen.
+Tekniken går att flytta, vrida, låsa och återställa, med varning för trångt och krockar (se PLAN.md). Kvar:
+- [ ] Varna om en dörr slår upp i serviceutrymmet framför tekniken.
+- [ ] Kunna flytta tekniken till en annan våning (t.ex. ner i källaren).
 
 ### Fönster
 Hela/delade fönster, spröjs och formerna runt, halvcirkel och trekant är klara (se PLAN.md). Inget kvar just nu.

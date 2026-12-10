@@ -1,0 +1,142 @@
+// Teknik som räknas fram i VA, el och ventilation (fördelarskåp, beredare, elcentral, mätarskåp, aggregat,
+// värmepump med utedel, golvvärmefördelare). Varje del får en automatisk plats, men användaren kan flytta och
+// vrida den – då sparas platsen i `house.equipment` och rör, kablar och kanaler dras från den nya platsen.
+import { add, dist, leftNormal, mul, pointInPolygon } from '../model/geometry';
+import { furnCorners, furnDef } from '../model/furniture';
+import { buildingFootprint, detectRooms, roomAt } from '../model/rooms';
+import type { EquipPlace, House, Point } from '../model/types';
+
+export interface Equip {
+  /** Nyckel i house.equipment, t.ex. 'elcentral' eller 'gvf:<våningens id>' */
+  key: string;
+  label: string;
+  floorId: string;
+  /** Mitten i planen */
+  c: Point;
+  /** Bredden går längs `along`; framsidan (serviceutrymmet) åt `front` */
+  along: Point;
+  front: Point;
+  w: number;
+  d: number;
+  z0: number;
+  z1: number;
+  color: string;
+  /** Rund (varmvattenberedare) */
+  round?: boolean;
+  /** Placerad av användaren (låst) – annars automatisk */
+  locked: boolean;
+}
+
+/** Kortnamn i planen, fritt utrymme framför (mm) och förklaring */
+export const EQUIP_INFO: Record<string, { short: string; clear: number; outdoor?: boolean; facade?: boolean; hint: string }> = {
+  fordelare: { short: 'FS', clear: 600, hint: 'Fördelarskåpet fördelar kall- och varmvatten till alla tappställen (rör-i-rör). Luckan ska gå att öppna och skåpet ska ha läckagesäker botten med indikering.' },
+  vvb: { short: 'VVB', clear: 600, hint: 'Varmvattenberedaren står på golvet nära fördelarskåpet. Det ska gå att komma åt säkerhetsventil och avstängning, och golvet ska tåla vattnet om något läcker (helst golvbrunn i rummet).' },
+  elcentral: { short: 'EL', clear: 800, hint: 'Elcentralen ska sitta lättåtkomligt, inte i våtrum, med fritt utrymme framför (ca 80 cm) och ovanför golvet ca 0,4–1,6 m.' },
+  matarskap: { short: 'MÄT', clear: 0, facade: true, hint: 'Mätarskåpet sitter på fasaden så att nätägaren kommer åt mätaren. Matarkabeln går in till elcentralen.' },
+  aggregat: { short: 'VENT', clear: 700, hint: 'Ventilationsaggregatet behöver plats framför för filterbyte och service (ca 70 cm), och gärna en golvbrunn eller avlopp för kondensvatten.' },
+  varmepump: { short: 'VP', clear: 600, hint: 'Värmepumpens inomhusdel behöver fritt framför för service (ca 60 cm) och gärna lite plats på sidorna. Står helst i teknikrummet nära golvbrunn.' },
+  utedel: { short: 'UTE', clear: 300, outdoor: true, hint: 'Utedelen står utomhus på ett stativ en bit från fasaden, gärna inte under sovrumsfönster (den låter lite). Den blåser kall luft framåt – ställ den inte mot en uteplats.' },
+  gvf: { short: 'GVF', clear: 500, hint: 'Golvvärmefördelaren sitter på väggen (ofta i ett skåp) och ska gå att komma åt för att justera slingorna.' },
+};
+export const equipInfo = (key: string) => EQUIP_INFO[key.split(':')[0]] ?? EQUIP_INFO.gvf;
+
+/** Platsen som ska användas: användarens om den finns, annars den automatiska */
+export function placeEquip(house: House, key: string, c: Point, along: Point, front: Point) {
+  const o = house.equipment?.[key];
+  if (!o) return { c, along, front, locked: false };
+  const a = (o.rot * Math.PI) / 180;
+  const f = { x: Math.cos(a), y: Math.sin(a) };
+  return { c: o.p, along: { x: f.y, y: -f.x }, front: f, locked: true };
+}
+
+/** Den sparade formen av en plats (för att låsa den automatiska platsen) */
+export const toPlace = (e: Pick<Equip, 'c' | 'front'>): EquipPlace => ({
+  p: { x: Math.round(e.c.x), y: Math.round(e.c.y) },
+  rot: Math.round((Math.atan2(e.front.y, e.front.x) * 180) / Math.PI),
+});
+
+/** Hörnen (planen) för en teknikdel, eventuellt utökad med serviceutrymmet framför */
+export function equipCorners(e: Pick<Equip, 'c' | 'along' | 'front' | 'w' | 'd'>, extraFront = 0): Point[] {
+  const u = e.along;
+  const n = e.front;
+  const back = -e.d / 2;
+  const fr = e.d / 2 + extraFront;
+  return [
+    add(add(e.c, mul(u, -e.w / 2)), mul(n, back)),
+    add(add(e.c, mul(u, e.w / 2)), mul(n, back)),
+    add(add(e.c, mul(u, e.w / 2)), mul(n, fr)),
+    add(add(e.c, mul(u, -e.w / 2)), mul(n, fr)),
+  ];
+}
+
+/** Bara serviceytan framför */
+export function clearCorners(e: Equip): Point[] {
+  const c = equipCorners(e, equipInfo(e.key).clear);
+  const b = equipCorners(e);
+  return [b[3], b[2], c[2], c[3]];
+}
+
+function overlap(a: Point[], b: Point[]) {
+  for (const poly of [a, b])
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      const n = leftNormal({ x: q.x - p.x, y: q.y - p.y });
+      const pa = a.map((t) => t.x * n.x + t.y * n.y);
+      const pb = b.map((t) => t.x * n.x + t.y * n.y);
+      if (Math.max(...pa) <= Math.min(...pb) + 1 || Math.max(...pb) <= Math.min(...pa) + 1) return false;
+    }
+  return true;
+}
+
+const theName = (e: Equip) => e.label.charAt(0).toLowerCase() + e.label.slice(1);
+
+/** Varningar och upplysningar för en teknikdel (trångt, fel sida om fasaden, krockar) */
+export function equipCheck(house: House, list: Equip[], e: Equip): { info: string[]; warnings: string[] } {
+  const info: string[] = [];
+  const warnings: string[] = [];
+  const meta = equipInfo(e.key);
+  const floor = house.floors.find((f) => f.id === e.floorId);
+  if (!floor) return { info, warnings };
+  const fp = buildingFootprint(floor).outer;
+  const inHouse = fp.some((poly) => pointInPolygon(e.c, poly));
+  const rooms = detectRooms(floor);
+  const room = roomAt(rooms, e.c);
+  const others = list.filter((o) => o.key !== e.key && o.floorId === e.floorId);
+  const me = equipCorners(e);
+
+  if (meta.outdoor) {
+    if (inHouse) warnings.push(`${e.label} ska stå utomhus – flytta den utanför huset.`);
+  } else if (meta.facade) {
+    const near = fp.some((poly) => poly.some((a, i) => {
+      const b = poly[(i + 1) % poly.length];
+      const t = Math.max(0, Math.min(1, ((e.c.x - a.x) * (b.x - a.x) + (e.c.y - a.y) * (b.y - a.y)) / Math.max(1, dist(a, b) ** 2)));
+      return dist(e.c, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) < 400;
+    }));
+    if (!near) warnings.push('Mätarskåpet ska sitta på fasaden – dra det mot en yttervägg.');
+  } else if (!inHouse || !room || room.type === 'ute') warnings.push(`${e.label} står utanför huset – dra in den i ett rum.`);
+  else {
+    if (!me.every((p) => pointInPolygon(p, room.inner))) warnings.push(`${e.label} går in i en vägg.`);
+    if (e.key === 'elcentral' && /bad|wc|tvatt/.test(room.type)) warnings.push('Elcentralen bör inte sitta i ett våtrum.');
+    if ((e.key === 'vvb' || e.key === 'aggregat' || e.key === 'varmepump') && !['teknik', 'tvatt', 'badrum', 'wc'].includes(room.type))
+      info.push(`Står i ${room.name.toLowerCase()} – ett teknik- eller tvättrum med golvbrunn är bättre om något läcker.`);
+  }
+
+  const hit = others.find((o) => overlap(me, equipCorners(o)));
+  if (hit) warnings.push(`Krockar med ${theName(hit)} – flytta isär dem.`);
+
+  if (meta.clear > 0) {
+    const cl = clearCorners(e);
+    const blockedBy =
+      others.find((o) => overlap(cl, equipCorners(o)))?.label ??
+      ((floor.furniture ?? []).filter((f) => !furnDef(f.type)?.outdoor).some((f) => overlap(cl, furnCorners(f))) ? 'en möbel' : undefined);
+    const inside = meta.outdoor ? !fp.some((poly) => cl.some((p) => pointInPolygon(p, poly))) : !!room && cl.every((p) => pointInPolygon(p, room.inner));
+    const cm = Math.round(meta.clear / 10);
+    if (!inside || blockedBy)
+      warnings.push(
+        `För trångt framför: det behövs ca ${cm} cm fritt framför ${theName(e)} för service${blockedBy ? ` (${String(blockedBy).toLowerCase()} står i vägen)` : ''}.`,
+      );
+    else info.push(`Det finns ${cm} cm fritt framför för service.`);
+  }
+  return { info, warnings };
+}

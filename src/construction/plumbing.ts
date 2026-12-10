@@ -12,6 +12,7 @@ import type { House, Point, RoomType } from '../model/types';
 import { offsetPolygon } from './foundation';
 import { roofModel, roofZAt } from '../model/roof';
 import { insideRoutes, riserPoint } from './electrical';
+import { placeEquip, type Equip } from './equipment';
 import { r1, sv, type CPart, type LayerResult, type QtyLine, type V3 } from './types';
 
 const C = {
@@ -75,7 +76,16 @@ function lRoute(p: Point, q: Point, xFirst = true): Point[] {
 }
 const pathLen = (pts: Point[]) => pts.slice(1).reduce((s, p, i) => s + dist(p, pts[i]), 0);
 
+const cache = new WeakMap<House, LayerResult>();
 export function buildPlumbing(house: House): LayerResult {
+  const hit = cache.get(house);
+  if (hit) return hit;
+  const r = buildPlumbing0(house);
+  cache.set(house, r);
+  return r;
+}
+
+function buildPlumbing0(house: House): LayerResult {
   const res: LayerResult = {
     id: 'va',
     title: 'Vatten och avlopp',
@@ -277,17 +287,29 @@ export function buildPlumbing(house: House): LayerResult {
       F = add(w.p, mul(inward, 200));
     }
   } else if (exitIn) F = add(exitIn, mul(n, -500));
+  // Användaren kan ha flyttat fördelarskåpet
+  const F0 = F as Point | null;
+  if (F0) {
+    const pf = placeEquip(house, 'fordelare', F0, along, inwardF);
+    F = pf.c;
+    along = pf.along;
+    inwardF = pf.front;
+  }
   const tapsWater = taps.filter((t) => t.cold || t.hot);
   const inSlab = waterRoute(house) === 'platta';
   let tapPoints = 0;
   if (F && tapsWater.length) {
     const z0 = E(0);
     box('Fördelarskåp (KV/VV)', F, 500, 200, z0 + 500, z0 + 1300, C.skap);
-    const Vp = add(add(F, mul(along, 750)), mul(inwardF, 150));
+    const pv = placeEquip(house, 'vvb', add(add(F, mul(along, 750)), mul(inwardF, 150)), along, inwardF);
+    const Vp = pv.c;
+    const eq: Equip[] = (res.equipment = []);
+    eq.push({ key: 'fordelare', label: 'Fördelarskåp', floorId: floors[0].id, c: F, along, front: inwardF, w: 500, d: 200, z0: z0 + 500, z1: z0 + 1300, color: C.skap, locked: !!house.equipment?.fordelare });
+    eq.push({ key: 'vvb', label: 'Varmvattenberedare', floorId: floors[0].id, c: Vp, along: pv.along, front: pv.front, w: 600, d: 600, z0, z1: z0 + 1750, color: C.vvb, round: true, locked: pv.locked });
     const vvbLiters = drains.filter((d) => d.name === 'Dusch' || d.name === 'Badkar').length > 1 ? 300 : 200;
     res.parts.push({ layer: 'va', name: `Varmvattenberedare ${vvbLiters} l`, color: C.vvb, shape: { t: 'pipe', a: v3(Vp, z0), b: v3(Vp, z0 + 1750), d: 600 } } as CPart);
-    level('Varmvattenberedare: anslutning KV', [Vp, F], z0 + 400, 22, C.kv, 'kvfor');
-    level('Varmvattenberedare: anslutning VV', [Vp, F], z0 + 1500, 22, C.vv, 'kvfor');
+    level('Varmvattenberedare: anslutning KV', lRoute(Vp, F), z0 + 400, 22, C.kv, 'kvfor');
+    level('Varmvattenberedare: anslutning VV', lRoute(Vp, F), z0 + 1500, 22, C.vv, 'kvfor');
     // Inkommande vatten (servis) under mark in till skåpet
     if (exitIn) {
       const sIn = add(exitIn, mul(wallDirAtExit, 900));

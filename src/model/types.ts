@@ -17,6 +17,12 @@ export const isOuterKind = (k: WallKind) => k === 'yttervagg' || k === 'kallvagg
 export type FoundationKind = 'platta' | 'kallplatta' | 'plintar';
 
 /** Uppfart: svängd infart, rondell eller yta (parkering/vändplan) */
+/** Sparad plats för en teknikdel: mitten i planen och framsidans riktning (grader, 0 = +x) */
+export interface EquipPlace {
+  p: Point;
+  rot: number;
+}
+
 export type PavingKind = 'vag' | 'rondell' | 'yta';
 export type PavingMat = 'grus' | 'asfalt' | 'gras' | 'rabatt';
 export interface Paving {
@@ -408,6 +414,8 @@ export interface House {
   roofMat?: string;
   /** Startpunkt för gå-läget (entrén) */
   walkStart?: WalkStart;
+  /** Teknik som användaren flyttat (nyckel → plats och vridning av framsidan i grader) */
+  equipment?: Record<string, EquipPlace>;
   /** Kostnadskalkylens egna priser och marginal */
   cost?: CostSettings;
   /** Var norr är: grader medurs från uppåt i planen (0 eller saknas = uppåt är norr) */

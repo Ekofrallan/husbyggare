@@ -14,6 +14,7 @@ export type Selection =
   | { kind: 'stair'; id: string }
   | { kind: 'foundation'; id: string }
   | { kind: 'paving'; id: string }
+  | { kind: 'equip'; key: string }
   | { kind: 'furniture'; id: string }
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }

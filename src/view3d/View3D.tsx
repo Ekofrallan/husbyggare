@@ -1,6 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
@@ -506,6 +507,7 @@ function FloorGroup({
       {boxes.map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
+      {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (
         <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />
       ))}
@@ -719,6 +721,45 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
         );
       })}
     </group>
+  );
+}
+
+/** Teknik (fördelarskåp, elcentral, aggregat, värmepump …) som enkla lådor i det färdiga huset. Klick markerar. */
+function EquipMeshes({ floorId, selection }: { floorId: string; selection: ReturnType<typeof useStore.getState>['selection'] }) {
+  const house = useStore((s) => s.house);
+  const later = useDeferredValue(house);
+  const list = useMemo(() => equipmentOf(later).filter((e) => e.floorId === floorId), [later, floorId]);
+  const elev = useMemo(() => floorElevations(later), [later]);
+  const base = elev.get(floorId) ?? 0;
+  return (
+    <>
+      {list.map((e) => {
+        const sel = selection?.kind === 'equip' && selection.key === e.key;
+        const h = (e.z1 - e.z0) * MM;
+        // Delarna har höjd över nollnivån – i våningens grupp räknas den från golvet
+        const z0 = e.z0 > base - 1 ? e.z0 - base : e.z0;
+        const ang = Math.atan2(e.along.y, e.along.x);
+        return (
+          <mesh
+            key={e.key}
+            geometry={e.round ? cylGeo : boxGeo}
+            material={sel ? mat.selected : colorMaterial(e.color)}
+            position={[e.c.x * MM, (z0 * MM) + h / 2, e.c.y * MM]}
+            rotation={[0, -ang, 0]}
+            scale={[e.w * MM, h, e.d * MM]}
+            castShadow
+            receiveShadow
+            onClick={(ev) => {
+              ev.stopPropagation();
+              if (ev.delta > 4) return;
+              const s = useStore.getState();
+              if (s.floorId !== floorId) s.setFloor(floorId);
+              s.setSelection({ kind: 'equip', key: e.key });
+            }}
+          />
+        );
+      })}
+    </>
   );
 }
 

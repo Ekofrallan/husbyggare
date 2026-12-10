@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { roomTypeInfo, WALL_PRESETS } from '../model/defaults';
 import { add, cross, dist, dot, leftNormal, mul, normalize, samePoint, sub } from '../model/geometry';
@@ -29,7 +29,10 @@ import { isAutoOpening, isStairPass, withStairOpenings } from '../model/stairpas
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
 import { addPaving, deletePaving, hitPaving, isHard, ISLAND_COLOR, EDGE_COLOR, PAVING_DEFAULT, PAVING_KINDS, pavingMat, pavingNew, pavingShape, pavingSorted, pavingSvgPath, updatePaving } from '../model/paving';
-import { detectRooms, roomAt, type Room } from '../model/rooms';
+import { buildingFootprint, detectRooms, roomAt, type Room } from '../model/rooms';
+import { equipmentOf } from '../construction';
+import { equipCorners, equipInfo, toPlace, clearCorners, equipCheck, type Equip } from '../construction/equipment';
+import { projectOnSegment } from '../model/geometry';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { StairSymbol } from './StairSymbol';
@@ -85,6 +88,7 @@ type Drag =
   | { kind: 'stair'; id: string; start: Point; center: Point; moved: boolean }
   | { kind: 'foundation'; id: string; start: Point; a: Point; b: Point; moved: boolean }
   | { kind: 'paving'; id: string; start: Point; pts: Point[]; moved: boolean }
+  | { kind: 'equip'; e: Equip; start: Point; moved: boolean }
   | { kind: 'pavePt'; id: string; index: number; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
   | { kind: 'furnRotate'; id: string; center: Point; moved: boolean }
@@ -149,6 +153,44 @@ export function PlanEditor() {
   const st = useStore.getState;
 
   const rooms = useMemo(() => detectRooms(floor), [floor]);
+  // Teknik (fördelarskåp, elcentral, aggregat …) – räknas fram ur huset, lite efter ändringarna så att ritandet går snabbt
+  const houseLater = useDeferredValue(house);
+  const equipAll = useMemo(() => equipmentOf(houseLater), [houseLater]);
+  const [equipDrag, setEquipDrag] = useState<{ key: string; c: Point; front: Point } | null>(null);
+  const equip = equipAll
+    .filter((e) => e.floorId === floor.id)
+    .map((e) => (equipDrag?.key === e.key ? { ...e, c: equipDrag.c, front: equipDrag.front, along: { x: equipDrag.front.y, y: -equipDrag.front.x } } : e));
+  /** Var en teknikdel hamnar när den dras: mot närmaste vägg i rummet (eller fasaden för mätarskåp och utedel) */
+  const snapEquip = (e: Equip, t: Point, free: boolean): { c: Point; front: Point } => {
+    const meta = equipInfo(e.key);
+    const rnd = (p: Point) => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
+    if (free) return { c: rnd(t), front: e.front };
+    let best: { p: Point; n: Point; d: number } | null = null;
+    const consider = (poly: Point[], max: number, outward: boolean) =>
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length];
+        const pr = projectOnSegment(t, a, b);
+        if (pr.dist > max || (best && pr.dist >= best.d)) return;
+        let n = leftNormal(normalize(sub(b, a)));
+        const inside = pointInPolygon(add(pr.point, mul(n, 100)), poly);
+        if (inside === outward) n = mul(n, -1);
+        best = { p: pr.point, n, d: pr.dist };
+      });
+    if (meta.outdoor || meta.facade) {
+      for (const poly of buildingFootprint(floor).outer) consider(poly, meta.facade ? 1500 : 2500, true);
+      const b = best as { p: Point; n: Point; d: number } | null;
+      if (b) {
+        const gap = meta.facade ? e.d / 2 : Math.max(e.d / 2 + 150, dot(sub(t, b.p), b.n));
+        return { c: rnd(add(b.p, mul(b.n, gap))), front: b.n };
+      }
+      return { c: rnd(t), front: e.front };
+    }
+    const room = roomAt(rooms, t);
+    if (room) consider(room.inner, 700, false);
+    const b = best as { p: Point; n: Point; d: number } | null;
+    if (b) return { c: rnd(add(b.p, mul(b.n, e.d / 2 + 20))), front: b.n };
+    return { c: rnd(t), front: e.front };
+  };
   // Innerväggar ritas först så att ytterväggarna hamnar ovanpå i anslutningarna
   const wallsSorted = useMemo(
     () => floor.walls.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'innervagg' ? -1 : 1)),
@@ -330,6 +372,13 @@ export function PlanEditor() {
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
     if (sel.kind === 'foundation') st().apply((f) => deleteFoundation(f, sel.id));
     if (sel.kind === 'paving') st().apply((f) => deletePaving(f, sel.id));
+    // Teknik går inte att ta bort – Delete flyttar tillbaka den till den automatiska platsen
+    if (sel.kind === 'equip')
+      st().applyHouse((h) => {
+        const rest = { ...(h.equipment ?? {}) };
+        delete rest[sel.key];
+        return { ...h, equipment: rest };
+      });
     if (sel.kind === 'furniture') st().apply((f) => deleteFurniture(f, sel.id));
     if (sel.kind === 'zone') st().apply((f) => deleteZone(f, sel.id));
     if (sel.kind === 'el') {
@@ -713,6 +762,13 @@ export function PlanEditor() {
       drag.current = { kind: 'opening', id: op.id, moved: false };
       return;
     }
+    // Teknik (fördelarskåp, elcentral, värmepump …)
+    const eqHit = equip.slice().reverse().find((e) => pointInPolygon(raw, equipCorners(e)));
+    if (eqHit) {
+      st().setSelection({ kind: 'equip', key: eqHit.key });
+      drag.current = { kind: 'equip', e: eqHit, start: raw, moved: false };
+      return;
+    }
     // Möbler ligger överst – högsta först (t.ex. en lampa på ett bord)
     const furn = (floor.furniture ?? [])
       .map((fu, i) => ({ fu, i, top: furnTop(fu) }))
@@ -864,6 +920,11 @@ export function PlanEditor() {
       }
       return;
     }
+    if (d?.kind === 'equip') {
+      d.moved = d.moved || dist(raw, d.start) > px(4);
+      if (d.moved) setEquipDrag({ key: d.e.key, ...snapEquip(d.e, add(d.e.c, sub(raw, d.start)), e.altKey) });
+      return;
+    }
     if (d?.kind === 'paving') {
       const dx = Math.round((raw.x - d.start.x) / 50) * 50;
       const dy = Math.round((raw.y - d.start.y) / 50) * 50;
@@ -936,6 +997,12 @@ export function PlanEditor() {
         });
         st().setSelection({ kind: 'el', key: `user:${id}` });
       }
+      return;
+    }
+    if (d?.kind === 'equip') {
+      const pr = equipDrag;
+      if (d.moved && pr && pr.key === d.e.key) st().applyHouse((h) => ({ ...h, equipment: { ...(h.equipment ?? {}), [d.e.key]: toPlace(pr) } }));
+      setEquipDrag(null);
       return;
     }
     if (!d || d.kind === 'pan') return;
@@ -1296,6 +1363,30 @@ export function PlanEditor() {
               </g>
             );
           })()}
+          {/* Teknik */}
+          {equip.map((e) => {
+            const sel = selection?.kind === 'equip' && selection.key === e.key;
+            const warn = sel && equipCheck(house, equipAll, e).warnings.length > 0;
+            const meta = equipInfo(e.key);
+            const fs = Math.min(px(11), Math.min(e.w, Math.max(e.d, 260)) * 0.45);
+            return (
+              <g key={e.key}>
+                {sel && meta.clear > 0 && (
+                  <polygon points={polyPts(clearCorners(e))} fill={warn ? '#d9534f' : '#3b9a5a'} fillOpacity={0.15} stroke={warn ? '#c0392b' : '#3b9a5a'} strokeWidth={px(1.2)} strokeDasharray={`${px(5)} ${px(3)}`} />
+                )}
+                {e.round ? (
+                  <circle cx={e.c.x} cy={e.c.y} r={e.w / 2} fill={e.color} stroke={sel ? '#2f6fde' : '#4a4f57'} strokeWidth={px(sel ? 2.5 : 1.2)} />
+                ) : (
+                  <polygon points={polyPts(equipCorners(e))} fill={e.color} stroke={sel ? '#2f6fde' : '#4a4f57'} strokeWidth={px(sel ? 2.5 : 1.2)} />
+                )}
+                {/* Framsidan */}
+                {!e.round && <polyline points={polyPts(equipCorners(e).slice(2))} fill="none" stroke={sel ? '#2f6fde' : '#4a4f57'} strokeWidth={px(sel ? 3.5 : 2.2)} />}
+                <text x={e.c.x} y={e.c.y + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#33383f" style={{ pointerEvents: 'none' }}>
+                  {meta.short}
+                </text>
+              </g>
+            );
+          })}
           {/* Möbler */}
           {(floor.furniture ?? []).map((fu) => (
             <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id} />

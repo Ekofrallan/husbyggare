@@ -3,6 +3,7 @@
 // – ventilationsaggregat (FTX) eller frånluftsfläkt/-värmepump (F), kanaler och don, köksfläkt
 // – uppvärmning: värmepump/fjärrvärme/el och golvvärme
 // – energiberäkning: U-värden, Um, uppvärmningsbehov, köpt energi och primärenergital mot BBR
+import { placeEquip, type Equip } from './equipment';
 import { add, dist, leftNormal, mul, normalize, pointInPolygon, projectOnSegment, sub } from '../model/geometry';
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { JOIST } from '../model/defaults';
@@ -132,8 +133,11 @@ export function buildVentilation(house: House): LayerResult {
   ];
   const uRoom = pickRoom(rooms[0], ['teknik', 'tvatt', 'kladkammare', 'forrad', 'hall', 'kok']) ?? rooms[0].slice().sort((a, b) => b.area - a.area)[0];
   if (!uRoom) return res;
-  const spot = freeSpot(uRoom, obstacles, doorsOf(L0), 700);
-  const Up = add(spot.p, mul(spot.inward, 330));
+  const spot0 = freeSpot(uRoom, obstacles, doorsOf(L0), 700);
+  const pu = placeEquip(house, 'aggregat', add(spot0.p, mul(spot0.inward, 330)), spot0.along, spot0.inward);
+  const spot = { ...spot0, along: pu.along, inward: pu.front };
+  const Up = pu.c;
+  const eq: Equip[] = (res.equipment = []);
   const z0 = E(0);
   const unitTop = z0 + 1900;
   const box = (name: string, c: Point, along: Point, w: number, d: number, za: number, zb: number, color: string) => {
@@ -149,6 +153,7 @@ export function buildVentilation(house: House): LayerResult {
   };
   const unitName = ftx ? 'FTX-aggregat' : set.heat === 'fvp' ? 'Frånluftsvärmepump' : 'Frånluftsfläkt';
   box(unitName, Up, spot.along, 600, 600, z0 + (set.heat === 'fvp' && !ftx ? 0 : 900), unitTop, C.aggregat);
+  eq.push({ key: 'aggregat', label: unitName, floorId: L0.id, c: Up, along: spot.along, front: spot.inward, w: 600, d: 600, z0: z0 + (set.heat === 'fvp' && !ftx ? 0 : 900), z1: unitTop, color: C.aggregat, locked: pu.locked });
 
   // ---------- Kanaler ----------
   const len = new Map<number, number>();
@@ -246,25 +251,36 @@ export function buildVentilation(house: House): LayerResult {
     });
 
   // ---------- Uppvärmning ----------
-  const vpAt = add(Up, mul(spot.along, 750));
+  const hasVp = set.heat === 'luftvatten' || set.heat === 'bergvarme' || set.heat === 'fjarrvarme';
+  const pvp = placeEquip(house, 'varmepump', add(Up, mul(spot.along, 750)), spot.along, spot.inward);
+  const vpAt = hasVp ? pvp.c : add(Up, mul(spot.along, 750));
   if (set.heat === 'luftvatten' || set.heat === 'bergvarme') {
-    box(set.heat === 'bergvarme' ? 'Bergvärmepump' : 'Värmepump – inomhusdel med varmvattenberedare', vpAt, spot.along, 600, 650, z0, z0 + 1800, C.vp);
+    const vpName = set.heat === 'bergvarme' ? 'Bergvärmepump' : 'Värmepump – inomhusdel med varmvattenberedare';
+    box(vpName, vpAt, pvp.along, 600, 650, z0, z0 + 1800, C.vp);
+    eq.push({ key: 'varmepump', label: set.heat === 'bergvarme' ? 'Bergvärmepump' : 'Värmepump (inomhusdel)', floorId: L0.id, c: vpAt, along: pvp.along, front: pvp.front, w: 600, d: 650, z0, z1: z0 + 1800, color: C.vp, locked: pvp.locked });
     if (contour) {
-      const ne = nearestEdge(contour, vpAt);
-      const u = normalize(sub(ne.b, ne.a));
-      let n = leftNormal(u);
-      if (pointInPolygon(add(ne.p, mul(n, 200)), contour)) n = mul(n, -1);
+      const ne0 = nearestEdge(contour, vpAt);
+      const u0 = normalize(sub(ne0.b, ne0.a));
+      let n0 = leftNormal(u0);
+      if (pointInPolygon(add(ne0.p, mul(n0, 200)), contour)) n0 = mul(n0, -1);
+      const ne = ne0;
+      const n = n0;
       if (set.heat === 'luftvatten') {
-        const o = add(ne.p, mul(n, 900));
-        box('Värmepump – utedel', o, u, 1000, 450, 300, 1150, C.vp);
-        duct('Köldmedierör/vattenrör till utedelen', [v3(vpAt, z0 + 400), ...lRoute(vpAt, ne.p).map((p) => v3(p, z0 + 400)), v3(o, z0 + 400)], 40, '#777');
+        const pod = placeEquip(house, 'utedel', add(ne0.p, mul(n0, 900)), u0, n0);
+        const o = pod.c;
+        // Rören går ut genom fasaden närmast utedelen
+        const wallPt = pod.locked ? nearestEdge(contour, o).p : ne0.p;
+        box('Värmepump – utedel', o, pod.along, 1000, 450, 300, 1150, C.vp);
+        eq.push({ key: 'utedel', label: 'Värmepumpens utedel', floorId: L0.id, c: o, along: pod.along, front: pod.front, w: 1000, d: 450, z0: 300, z1: 1150, color: C.vp, locked: pod.locked });
+        duct('Köldmedierör/vattenrör till utedelen', [v3(vpAt, z0 + 400), ...lRoute(vpAt, wallPt).map((p) => v3(p, z0 + 400)), v3(o, z0 + 400)], 40, '#777');
       } else {
         const b = add(ne.p, mul(n, 5000));
         duct('Kollektorslang till borrhål', [v3(vpAt, z0 + 300), ...lRoute(vpAt, ne.p).map((p) => v3(p, z0 + 300)), v3(ne.p, -800), v3(b, -800), v3(b, -4000)], 60, '#777');
       }
     }
   } else if (set.heat === 'fjarrvarme') {
-    box('Fjärrvärmecentral', vpAt, spot.along, 600, 500, z0 + 300, z0 + 1300, C.vp);
+    box('Fjärrvärmecentral', vpAt, pvp.along, 600, 500, z0 + 300, z0 + 1300, C.vp);
+    eq.push({ key: 'varmepump', label: 'Fjärrvärmecentral', floorId: L0.id, c: vpAt, along: pvp.along, front: pvp.front, w: 600, d: 500, z0: z0 + 300, z1: z0 + 1300, color: C.vp, locked: pvp.locked });
   }
 
   // ---------- Värme i rummen: golvvärmeslingor eller element under fönstren ----------
@@ -301,10 +317,13 @@ export function buildVentilation(house: House): LayerResult {
             rooms[fi].find((r) => pointInPolygon(src, r.outline)) ??
             rooms[fi].slice().sort((a, b) => b.area - a.area)[0]);
       if (!room) return;
-      const sp = freeSpot(room, obst, doorsOf(f), 700);
-      const M = add(sp.p, mul(sp.inward, 90));
+      const sp0 = freeSpot(room, obst, doorsOf(f), 700);
+      const pg = placeEquip(house, 'gvf:' + f.id, add(sp0.p, mul(sp0.inward, 90)), sp0.along, sp0.inward);
+      const sp = { along: pg.along, inward: pg.front };
+      const M = pg.c;
       manifolds.set(fi, { p: M, along: sp.along, inward: sp.inward });
       box(fi === 0 ? 'Golvvärmefördelare med shunt' : 'Golvvärmefördelare', M, sp.along, 600, 150, E(fi) + 150, E(fi) + 750, '#e9e4dc');
+      eq.push({ key: 'gvf:' + f.id, label: 'Golvvärmefördelare ' + f.name.toLowerCase(), floorId: f.id, c: M, along: sp.along, front: sp.inward, w: 600, d: 150, z0: E(fi) + 150, z1: E(fi) + 750, color: '#e9e4dc', locked: pg.locked });
       // Matning från värmekällan: på bottenvåningen längs golvet, upp genom bjälklaget till övriga våningar
       for (const [k, col] of [
         [0, GV.fram],

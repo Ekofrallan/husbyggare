@@ -5,6 +5,7 @@
 // – brandvarnare på varje våning, utebelysning och utomhusuttag vid ytterdörrar
 // – kablar i VP-rör: i bjälklaget eller installationsskiktet och ner i väggarna
 // Automatiska punkter kan tas bort eller flyttas, och egna punkter läggas till (Floor.el).
+import { placeEquip, type Equip } from './equipment';
 import { add, dist, leftNormal, mul, normalize, pointInPolygon, projectOnSegment, sub } from '../model/geometry';
 import { pocketRange } from './framing';
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
@@ -101,6 +102,8 @@ interface Ctx {
   Cp: Point;
   cTop: number;
   centralAlong: Point;
+  centralFront: Point;
+  centralLocked: boolean;
   vaParts: CPart[];
 }
 
@@ -120,7 +123,8 @@ function context(house: House): Ctx | null {
   const cRoom = pickRoom(rooms[0], ['hall', 'teknik', 'tvatt', 'forrad', 'kladkammare', 'kok', 'vardagsrum', 'ovrigt']) ?? rooms[0][0];
   if (!cRoom) return null;
   const spot = freeSpot(cRoom, obstacles, doorsOf(L0), 450);
-  return { floors, E, FH, rooms, Cp: add(spot.p, mul(spot.inward, 60)), cTop: E(0) + 1600, centralAlong: spot.along, vaParts };
+  const pc = placeEquip(house, 'elcentral', add(spot.p, mul(spot.inward, 60)), spot.along, spot.inward);
+  return { floors, E, FH, rooms, Cp: pc.c, cTop: E(0) + 1600, centralAlong: pc.along, centralFront: pc.front, centralLocked: pc.locked, vaParts };
 }
 
 /** De automatiska elpunkterna, våning för våning */
@@ -283,7 +287,16 @@ function fromUser(d: ElDevice, fi: number, floorId: string, ctx: Ctx): ElPoint {
   };
 }
 
+const cache = new WeakMap<House, LayerResult>();
 export function buildElectrical(house: House): LayerResult {
+  const hit = cache.get(house);
+  if (hit) return hit;
+  const r = buildElectrical0(house);
+  cache.set(house, r);
+  return r;
+}
+
+function buildElectrical0(house: House): LayerResult {
   const res: LayerResult = { id: 'el', title: 'El', summary: 'Rita rum så räknas elen fram', parts: [], qty: [], notes: [], steps: [] };
   const ctx = context(house);
   if (!ctx) return res;
@@ -346,14 +359,21 @@ export function buildElectrical(house: House): LayerResult {
 
   // ---------- Elcentral och mätarskåp ----------
   dev('Elcentral', Cp, ctx.centralAlong, 450, 120, E(0) + 400, cTop, C.central);
+  const eq: Equip[] = (res.equipment = []);
+  eq.push({ key: 'elcentral', label: 'Elcentral', floorId: L0.id, c: Cp, along: ctx.centralAlong, front: ctx.centralFront, w: 450, d: 120, z0: E(0) + 400, z1: cTop, color: C.central, locked: ctx.centralLocked });
   const contour = buildingFootprint(L0).outer.slice().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
   if (contour) {
-    const ne = nearestEdge(contour, Cp);
-    const u = normalize(sub(ne.b, ne.a));
-    let n = leftNormal(u);
-    if (pointInPolygon(add(ne.p, mul(n, 200)), contour)) n = mul(n, -1);
-    const Mp = add(ne.p, mul(n, 120));
-    dev('Mätarskåp', Mp, u, 400, 200, 900, 1700, C.matare);
+    const ne0 = nearestEdge(contour, Cp);
+    const u0 = normalize(sub(ne0.b, ne0.a));
+    let n0 = leftNormal(u0);
+    if (pointInPolygon(add(ne0.p, mul(n0, 200)), contour)) n0 = mul(n0, -1);
+    const pm = placeEquip(house, 'matarskap', add(ne0.p, mul(n0, 120)), u0, n0);
+    const Mp = pm.c;
+    // Kablarna går in genom fasaden närmast mätarskåpet
+    const ne = pm.locked ? nearestEdge(contour, Mp) : ne0;
+    const n = pm.front;
+    dev('Mätarskåp', Mp, pm.along, 400, 200, 900, 1700, C.matare);
+    eq.push({ key: 'matarskap', label: 'Mätarskåp', floorId: L0.id, c: Mp, along: pm.along, front: pm.front, w: 400, d: 200, z0: 900, z1: 1700, color: C.matare, locked: pm.locked });
     cable('Serviskabel (från nätägaren)', [v3(Mp, 900), v3(Mp, -700), v3(add(Mp, mul(n, 3000)), -700)], true);
     cable('Matarkabel mätarskåp → elcentral', [v3(Mp, 1500), v3(ne.p, 1500)], true);
     feed('Matarkabel mätarskåp → elcentral', 0, ne.p, Cp, cTop, true, 1500);
