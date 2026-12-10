@@ -42,12 +42,77 @@ export const EQUIP_INFO: Record<string, { short: string; clear: number; outdoor?
 export const equipInfo = (key: string) => EQUIP_INFO[key.split(':')[0]] ?? EQUIP_INFO.gvf;
 
 /** Platsen som ska användas: användarens om den finns, annars den automatiska */
-export function placeEquip(house: House, key: string, c: Point, along: Point, front: Point) {
+export function placeEquip(house: House, key: string, c: Point, along: Point, front: Point, fit?: Fit) {
   const o = house.equipment?.[key];
-  if (!o) return { c, along, front, locked: false };
+  if (!o) return { ...(fit ? avoidDoors(fit, key, c, along, front) : { c, along, front }), locked: false };
   const a = (o.rot * Math.PI) / 180;
   const f = { x: Math.cos(a), y: Math.sin(a) };
   return { c: o.p, along: { x: f.y, y: -f.x }, front: f, locked: true };
+}
+
+/** Underlag för att flytta en automatisk plats undan dörrar: våningen, delens storlek och annat att inte krocka med */
+export interface Fit {
+  floor: Floor;
+  w: number;
+  d: number;
+  /** Annan teknik som redan står där (med sitt serviceutrymme) */
+  avoid?: Shape[];
+}
+type Shape = Pick<Equip, 'key' | 'c' | 'along' | 'front' | 'w' | 'd'>;
+
+/**
+ * Om en dörr slår i delen eller upp i serviceutrymmet framför: flytta delen till närmaste plats längs
+ * rummets väggar där dörren går fri, delen och serviceutrymmet ryms i rummet och inget annat står i vägen.
+ * Samma vägg föredras. Hittas ingen sådan plats blir den kvar (och panelen varnar).
+ */
+function avoidDoors(fit: Fit, key: string, c: Point, along: Point, front: Point): { c: Point; along: Point; front: Point } {
+  const here = { c, along, front };
+  const swings = doorSwings(fit.floor);
+  if (!swings.length) return here;
+  const clear = equipInfo(key).clear;
+  const room = roomAt(detectRooms(fit.floor), c);
+  const ok = (t: { c: Point; along: Point; front: Point }) => {
+    const sh = { ...t, w: fit.w, d: fit.d };
+    const body = equipCorners(sh);
+    const all = equipCorners(sh, clear);
+    if (swings.some((s) => overlap(all, s))) return false;
+    // Inte i den andras kropp eller serviceutrymme, och den andra får inte stå i vårt serviceutrymme
+    if ((fit.avoid ?? []).some((a) => overlap(body, equipCorners(a, equipInfo(a.key).clear)) || overlap(all, equipCorners(a)))) return false;
+    if ((fit.floor.furniture ?? []).some((f) => !furnDef(f.type)?.outdoor && overlap(all, furnCorners(f)))) return false;
+    return !room || all.every((q) => pointInPolygon(q, room.inner));
+  };
+  // Bara om en dörr faktiskt är i vägen – annars står den kvar där den automatiska platsen valde
+  if (!room || !swings.some((s) => overlap(equipCorners({ ...here, w: fit.w, d: fit.d }, clear), s))) return here;
+  // Avståndet från väggen till delens mitt, som i den automatiska platsen
+  const poly = room.inner;
+  let gap = Infinity;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const L = dist(a, b);
+    const t = Math.max(0, Math.min(1, ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / Math.max(1, L * L)));
+    gap = Math.min(gap, dist(c, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }));
+  });
+  gap = Math.min(Math.max(gap, fit.d / 2 + 5), fit.d / 2 + 400);
+  let best: { c: Point; along: Point; front: Point } | null = null;
+  let bestCost = Infinity;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const L = dist(a, b);
+    if (L < fit.w + 50) return;
+    const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+    let n = leftNormal(u);
+    if (!pointInPolygon(add(add(a, mul(u, L / 2)), mul(n, 100)), poly)) n = mul(n, -1);
+    const same = Math.abs(n.x * front.x + n.y * front.y - 1) < 0.01;
+    for (let s = fit.w / 2 + 20; s <= L - fit.w / 2 - 20; s += 50) {
+      const t = { c: add(add(a, mul(u, s)), mul(n, gap)), along: { x: n.y, y: -n.x }, front: n };
+      const cost = dist(t.c, c) + (same ? 0 : 1500);
+      if (cost < bestCost && ok(t)) {
+        best = t;
+        bestCost = cost;
+      }
+    }
+  });
+  return best ?? here;
 }
 
 /** Den sparade formen av en plats (för att låsa den automatiska platsen) */

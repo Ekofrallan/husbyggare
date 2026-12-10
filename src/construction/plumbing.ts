@@ -290,7 +290,7 @@ function buildPlumbing0(house: House): LayerResult {
   // Användaren kan ha flyttat fördelarskåpet
   const F0 = F as Point | null;
   if (F0) {
-    const pf = placeEquip(house, 'fordelare', F0, along, inwardF);
+    const pf = placeEquip(house, 'fordelare', F0, along, inwardF, { floor: floors[0], w: 500, d: 200 });
     F = pf.c;
     along = pf.along;
     inwardF = pf.front;
@@ -301,7 +301,12 @@ function buildPlumbing0(house: House): LayerResult {
   if (F && tapsWater.length) {
     const z0 = E(0);
     box('Fördelarskåp (KV/VV)', F, 500, 200, z0 + 500, z0 + 1300, C.skap);
-    const pv = placeEquip(house, 'vvb', add(add(F, mul(along, 750)), mul(inwardF, 150)), along, inwardF);
+    const pv = placeEquip(house, 'vvb', add(add(F, mul(along, 750)), mul(inwardF, 150)), along, inwardF, {
+      floor: floors[0],
+      w: 600,
+      d: 600,
+      avoid: [{ key: 'fordelare', c: F, along, front: inwardF, w: 500, d: 200 }],
+    });
     const Vp = pv.c;
     const eq: Equip[] = (res.equipment = []);
     eq.push({ key: 'fordelare', label: 'Fördelarskåp', floorId: floors[0].id, c: F, along, front: inwardF, w: 500, d: 200, z0: z0 + 500, z1: z0 + 1300, color: C.skap, locked: !!house.equipment?.fordelare });

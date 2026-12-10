@@ -345,3 +345,4 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Dörr i serviceutrymmet (2026-12-10)
 - Vanliga dörrar räknas med den yta dörrbladet sveper över när det öppnas (`doorSwings` i `src/construction/equipment.ts`). Slår en dörr i en teknikdel, eller upp i det fria utrymmet framför den, varnar panelen och serviceytan blir röd. Skjutdörrar och portar tar ingen plats.
+- Den automatiska platsen undviker dörrar: slår en dörr i delen eller upp i serviceytan flyttas den till närmaste plats längs rummets väggar där dörren går fri, allt ryms i rummet och den inte står i annan tekniks eller möblers väg (`avoidDoors`). Teknik som användaren har flyttat själv rörs inte.

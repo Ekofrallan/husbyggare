@@ -131,10 +131,13 @@ export function buildVentilation(house: House): LayerResult {
       r: 700,
     })),
   ];
+  // Teknik som VA och el redan har ställt ut på bottenvåningen – flyttas något undan en dörr ska det inte hamna där
+  const otherEquip = [...(buildPlumbing(house).equipment ?? []), ...(buildElectrical(house).equipment ?? [])]
+    .filter((e) => e.floorId === L0.id)
   const uRoom = pickRoom(rooms[0], ['teknik', 'tvatt', 'kladkammare', 'forrad', 'hall', 'kok']) ?? rooms[0].slice().sort((a, b) => b.area - a.area)[0];
   if (!uRoom) return res;
   const spot0 = freeSpot(uRoom, obstacles, doorsOf(L0), 700);
-  const pu = placeEquip(house, 'aggregat', add(spot0.p, mul(spot0.inward, 330)), spot0.along, spot0.inward);
+  const pu = placeEquip(house, 'aggregat', add(spot0.p, mul(spot0.inward, 330)), spot0.along, spot0.inward, { floor: L0, w: 600, d: 600, avoid: otherEquip });
   const spot = { ...spot0, along: pu.along, inward: pu.front };
   const Up = pu.c;
   const eq: Equip[] = (res.equipment = []);
@@ -252,7 +255,12 @@ export function buildVentilation(house: House): LayerResult {
 
   // ---------- Uppvärmning ----------
   const hasVp = set.heat === 'luftvatten' || set.heat === 'bergvarme' || set.heat === 'fjarrvarme';
-  const pvp = placeEquip(house, 'varmepump', add(Up, mul(spot.along, 750)), spot.along, spot.inward);
+  const pvp = placeEquip(house, 'varmepump', add(Up, mul(spot.along, 750)), spot.along, spot.inward, {
+    floor: L0,
+    w: 600,
+    d: 650,
+    avoid: [{ key: 'aggregat', c: Up, along: spot.along, front: spot.inward, w: 600, d: 600 }, ...otherEquip],
+  });
   const vpAt = hasVp ? pvp.c : add(Up, mul(spot.along, 750));
   if (set.heat === 'luftvatten' || set.heat === 'bergvarme') {
     const vpName = set.heat === 'bergvarme' ? 'Bergvärmepump' : 'Värmepump – inomhusdel med varmvattenberedare';
@@ -318,7 +326,7 @@ export function buildVentilation(house: House): LayerResult {
             rooms[fi].slice().sort((a, b) => b.area - a.area)[0]);
       if (!room) return;
       const sp0 = freeSpot(room, obst, doorsOf(f), 700);
-      const pg = placeEquip(house, 'gvf:' + f.id, add(sp0.p, mul(sp0.inward, 90)), sp0.along, sp0.inward);
+      const pg = placeEquip(house, 'gvf:' + f.id, add(sp0.p, mul(sp0.inward, 90)), sp0.along, sp0.inward, { floor: f, w: 600, d: 150 });
       const sp = { along: pg.along, inward: pg.front };
       const M = pg.c;
       manifolds.set(fi, { p: M, along: sp.along, inward: sp.inward });

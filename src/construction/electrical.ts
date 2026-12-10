@@ -123,7 +123,12 @@ function context(house: House): Ctx | null {
   const cRoom = pickRoom(rooms[0], ['hall', 'teknik', 'tvatt', 'forrad', 'kladkammare', 'kok', 'vardagsrum', 'ovrigt']) ?? rooms[0][0];
   if (!cRoom) return null;
   const spot = freeSpot(cRoom, obstacles, doorsOf(L0), 450);
-  const pc = placeEquip(house, 'elcentral', add(spot.p, mul(spot.inward, 60)), spot.along, spot.inward);
+  const pc = placeEquip(house, 'elcentral', add(spot.p, mul(spot.inward, 60)), spot.along, spot.inward, {
+    floor: L0,
+    w: 450,
+    d: 120,
+    avoid: (buildPlumbing(house).equipment ?? []).filter((e) => e.floorId === L0.id),
+  });
   return { floors, E, FH, rooms, Cp: pc.c, cTop: E(0) + 1600, centralAlong: pc.along, centralFront: pc.front, centralLocked: pc.locked, vaParts };
 }
 
