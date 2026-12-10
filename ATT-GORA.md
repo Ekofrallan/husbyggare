@@ -35,6 +35,5 @@ Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.
 Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
-- [ ] Vind eller övervåning under snedtak: knäväggar och takkupor.
 - [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
 - [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna.

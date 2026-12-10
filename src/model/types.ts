@@ -66,6 +66,8 @@ export interface Wall {
   concrete?: boolean;
   /** Egen färg/material på väggens sidor (vänster/höger sett från a mot b) i stället för rummets väggfärg */
   paint?: { left?: string; right?: string };
+  /** Takkupa (på en vindsvåning): en högre del av en knävägg på takfotssidan blir takkupans framsida. Standard sadeltak. */
+  dormer?: 'sadel' | 'pulpet';
 }
 
 /** Tjocklek för en betonginnervägg */
@@ -340,6 +342,11 @@ export interface Floor {
    * planlösning). Varje zon blir ett eget "rum" med egen typ, area och golv, men det blir ingen vägg.
    */
   zones?: ZoneLine[];
+  /**
+   * Vindsvåning under snedtak: knäväggarnas höjd (mm). Taket vilar då på de låga ytterväggarna och
+   * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
+   */
+  knee?: number;
 }
 
 /** En zongräns – ändarna sitter mot väggar (eller mot en annan zongräns) */

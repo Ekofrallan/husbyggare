@@ -149,7 +149,7 @@ export function clipToConvex(subject: Point[], clip: Point[]): Point[] {
 }
 
 /** Den del av polygonen som ligger på vänster sida (sign = 1) eller höger sida (sign = -1) om linjen a→b */
-function halfPlane(poly: Point[], a: Point, b: Point, sign: number): Point[] {
+export function halfPlane(poly: Point[], a: Point, b: Point, sign: number): Point[] {
   const side = (p: Point) => sign * cross(sub(b, a), sub(p, a));
   const out: Point[] = [];
   poly.forEach((p, j) => {

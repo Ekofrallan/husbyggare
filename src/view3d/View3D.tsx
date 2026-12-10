@@ -11,12 +11,13 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { JOIST, roomTypeInfo } from '../model/defaults';
 import { floorAbove, floorBelow, floorElevations, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { detectRooms, roomAt, type Room } from '../model/rooms';
-import type { Floor, Point } from '../model/types';
+import type { Floor, Point, Wall } from '../model/types';
 import { isConcrete, isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
-import { extendedWallTop, roofModel, type RoofPoly } from '../model/roof';
+import { extendedWallTop, kneeOf, roofModel, roofZAt, type RoofPoly } from '../model/roof';
+import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
@@ -442,11 +443,26 @@ function FloorGroup({
     // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
     const rm = roofModel(house);
     const fe = floorElevations(house).get(floor.id) ?? 0;
-    const walls = buildWalls(withStairOpenings(house, floor), cut, (w) =>
-      Math.max(
-        fillJoist && under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0,
-        isOuterKind(w.kind) ? extendedWallTop(rm, floor.id, w.a, w.b, fe + w.height) : 0,
-      ),
+    // Vindsvåning: väggarna slutar under snedtaket (innerväggar mot innertaket, ytterväggar mot taket)
+    const clip =
+      rm && kneeOf(floor)
+        ? (w: Wall, s: number) => {
+            const d = wallDir(w);
+            const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
+            const z = isOuterKind(w.kind) ? roofZAt(rm, p, fe + 100) : ceilingAt(rm, floor, fe, p);
+            // Ytterväggar slutar en bit under takytan så att de inte flimrar igenom den
+            return z === null ? null : z - fe - (isOuterKind(w.kind) ? 40 : 0);
+          }
+        : null;
+    const walls = buildWalls(
+      withStairOpenings(house, floor),
+      cut,
+      (w) =>
+        Math.max(
+          fillJoist && under({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }) ? JOIST : 0,
+          isOuterKind(w.kind) ? extendedWallTop(rm, floor.id, w.a, w.b, fe + w.height) : 0,
+        ),
+      clip,
     );
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
     // Räcken runt öppna schakt längs höga fönster från våningen under
@@ -995,6 +1011,9 @@ function Chimneys({ house, visible, active, cut, roofShown }: { house: House; vi
 }
 
 /** Tak från takmotorn: takytor och gavlar som egna geometrier, UV i meter */
+/** Takkupornas väggar inifrån (som innerväggarna) */
+const dormerInsideMat = new THREE.MeshStandardMaterial({ color: '#f3f1ec', roughness: 0.95, side: THREE.DoubleSide });
+
 function RoofMesh({ polys, roofMat, wallMat }: { polys: RoofPoly[]; roofMat: THREE.Material; wallMat: THREE.Material }) {
   const geos = useMemo(() => {
     const make = (kind: RoofPoly['kind']) => {
@@ -1022,16 +1041,29 @@ function RoofMesh({ polys, roofMat, wallMat }: { polys: RoofPoly[]; roofMat: THR
       g.computeVertexNormals();
       return g;
     };
-    return { roof: make('roof'), wall: make('wall') };
+    // Takkupornas väggar får en vit insida en bit innanför fasaden
+    const pos: number[] = [];
+    for (const p of polys) {
+      if (!p.inside) continue;
+      const off = (q: { x: number; y: number; z: number }) => new THREE.Vector3((q.x + p.inside!.x * 30) * MM, q.z * MM, (q.y + p.inside!.y * 30) * MM);
+      const V = p.pts.map(off);
+      for (let i = 1; i + 1 < V.length; i++) for (const P of [V[0], V[i], V[i + 1]]) pos.push(P.x, P.y, P.z);
+    }
+    const inner = new THREE.BufferGeometry();
+    inner.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    inner.computeVertexNormals();
+    return { roof: make('roof'), wall: make('wall'), inner };
   }, [polys]);
   useEffect(() => () => {
     geos.roof.dispose();
     geos.wall.dispose();
+    geos.inner.dispose();
   }, [geos]);
   return (
     <group>
       <mesh geometry={geos.roof} material={roofMat} castShadow receiveShadow />
       <mesh geometry={geos.wall} material={wallMat} castShadow receiveShadow />
+      <mesh geometry={geos.inner} material={dormerInsideMat} receiveShadow />
     </group>
   );
 }

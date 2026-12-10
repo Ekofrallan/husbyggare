@@ -2,9 +2,9 @@
 // överlappar där de möts (L = 2, U = 3, O = 4). Varje flygel får eget tak; där taken
 // skär varandra bildas kilrännor precis som på ett riktigt hus.
 import { floorElevations, floorHeight, sortedFloors } from './levels';
-import { pointInPolygon } from './geometry';
+import { halfPlane, pointInPolygon, polygonArea } from './geometry';
 import { buildingFootprint } from './rooms';
-import type { House, Point, RoofSettings, RoofType, TrussType } from './types';
+import type { Floor, House, Point, RoofSettings, RoofType, TrussType } from './types';
 import { isOuterKind } from './types';
 
 export const ROOF_TYPES: { id: RoofType; label: string; pitch: number }[] = [
@@ -81,6 +81,19 @@ export interface Wing {
   shift?: number;
   /** Den flyttning användaren valt (även om den inte gick att använda) */
   shiftWanted?: number;
+  /** Vindsvåning med knäväggar: innertakets högsta höjd (mm, absolut) – snedtak upp dit, sedan plant */
+  collar?: number;
+}
+
+/** Vindsvåning: knäväggarnas höjd (mm), annars null */
+export const kneeOf = (f: Floor) => (f.knee && f.knee > 0 ? f.knee : null);
+
+/** En takkupa på en vindsvåning (för panelen) */
+export interface DormerInfo {
+  wallId: string;
+  floorId: string;
+  /** Varför den inte kunde byggas (null = byggd) */
+  problem: string | null;
 }
 
 /** Varför en flyttad nock inte kan användas för takstolstypen (null = det går) */
@@ -172,6 +185,8 @@ export interface RoofPoly {
   along: Point;
   /** Flygeln ytan hör till */
   wing?: Wing;
+  /** Takkupans väggar: riktningen in mot rummet – där får väggen en vit insida */
+  inside?: Point;
 }
 
 export interface RoofModel {
@@ -183,6 +198,8 @@ export interface RoofModel {
   ridge: number;
   /** Huset har sneda väggar – taket förenklat till en rektangel */
   simplified: boolean;
+  /** Takkupor på vindsvåningar */
+  dormers: DormerInfo[];
 }
 
 const EPS = 1;
@@ -313,6 +330,7 @@ export function roofModel(house: House): RoofModel | null {
   const prints = floors.map((f) => buildingFootprint(f));
   const wings: Wing[] = [];
   const polys: RoofPoly[] = [];
+  const dormers: DormerInfo[] = [];
   let simplified = false;
   const per = floors.map((f, i) => {
     if (!prints[i].outer.length) return null;
@@ -324,7 +342,8 @@ export function roofModel(house: House): RoofModel | null {
       return null;
     }
     simplified ||= r.simplified;
-    const eave = (elev.get(f.id) ?? 0) + floorHeight(f);
+    // Vindsvåning: taket vilar på knäväggarna
+    const eave = (elev.get(f.id) ?? 0) + (kneeOf(f) ?? floorHeight(f));
     const base: Wing[] = r.rects.map((rect) => ({
       rect,
       alongX: rect.maxX - rect.minX >= rect.maxY - rect.minY,
@@ -427,7 +446,7 @@ export function roofModel(house: House): RoofModel | null {
 
   per.forEach((p) => {
     if (!p) return;
-    const { i, higher, eave, base } = p;
+    const { f, i, higher, eave, base } = p;
     // Delar som ligger an mot en vägg på våningen ovanför ska aldrig luta in mot den fasaden
     if (higher.length && s.type !== 'platt') {
       const upperElev = elev.get(floors[i + 1].id) ?? eave;
@@ -451,7 +470,10 @@ export function roofModel(house: House): RoofModel | null {
           w.lean = sd.sign;
           const W = sd.horiz ? ly : lx;
           // Högsidan hamnar högst ca 800 mm över golvet ovanför – under fönsterbröstningen
-          const maxPitch = (Math.atan(Math.max(0, upperElev + 800 - eave) / W) * 180) / Math.PI;
+          // Är våningen ovanför en vindsvåning ska taket också hamna under dess takutsprång
+          const uk = kneeOf(floors[i + 1]);
+          const limit = uk ? Math.min(upperElev + 800, upperElev + uk - s.overhang * Math.tan((s.pitch * Math.PI) / 180) - 150) : upperElev + 800;
+          const maxPitch = (Math.atan(Math.max(0, limit - eave) / W) * 180) / Math.PI;
           w.pitch = Math.max(5, Math.min(s.pitch, Math.floor(maxPitch)));
         }
         // En ände som går mot fasaden får varken utsprång, gavel eller valm
@@ -471,12 +493,19 @@ export function roofModel(house: House): RoofModel | null {
       w.shift = Math.max(-max, Math.min(max, w.shiftWanted));
     }
     wings.push(...ws);
-    polys.push(...ws.flatMap((w) => wingPolys(w, eave, s).map((p) => ({ ...p, wing: w }))));
+    const knee = kneeOf(f);
+    for (const w of ws) {
+      const wp = wingPolys(w, eave, s).map((p) => ({ ...p, wing: w }));
+      if (knee && !w.lean) {
+        w.collar = (elev.get(f.id) ?? 0) + floorHeight(f);
+        polys.push(...kneeRoof(w, wp, f, eave, knee, s, dormers));
+      } else polys.push(...wp);
+    }
   });
   if (!wings.length) return null;
   const eave = Math.max(...wings.map((w) => w.eave));
   const ridge = Math.max(eave, ...polys.flatMap((p) => p.pts.map((q) => q.z)));
-  return { settings: s, wings, eave, polys, ridge, simplified };
+  return { settings: s, wings, eave, polys, ridge, simplified, dormers };
 }
 
 /**
@@ -621,6 +650,163 @@ function wingPolys(w: Wing, H: number, s: RoofSettings): RoofPoly[] {
       ];
     }
   }
+}
+
+/** Höjden i punkten p på planet genom polygonens tre första hörn */
+function planeAt(pts: P3[], p: Point): number {
+  const [a, b, c] = pts;
+  const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+  const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+  const nx = uy * vz - uz * vy;
+  const ny = uz * vx - ux * vz;
+  const nz = ux * vy - uy * vx;
+  return Math.abs(nz) < 1e-9 ? a.z : a.z - (nx * (p.x - a.x) + ny * (p.y - a.y)) / nz;
+}
+
+/** En plan takyta minus ett konvext hål (i planen): bitarna som blir kvar, med höjden från ytans plan */
+function cutHole(poly: RoofPoly, hole: Point[]): RoofPoly[] {
+  const flat = poly.pts.map((q) => ({ x: q.x, y: q.y }));
+  const h = polygonArea(hole) > 0 ? hole : hole.slice().reverse();
+  const out: RoofPoly[] = [];
+  let rest = flat;
+  for (let i = 0; i < h.length && rest.length >= 3; i++) {
+    const a = h[i];
+    const b = h[(i + 1) % h.length];
+    const piece = halfPlane(rest, a, b, -1);
+    if (piece.length >= 3 && Math.abs(polygonArea(piece)) > 100) {
+      // Bitarna görs några mm större så att de överlappar – annars kan en tunn spricka synas mellan dem
+      const cx = piece.reduce((s, p) => s + p.x, 0) / piece.length;
+      const cy = piece.reduce((s, p) => s + p.y, 0) / piece.length;
+      const grown = piece.map((p) => {
+        const l = Math.hypot(p.x - cx, p.y - cy) || 1;
+        return { x: p.x + ((p.x - cx) / l) * 4, y: p.y + ((p.y - cy) / l) * 4 };
+      });
+      out.push({ ...poly, pts: grown.map((p) => ({ ...p, z: planeAt(poly.pts, p) })) });
+    }
+    rest = halfPlane(rest, a, b, 1);
+  }
+  // Det som blev kvar är den del som ligger i hålet – är den tom träffade hålet inte ytan
+  if (rest.length < 3 || Math.abs(polygonArea(rest)) < 100) return [poly];
+  return out;
+}
+
+/** Klipp en (vertikal) polygon så att bara delen ovanför höjden z blir kvar */
+function clipAboveZ(pts: P3[], z: number): P3[] {
+  const out: P3[] = [];
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    if (p.z >= z) out.push(p);
+    if (p.z >= z !== q.z >= z) {
+      const t = (z - p.z) / (q.z - p.z);
+      out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z });
+    }
+  });
+  return out.length >= 3 ? out : [];
+}
+
+/**
+ * Tak över en vindsvåning med knäväggar. Gavelspetsarna börjar ovanför gavelväggarna (som kan vara
+ * högre än knäväggarna, t.ex. för fönster i gaveln). En ytterväggsbit på takfotssidan som är högre än
+ * knäväggarna blir framsidan på en takkupa: kupan får eget tak (sadel eller pulpet) och väggar på sidorna,
+ * och huvudtaket får ett hål där.
+ */
+function kneeRoof(w: Wing, wp: RoofPoly[], f: Floor, H: number, knee: number, s: RoofSettings, dormers: DormerInfo[]): RoofPoly[] {
+  const { a, c, L, W, P } = wingFrame(w);
+  const r = w.rect;
+  const cx = (r.minX + r.maxX) / 2;
+  const cy = (r.minY + r.maxY) / 2;
+  const toAl = (p: Point) => (p.x - cx) * a.x + (p.y - cy) * a.y;
+  const toAc = (p: Point) => (p.x - cx) * c.x + (p.y - cy) * c.y;
+  const L2 = L / 2;
+  const half = W / 2;
+  const floorZ = H - knee;
+  const outer = f.walls.filter((x) => isOuterKind(x.kind));
+  let polys = wp;
+
+  // Gavlar: spetsen börjar ovanför den högsta gavelväggen
+  for (const end of [-1, 1]) {
+    const gw = outer.filter((x) => Math.abs(toAl(x.a) - end * L2) < 400 && Math.abs(toAl(x.b) - end * L2) < 400);
+    const top = Math.max(0, ...gw.map((x) => x.height));
+    if (top <= knee + 1) continue;
+    polys = polys.flatMap((p) => {
+      if (p.kind !== 'wall' || !p.pts.every((q) => Math.abs(toAl(q) - end * L2) < 5)) return [p];
+      const pts = clipAboveZ(p.pts, floorZ + top);
+      return pts.length ? [{ ...p, pts }] : [];
+    });
+  }
+
+  if (s.type === 'platt' || w.shift) return polys;
+  const t = Math.tan(((w.pitch ?? s.pitch) * Math.PI) / 180);
+  const o = s.overhang;
+  const top = s.type === 'pulpet' ? H + W * t : H + half * t;
+  const lowSide = s.type === 'pulpet' ? -(s.flip ? -1 : 1) : 0;
+  const OD = 200; // kupans takutsprång
+  const add: RoofPoly[] = [];
+  for (const x of outer) {
+    if (x.height <= knee + 100) continue;
+    const u = { x: x.b.x - x.a.x, y: x.b.y - x.a.y };
+    const len = Math.hypot(u.x, u.y);
+    if (len < 400 || Math.abs((u.x * a.x + u.y * a.y) / len) < 0.99) continue; // inte längs takfoten
+    const acm = (toAc(x.a) + toAc(x.b)) / 2;
+    if (Math.abs(Math.abs(acm) - half) > 400) continue;
+    const sg = acm > 0 ? 1 : -1;
+    const a0 = Math.max(-L2, Math.min(toAl(x.a), toAl(x.b)));
+    const a1 = Math.min(L2, Math.max(toAl(x.a), toAl(x.b)));
+    if (a1 - a0 < 400) continue;
+    const info: DormerInfo = { wallId: x.id, floorId: f.id, problem: null };
+    dormers.push(info);
+    if (lowSide && sg !== lowSide) {
+      info.problem = 'Takkupor går bara på pulpettakets låga sida.';
+      continue;
+    }
+    const Hf = floorZ + x.height;
+    const Wd = a1 - a0;
+    const am = (a0 + a1) / 2;
+    // Punkt i kupans system: al längs väggen, d = avstånd in under taket från fasaden
+    const Q = (al: number, d: number, z: number) => P(al, sg * (half - d), z);
+    const kind = x.dormer ?? 'sadel';
+    if (kind === 'pulpet') {
+      const tp = Math.tan((10 * Math.PI) / 180);
+      if (t <= tp + 0.05) {
+        info.problem = 'Taket är för flackt för en takkupa.';
+        continue;
+      }
+      const d3 = (Hf - H) / (t - tp);
+      if (H + d3 * t > top - 150) {
+        info.problem = 'Takkupan är för hög – den når ända upp till nocken. Sänk väggen.';
+        continue;
+      }
+      const z3 = H + d3 * t;
+      const hole = [Q(a0, -o - 50, 0), Q(a1, -o - 50, 0), Q(a1, d3, 0), Q(a0, d3, 0)];
+      polys = polys.flatMap((p) => (p.kind === 'roof' ? cutHole(p, hole) : [p]));
+      const zo = Hf - OD * tp;
+      add.push({ kind: 'roof', along: a, wing: w, pts: [Q(a0 - OD, -OD, zo), Q(a1 + OD, -OD, zo), Q(a1 + OD, d3, z3), Q(a0 - OD, d3, z3)] });
+      for (const al of [a0, a1]) add.push({ kind: 'wall', along: a, wing: w, inside: al === a0 ? a : { x: -a.x, y: -a.y }, pts: [Q(al, 0, H), Q(al, 0, Hf), Q(al, d3, z3)] });
+      continue;
+    }
+    const tpd = t; // kupans sadeltak har samma lutning som huvudtaket
+    const Hr = Hf + (Wd / 2) * tpd;
+    const d1 = (Hf - H) / t;
+    const d2 = (Hr - H) / t;
+    if (H + d2 * t > top - 150) {
+      info.problem = 'Takkupan är för bred eller hög – dess nock når över husets nock. Gör den smalare eller lägre.';
+      continue;
+    }
+    const zo = Hf - OD * tpd;
+    const dO = (zo - H) / t; // där kupans takfot (med utsprång) möter huvudtaket
+    const hole = [Q(a0, -o - 50, 0), Q(a1, -o - 50, 0), Q(a1, d1, 0), Q(am, d2, 0), Q(a0, d1, 0)];
+    polys = polys.flatMap((p) => (p.kind === 'roof' ? cutHole(p, hole) : [p]));
+    add.push(
+      { kind: 'roof', along: { x: c.x * sg, y: c.y * sg }, wing: w, pts: [Q(a0 - OD, -OD, zo), Q(am, -OD, Hr), Q(am, d2, Hr), Q(a0 - OD, dO, zo)] },
+      { kind: 'roof', along: { x: c.x * sg, y: c.y * sg }, wing: w, pts: [Q(am, -OD, Hr), Q(a1 + OD, -OD, zo), Q(a1 + OD, dO, zo), Q(am, d2, Hr)] },
+      // Gavelspetsen över framsidan
+      { kind: 'wall', along: a, wing: w, inside: { x: -c.x * sg, y: -c.y * sg }, pts: [Q(a0, 0, Hf), Q(a1, 0, Hf), Q(am, 0, Hr)] },
+      // Sidorna: från huvudtaket upp till kupans takfot
+      { kind: 'wall', along: a, wing: w, inside: a, pts: [Q(a0, 0, H), Q(a0, 0, Hf), Q(a0, d1, Hf)] },
+      { kind: 'wall', along: a, wing: w, inside: { x: -a.x, y: -a.y }, pts: [Q(a1, 0, H), Q(a1, 0, Hf), Q(a1, d1, Hf)] },
+    );
+  }
+  return [...polys, ...add];
 }
 
 /** Ytan av en plan polygon i 3D (mm²) */

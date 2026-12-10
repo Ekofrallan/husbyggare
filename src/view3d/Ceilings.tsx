@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { buildRoofLayer } from '../construction/roofLayer';
-import { ceilingZ, wallInfills, type WallInfill } from '../model/ceiling';
+import { ceilingPieces, ceilingZ, wallInfills, type WallInfill } from '../model/ceiling';
 import { clipToConvex, polygonArea } from '../model/geometry';
 import { floorElevations } from '../model/levels';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
@@ -56,7 +56,8 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
             const part = clipToConvex(p2, [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }]);
             if (part.length >= 3) regions.push(part);
           }
-          for (const region of regions)
+          for (const region0 of regions)
+          for (const region of ceilingPieces(model, poly, region0))
           for (const t of tris) {
             const piece = clipToConvex(t, region);
             if (piece.length < 3) continue;

@@ -2,6 +2,8 @@ import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
 import type { EquipPlace } from '../model/types';
 import { carCheck } from '../model/cars';
+import { addDormer, DEFAULT_KNEE, dormerFront, gableTest, setKnee } from '../model/dormer';
+import { kneeOf, roofModel } from '../model/roof';
 import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
 import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
@@ -29,7 +31,7 @@ import {
 } from '../model/ops';
 import { detectRooms, isFloorRoom, roomAt, type Room } from '../model/rooms';
 import type { Floor, Foundation, FoundationKind, Opening, RoomType, Stair, StairBuild, StairShape, Wall, WallKind } from '../model/types';
-import { CONCRETE_WALL, isConcrete } from '../model/types';
+import { CONCRETE_WALL, isConcrete, isOuterKind } from '../model/types';
 import { deleteFoundation, FOUNDATION_KINDS, foundationInfo, foundationSize, plintPoints, updateFoundation } from '../model/foundations';
 import { activeFloor, useStore, type PanelTab } from '../store';
 import { deleteZone } from '../model/zones';
@@ -724,6 +726,7 @@ function WallProps({ w }: { w: Wall }) {
         min={500}
         onCommit={(v) => apply((f) => updateWall(f, w.id, { height: v }))}
       />
+      <DormerSection w={w} />
       {w.kind === 'racke' ? (
         <p className="note">Ett räcke bär aldrig något – det räknas inte som stöd för bjälklag, takstolar eller nockbalk och byggs inte upp till taket.</p>
       ) : (
@@ -1393,13 +1396,24 @@ function FloorSection({ floor }: { floor: Floor }) {
         value={floor.name}
         onCommit={(name) => applyHouse((h) => ({ ...h, floors: h.floors.map((f) => (f.id === floor.id ? { ...f, name } : f)) }))}
       />
-      <NumberField
-        label="Vägghöjd (alla väggar på våningen)"
-        value={floorHeight(floor)}
-        unit="mm"
-        min={1000}
-        onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => (w.kind === 'racke' ? w : { ...w, height: v })) }))}
-      />
+      {kneeOf(floor) ? (
+        <NumberField
+          label="Innerväggarnas höjd (där innertaket blir plant)"
+          value={floorHeight(floor)}
+          unit="mm"
+          min={1000}
+          onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => (w.kind === 'racke' || isOuterKind(w.kind) ? w : { ...w, height: v })) }))}
+        />
+      ) : (
+        <NumberField
+          label="Vägghöjd (alla väggar på våningen)"
+          value={floorHeight(floor)}
+          unit="mm"
+          min={1000}
+          onCommit={(v) => apply((f) => ({ ...f, walls: f.walls.map((w) => (w.kind === 'racke' ? w : { ...w, height: v })) }))}
+        />
+      )}
+      <KneeSection floor={floor} />
       <dl className="facts">
         <dt>Golvnivå</dt>
         <dd>{lvl(elev)}</dd>
@@ -1415,6 +1429,108 @@ function FloorSection({ floor }: { floor: Floor }) {
         >
           Ta bort {floor.name.toLowerCase()}
         </button>
+      )}
+    </>
+  );
+}
+
+/** Vindsvåning under snedtak: knäväggar (bara på översta våningen, där taket sitter) */
+function KneeSection({ floor }: { floor: Floor }) {
+  const house = useStore((s) => s.house);
+  const { apply } = useStore.getState();
+  if (floor.level < 0 || floorAbove(house, floor)) return null;
+  const knee = kneeOf(floor);
+  const pitch = house.roof?.pitch ?? 27;
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!knee}
+          onChange={(e) => {
+            const gable = gableTest(roofModel(house), floorElevations(house).get(floor.id) ?? 0);
+            apply((f) => setKnee(f, e.target.checked ? DEFAULT_KNEE : null, gable));
+          }}
+        />{' '}
+        Vindsvåning under
+        snedtak (knäväggar)
+      </label>
+      {knee && (
+        <>
+          <NumberField label="Knäväggarnas höjd" value={knee} unit="mm" min={300} onCommit={(v) => apply((f) => setKnee(f, Math.max(300, v)))} />
+          <p className="note">
+            Taket vilar på de låga ytterväggarna (knäväggarna). Innertaket följer snedtaket upp till innerväggarnas höjd och är plant
+            därovanför. Vill du ha fönster i en gavel kan du göra gavelväggen högre. En takkupa lägger du till genom att markera en
+            knävägg på långsidan.
+          </p>
+          {pitch < 35 && (
+            <p className="note">
+              Taket lutar {pitch}°. En vindsvåning blir rymligare med brantare tak, ca 38–45° (ändra under fliken Tak).
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Takkupa på en knävägg (vindsvåning) */
+function DormerSection({ w }: { w: Wall }) {
+  const house = useStore((s) => s.house);
+  const floor = useStore((s) => activeFloor(s));
+  const { apply, setSelection } = useStore.getState();
+  const knee = kneeOf(floor);
+  const info = useMemo(() => roofModel(house)?.dormers.find((d) => d.wallId === w.id), [house, w.id]);
+  if (!knee || !isOuterKind(w.kind)) return null;
+  const isDormer = w.height > knee + 100;
+  return (
+    <>
+      <h3>Takkupa</h3>
+      {isDormer ? (
+        <>
+          {info ? (
+            info.problem ? (
+              <p className="warn">{info.problem}</p>
+            ) : (
+              <p className="note">
+                Väggen är högre än knäväggarna och blir framsidan på en takkupa. Ändra väggens höjd för att göra kupan högre eller lägre,
+                och sätt ett fönster i den.
+              </p>
+            )
+          ) : (
+            <p className="note">Väggen är högre än knäväggarna. På en gavel blir det plats för fönster; på långsidan blir den en takkupa.</p>
+          )}
+          {info && (
+            <label className="field">
+              <span>Kupans tak</span>
+              <select value={w.dormer ?? 'sadel'} onChange={(e) => apply((f) => updateWall(f, w.id, { dormer: e.target.value as 'sadel' | 'pulpet' }))}>
+                <option value="sadel">Sadeltak</option>
+                <option value="pulpet">Pulpettak</option>
+              </select>
+            </label>
+          )}
+          <button onClick={() => apply((f) => updateWall(f, w.id, { height: knee }))}>Ta bort takkupan (sänk väggen)</button>
+        </>
+      ) : (
+        <>
+          <p className="note">Lägg en takkupa mitt på väggen. Väggen delas och mittbiten höjs till {dormerFront(knee)} mm så att ett fönster får plats.</p>
+          <button
+            onClick={() => {
+              let id: string | null = null;
+              const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+              apply((f) => {
+                const r = addDormer(f, w.id, Math.min(2400, Math.max(1200, L - 1200)), dormerFront(knee));
+                if (!r) return f;
+                id = r.id;
+                return r.floor;
+              });
+              if (id) setSelection({ kind: 'wall', id });
+              else alert('Det gick inte att dela väggen där – flytta fönstret eller dörren i mitten av väggen först.');
+            }}
+          >
+            ＋ Lägg till takkupa
+          </button>
+        </>
       )}
     </>
   );

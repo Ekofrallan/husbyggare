@@ -46,6 +46,13 @@ export interface Box {
 
 const toWorld = (p: Point, h: number): [number, number, number] => [p.x * MM, h * MM, p.y * MM];
 
+/**
+ * Högsta höjd (mm från golvet) för en vägg vid avståndet s från a – under ett snedtak på en vindsvåning.
+ * null = ingen gräns. Sätts av buildWalls medan väggarna byggs.
+ */
+type ClipTop = (w: Wall, s: number) => number | null;
+let clipTop: ClipTop | null = null;
+
 /** Låda i väggens lokala system: s = avstånd längs väggen från a, h = höjd (mm) */
 function wallBox(
   w: Wall,
@@ -58,6 +65,23 @@ function wallBox(
   extra: Partial<Box>,
 ): Box | null {
   if (s1 - s0 < 1 || h1 - h0 < 1) return null;
+  if (clipTop) {
+    // Under snedtaket: väggbiten följer taket i överkant
+    const n = Math.max(1, Math.ceil((s1 - s0) / 150));
+    const tops: [number, number][] = [];
+    let cut = false;
+    for (let i = 0; i <= n; i++) {
+      const s = s0 + ((s1 - s0) * i) / n;
+      const t = clipTop(w, s);
+      const h = t === null ? h1 : Math.max(h0, Math.min(h1, t));
+      if (h < h1 - 1) cut = true;
+      tops.push([s, h]);
+    }
+    if (cut) {
+      if (tops.every(([, h]) => h <= h0 + 1)) return null;
+      return wallFace(w, key, [[s0, h0], [s1, h0], ...tops.reverse()], depth, extra);
+    }
+  }
   const u = wallDir(w);
   const c = add(w.a, mul(u, (s0 + s1) / 2));
   return {
@@ -84,7 +108,16 @@ function wallFace(w: Wall, key: string, pts: [number, number][], depth: number, 
  * Väggar som lådor, uppdelade runt dörrar och fönster.
  * @param cut  Om satt: väggarna skärs av på denna höjd (mm), som "väggar nere" i Sims.
  */
-export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0): Box[] {
+export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0, clip: ClipTop | null = null): Box[] {
+  clipTop = clip;
+  try {
+    return buildWalls0(floor, cut, extraTop);
+  } finally {
+    clipTop = null;
+  }
+}
+
+function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | ((w: Wall) => number)): Box[] {
   const boxes: Box[] = [];
   const miters = obliqueCorners(floor);
   for (const w of floor.walls) {

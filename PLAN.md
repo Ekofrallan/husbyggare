@@ -350,3 +350,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 ### Teknik på en annan våning (2026-12-10)
 - Fördelarskåp, varmvattenberedare, elcentral, ventilationsaggregat och värmepump har ett val **Våning** i panelen. Delen flyttas till en ledig plats mot en vägg på den våningen, helst i ett teknik-, tvätt- eller förrådsrum, fri från dörrar, möbler och annan teknik (`freePlaceOn`). Beredaren följer med fördelarskåpet och värmepumpen med aggregatet om de inte är flyttade själva. Våningen sparas i `house.equipment[nyckel].floorId`.
 - Rör, kablar och kanaler dras från den våningen: längs delens våning till ett schakt och upp (i taket) eller ner (i bjälklaget) till de andra våningarna. Matarkabeln, servisledningen, rören till utedelen och golvvärmens matning går upp eller ner vid tekniken. Golvvärmefördelaren på en våning ställer sig undan teknik som flyttats dit.
+
+### Knäväggar och takkupor (2026-12-10)
+- Översta våningen kan bli en **vindsvåning under snedtak** (bocken i fliken Våning). Långsidornas ytterväggar blir knäväggar (standard 1,2 m, går att ändra), gavlarna behåller sin höjd. Taket sätts på knäväggarna (`floor.knee`), innertaket följer snedtaket upp till ett plant tak i våningens höjd (`ceilingPieces`) och väggarna klipps mot taket i 3D. Våningshöjden gäller då innerväggarna.
+- **Takkupa:** markera en knävägg och tryck "＋ Lägg till takkupa". Väggen bryts och mittbiten höjs (`wall.dormer`). Kupan får sadeltak (samma lutning som huset) eller pulpettak, egen gavel och sidor, hål i huvudtaket och vit insida. Fönster sätts i kupans vägg som vanligt. Varning om kupan blir för bred/hög för taket eller pulpettaket för flackt.
+- Ett pulpettak på våningen under (t.ex. garage) hamnar under vindsvåningens takfot.

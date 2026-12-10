@@ -6,7 +6,7 @@
 // - snett (limträ- eller stålbalk, öppet till nock): följer taket hela vägen upp
 // Där innertaket ligger högre än väggarna byggs väggarna upp till det (gavelspetsar inifrån,
 // innerväggar upp till snedtaket).
-import { pointInPolygon } from './geometry';
+import { halfPlane, pointInPolygon } from './geometry';
 import { floorAbove, floorElevations, sortedFloors } from './levels';
 import { buildingFootprint, detectRooms } from './rooms';
 import { isBeamTruss, roofModel, type RoofModel, type RoofPoly, type Wing } from './roof';
@@ -16,11 +16,13 @@ import { wallDir } from './ops';
 import { outwardNormal } from './wallgeom';
 import { shiftedWall } from './wallshift';
 
-export type CeilingMode = 'plant' | 'halv' | 'snett';
+export type CeilingMode = 'plant' | 'halv' | 'snett' | 'vind';
 
 /** Vilket innertak en flygel har */
 export function ceilingMode(model: RoofModel, w: Wing): CeilingMode {
   const s = model.settings;
+  // Vindsvåning: snedtak från knäväggarna upp till innerväggarnas höjd, sedan plant
+  if (w.collar !== undefined && s.type !== 'platt') return 'vind';
   if (w.lean || s.type === 'pulpet' || s.type === 'platt') return 'plant';
   if (s.truss === 'sax') return 'halv';
   if (isBeamTruss(s.truss)) return 'snett';
@@ -48,7 +50,32 @@ export function ceilingZ(model: RoofModel, poly: RoofPoly, p: Point): number | n
   const mode = ceilingMode(model, w);
   if (mode === 'plant') return w.eave;
   if (mode === 'halv') return w.eave + Math.max(0, z - w.eave) / 2;
+  // Vindsvåningen: snedtaket 80 mm under takytan så att kanten mot det plana taket inte lyser igenom
+  if (mode === 'vind') return Math.min(z - 80, w.collar ?? Infinity);
   return z - 15;
+}
+
+/**
+ * Innertaket under en takyta är plant i varje bit som returneras: på en vindsvåning delas ytan där
+ * snedtaket når den plana delen (hanbjälkshöjden), annars är det en enda bit.
+ */
+export function ceilingPieces(model: RoofModel, poly: RoofPoly, region: Point[]): Point[][] {
+  const w = poly.wing;
+  if (!w || ceilingMode(model, w) !== 'vind' || w.collar === undefined) return [region];
+  const zc = w.collar + 80;
+  const o = region[0];
+  const z0 = planeZ(poly, o);
+  const zx = planeZ(poly, { x: o.x + 1000, y: o.y });
+  const zy = planeZ(poly, { x: o.x, y: o.y + 1000 });
+  if (z0 === null || zx === null || zy === null) return [region];
+  const g = { x: (zx - z0) / 1000, y: (zy - z0) / 1000 };
+  const gg = g.x * g.x + g.y * g.y;
+  if (gg < 1e-9) return [region];
+  // En punkt på linjen där taket når hanbjälkshöjden, och linjens riktning
+  const k = (zc - z0) / gg;
+  const p = { x: o.x + g.x * k, y: o.y + g.y * k };
+  const q = { x: p.x - g.y, y: p.y + g.x };
+  return [halfPlane(region, p, q, 1), halfPlane(region, p, q, -1)].filter((x) => x.length >= 3);
 }
 
 /** Gäller takytan för våningen f vid punkten p? (taket sitter på våningen, eller är förlängt ut över den) */
