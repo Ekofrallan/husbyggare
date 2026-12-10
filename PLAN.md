@@ -355,3 +355,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Översta våningen kan bli en **vindsvåning under snedtak** (bocken i fliken Våning). Långsidornas ytterväggar blir knäväggar (standard 1,2 m, går att ändra), gavlarna behåller sin höjd. Taket sätts på knäväggarna (`floor.knee`), innertaket följer snedtaket upp till ett plant tak i våningens höjd (`ceilingPieces`) och väggarna klipps mot taket i 3D. Våningshöjden gäller då innerväggarna.
 - **Takkupa:** markera en knävägg och tryck "＋ Lägg till takkupa". Väggen bryts och mittbiten höjs (`wall.dormer`). Kupan får sadeltak (samma lutning som huset) eller pulpettak, egen gavel och sidor, hål i huvudtaket och vit insida. Fönster sätts i kupans vägg som vanligt. Varning om kupan blir för bred/hög för taket eller pulpettaket för flackt.
 - Ett pulpettak på våningen under (t.ex. garage) hamnar under vindsvåningens takfot.
+
+### Bättre grafik steg 1 – fel som syns (2026-12-10)
+- Takbjälkar och nockbalk (limträ/stål med synliga balkar) låg i takets plan och lyste igenom pannorna som vita streck. Nu ligger de under råspont och läkt (70 mm), nockbalkens hörn sticker inte upp genom takfallen och bjälkändarna slutar innanför takkanten. Det sneda innertaket ligger på bjälkarnas överkant.
+- Ytterväggar på alla våningar slutar under takytan, räknat på väggens yttersida (t.ex. garagets vägg stack upp genom släptaket vid takfoten).
+- Vindsvåning: kanten mot det plana innertaket lyste igenom taket – snedtaket ligger nu 80 mm under takytan. Takkupans hål i taket har inga sprickor och kupans väggar har vit insida.
+- Garageporten är tät: springorna mellan sektionerna är spår, dagsljuset lyser inte igenom.
+- Väggens yta upp mot innertaket börjar en bit ner på väggen, så ingen ljus skarv syns vid väggens överkant.

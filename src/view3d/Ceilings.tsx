@@ -129,11 +129,13 @@ function Infill({ x, house, floor }: { x: WallInfill; house: House; floor: Floor
         for (let i = 0; i + 1 < x.profile.length; i++) {
           const a = x.profile[i];
           const b = x.profile[i + 1];
+          // Börjar 20 mm ner på väggen så att ingen ljus skarv syns mot väggens överkant
+          const z0 = x.bottom - 20;
           const quad = [
-            [a.s, x.bottom],
-            [b.s, x.bottom],
+            [a.s, z0],
+            [b.s, z0],
             [b.s, b.z],
-            [a.s, x.bottom],
+            [a.s, z0],
             [b.s, b.z],
             [a.s, a.z],
           ];

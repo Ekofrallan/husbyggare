@@ -443,17 +443,28 @@ function FloorGroup({
     // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
     const rm = roofModel(house);
     const fe = floorElevations(house).get(floor.id) ?? 0;
-    // Vindsvåning: väggarna slutar under snedtaket (innerväggar mot innertaket, ytterväggar mot taket)
-    const clip =
-      rm && kneeOf(floor)
-        ? (w: Wall, s: number) => {
-            const d = wallDir(w);
-            const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
-            const z = isOuterKind(w.kind) ? roofZAt(rm, p, fe + 100) : ceilingAt(rm, floor, fe, p);
-            // Ytterväggar slutar en bit under takytan så att de inte flimrar igenom den
-            return z === null ? null : z - fe - (isOuterKind(w.kind) ? 40 : 0);
+    // Väggarna slutar under taket: ytterväggar alltid mot takytan (räknat på väggens yttersida, där taket är lägst),
+    // på en vindsvåning även innerväggarna mot innertaket
+    const knee = kneeOf(floor);
+    const clip = rm
+      ? (w: Wall, s: number) => {
+          const d = wallDir(w);
+          const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
+          if (!isOuterKind(w.kind)) {
+            if (!knee) return null;
+            const z = ceilingAt(rm, floor, fe, p);
+            return z === null ? null : z - fe;
           }
-        : null;
+          let z: number | null = null;
+          for (const k of [-0.5, 0, 0.5]) {
+            const q = { x: p.x - d.y * w.thickness * k, y: p.y + d.x * w.thickness * k };
+            const zq = roofZAt(rm, q, fe + 100);
+            if (zq !== null && (z === null || zq < z)) z = zq;
+          }
+          // En bit under takytan så att väggen inte flimrar igenom den
+          return z === null ? null : z - fe - 40;
+        }
+      : null;
     const walls = buildWalls(
       withStairOpenings(house, floor),
       cut,

@@ -162,6 +162,8 @@ export function buildRoofLayer(house: House): LayerResult {
     const top = prof.top;
     const tanOf = (sg: number) => (sg < 0 ? prof.tMinus : prof.tPlus);
     const topAt = (ac: number) => (ac < d ? H + (ac + half) * prof.tMinus : H + (half - ac) * prof.tPlus);
+    // Råspont och läkt ovanpå bjälkarna: takytan i modellen är pannornas plan, bjälkarna slutar så här långt under
+    const ROOFING = 70;
     if (d) shifted.push({ d: Math.abs(d), steep: (Math.atan(Math.max(prof.tMinus, prof.tPlus)) * 180) / Math.PI });
     // ---------- Bärande nockbalk (limträ/stål) med takbjälkar ----------
     let rafterD = 220;
@@ -192,17 +194,19 @@ export function buildRoofLayer(house: House): LayerResult {
       }
       rafterD = rafterSpan > 5000 ? 315 : rafterSpan > 4000 ? 245 : 220;
       maxRafter = Math.max(maxRafter, rafterSpan);
+      // Balkens överkant: under taklagret, och så långt ner att hörnen inte sticker upp genom takfallen
+      const bTop = ridgeZ - ROOFING - (beamW / 2) * Math.max(prof.tMinus, prof.tPlus);
       if (len > 50) {
         res.parts.push({
           layer: 'tak',
           name,
           color: truss === 'stal' ? COLORS.stal : COLORS.limtra,
-          shape: { t: 'beam', a: P(-rlB, d, ridgeZ - h / 2), b: P(rlB, d, ridgeZ - h / 2), across: beamW, thick: h, side: { x: c.x, y: c.y, z: 0 } },
+          shape: { t: 'beam', a: P(-rlB, d, bTop - h / 2), b: P(rlB, d, bTop - h / 2), across: beamW, thick: h, side: { x: c.x, y: c.y, z: 0 } },
         } as CPart);
         ridgeBeams.push({ name, len });
         // Pelare: i gavlarna (inte där flygeln går in i en annan flygel) och mellan spannen
         const pz0 = wing.base;
-        const pz1 = ridgeZ - h;
+        const pz1 = bTop - h;
         const pw = truss === 'stal' ? 120 : 140;
         const pillar = (al: number, nm: string) =>
           res.parts.push({
@@ -261,10 +265,11 @@ export function buildRoofLayer(house: House): LayerResult {
         // Takbjälkar från hammarbandet upp till nockbalken – på den sida där en flygel ansluter tar kortsparrarna över
         const ridgeZ = top;
         for (const sg of opening ? [-opening.side] : [-1, 1]) {
-          const out = half + slideOf(sg) + o;
           const ts = tanOf(sg);
+          // Bjälkänden kapas lodrätt innanför takkanten (lådan är vinkelrät mot bjälken, så överkanten sticker annars ut)
+          const out = half + slideOf(sg) + o - (rafterD / 2) * (ts / Math.hypot(1, ts)) - 30;
           // Bjälkens överkant ligger i takets plan (under råsponten) – mittlinjen alltså en halv bjälkhöjd längre ner
-          const drop = (rafterD / 2) * Math.hypot(1, ts);
+          const drop = (rafterD / 2) * Math.hypot(1, ts) + ROOFING;
           const glulam = rafterD > 245;
           add(
             glulam ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`,

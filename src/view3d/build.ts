@@ -329,6 +329,8 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
       const z1 = (top * (i + 1)) / n;
       out.push(wallBox(w, `${o.id}-sec${i}`, o0 + 10, o1 - 10, z0, z1, 45, { ...ex, part: 'door' }));
     }
+    // Tunnare skiva bakom: springorna blir spår – dagsljuset lyser inte igenom porten
+    out.push(wallBox(w, `${o.id}-back`, o0, o1, 0, top, 25, { ...ex, part: 'door' }));
   } else if (o.kind === 'oppning') {
     // Bara ett hål
   } else if (isShaped(o)) {

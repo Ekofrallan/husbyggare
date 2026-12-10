@@ -52,6 +52,8 @@ export function ceilingZ(model: RoofModel, poly: RoofPoly, p: Point): number | n
   if (mode === 'halv') return w.eave + Math.max(0, z - w.eave) / 2;
   // Vindsvåningen: snedtaket 80 mm under takytan så att kanten mot det plana taket inte lyser igenom
   if (mode === 'vind') return Math.min(z - 80, w.collar ?? Infinity);
+  // Snett innertak (synliga balkar): på bjälkarnas överkant, under råspont och läkt
+  if (mode === 'snett') return z - 70;
   return z - 15;
 }
 
