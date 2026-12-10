@@ -328,3 +328,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Verktyget Uppfart heter nu **Tomt** (U) och har även materialen **gräsmatta** och **rabatt** – samma mjuka former (svängd gång, rund, yta med rundade hörn). Rabatter får kantsten, gräsmattan inte (går att slå på). Gräset ritas underst och rabatterna överst.
 - Ny möbelgrupp **Trädgård**: lövträd, fruktträd, gran/barrträd, buske, liten buske, häck och blommor/perenner. Klot- och konformer i 3D, runda symboler utan ram i planen. Växterna syns i 3D även när möblerna är dolda och kommer alltid med på planritningen.
 - Materiallistan: gruppen **Tomt: uppfart och trädgård** med gräsmatta och rabatt (m²), kantsten (m), träd/buskar/blommor (st) och häck (m), med à-priser.
+
+### Fotorealistisk bild (2026-12-10)
+- Knappen **📷 Fotobild** i 3D-vyn räknar fram en verklighetstrogen bild (3:2, 1600 eller 2560 px) från kameran som den står. Bilden räknas 160–400 varv och slås ihop: solen flyttas inom solskivan (mjuka skuggkanter), ett himmelsljus med skuggor flyttas över hela himlen (naturligt mörkare hörn, takfot och under träd) och kameran skakas en bråkdels pixel (mjuka kanter). Egen tonkurva och sRGB. Tar några sekunder; kan avbrytas och sparas som JPG.
+- Ligger i `src/view3d/Photo.tsx` (`PhotoRenderer` inne i 3D-scenen, `PhotoDialog` för fönstret). Inga nya paket.

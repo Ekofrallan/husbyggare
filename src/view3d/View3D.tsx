@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
@@ -21,6 +21,7 @@ import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, saveQuality, type Quality } from './Look';
 import { sunDir } from '../model/north';
+import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
@@ -149,6 +150,9 @@ export default function View3D() {
   // Snygg eller snabb bild (sparas i webbläsaren)
   const [quality, setQuality] = useState<Quality>(loadQuality);
   const nice = quality === 'snygg';
+  const [photo, setPhoto] = useState(false);
+  const sunRef = useRef<THREE.DirectionalLight>(null);
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
   const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!walk) return;
@@ -187,8 +191,10 @@ export default function View3D() {
         {!nice && <color attach="background" args={['#e9eef2']} />}
         <Look quality={quality} sun={sun} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
-        <hemisphereLight args={['#ffffff', '#b9c9a3', nice ? 0.4 : 0.9]} />
+        <hemisphereLight ref={hemiRef} args={['#ffffff', '#b9c9a3', nice ? 0.4 : 0.9]} />
+        <PhotoRenderer sun={sunRef} hemi={hemiRef} center={b.center} size={b.size} />
         <directionalLight
+          ref={sunRef}
           position={[b.center[0] + sun[0], sun[1], b.center[1] + sun[2]]}
           intensity={nice ? 2 : 1.6}
           castShadow
@@ -301,6 +307,11 @@ export default function View3D() {
         >
           {nice ? '✨ Snygg' : '⚡ Snabb'}
         </button>
+        {!walk && (
+          <button onClick={() => setPhoto(true)} title="Räkna fram en mycket verklighetstrogen bild från kameran som den står nu">
+            📷 Fotobild
+          </button>
+        )}
         {walk && (
           <button
             title="Spara platsen där du står (och hållet du tittar åt) som startpunkt för gå-läget"
@@ -318,6 +329,20 @@ export default function View3D() {
         )}
       </div>
       {walk && <WalkJoystick />}
+      {photo && (
+        <PhotoDialog
+          onClose={() => setPhoto(false)}
+          prepare={async () => {
+            // Bilden behöver himlen och himmelsljuset
+            useStore.getState().setSelection(null);
+            if (!nice) {
+              saveQuality('snygg');
+              setQuality('snygg');
+            }
+            await new Promise((r) => setTimeout(r, nice ? 50 : 400));
+          }}
+        />
+      )}
       <div className="view3d-hint">
         {walk
           ? 'W A S D eller pilarna: gå och vrid · dra i bilden: titta runt · Shift: spring · Esc: sluta gå'

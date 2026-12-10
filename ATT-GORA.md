@@ -23,8 +23,7 @@ Trappor kan vara raka, L, U eller spiral, och massiva, öppna med vangstycken el
 trapptyper på listan just nu.
 
 ### 3D-grafik (senare steg)
-Första lyftet (ljus, skuggor, himmel) är gjort. Kvar, gärna efter fas 6:
-- [ ] **Fotorealistisk bild:** en knapp som räknar fram en enda mycket verklighetstrogen bild (som en arkitekts visualisering). Tar några sekunder till minuter.
+Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.md). Kvar:
 - [ ] Riktiga 3D-möbler – se Mindre förbättringar längre ner.
 
 ## Kvarvarande faser
