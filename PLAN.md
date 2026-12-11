@@ -367,3 +367,12 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Takets kanter räknas fram ur takytorna (`roofTrim` i src/model/rooftrim.ts), så det fungerar för alla taktyper, vinklar, släptak och takkupor: takfot, gavelkant (vindskiva), fri övre kant på pulpettak, nock och grat. Kanter mot ett annat tak (takkupa, tak mot en högre vägg, hål) får inga brädor eller rännor. Kanter i linje slås ihop.
 - I 3D (src/view3d/RoofTrim.tsx): vita takfotsbrädor och vindskivor som döljer takets tunna kant, halvrunda nockpannor längs nock och grater, halvrunda hängrännor och stuprör. Stupröret går från rännans ände snett in till fasaden och ner till marken med en utkastare – eller till ett lägre tak. Ett rör per ränna, två om den är längre än 12 m. Rännor och rör är svarta, tegelröda eller galvade efter takets färg.
 - Plåt runt skorstenen där den går ut genom taket.
+
+### Bättre grafik steg 3 – fasaden (2026-12-11)
+- Ny del src/view3d/Facade.tsx räknar fram fasadens detaljer ur väggar och öppningar och slår ihop dem till en geometri per material (snabbt även på stora hus).
+- Fönster: fönsterbleck under fönstret ute, fönsterbänk inne (fönster med bröstning över 30 cm). Foder runt fönster och dörrar – ute bara på träfasad (panel), inne alltid. Formfönster och öppningar utan dörr får inget.
+- Dörrar: handtag på båda sidor, på låssidan.
+- Entrélampa utanför ytterdörrar på nedersta våningen. Den söker sig utåt från låssidan förbi sidoljus tills den hittar fri vägg, och två lampor hamnar aldrig bredvid varandra.
+- Sockel (grå, 30 cm) längst ner på fasaden på nedersta våningen, med glapp vid dörrar och portar och rätt avslut i ut- och inåtgående hörn.
+- Knutbrädor i utåtgående hörn på träfasad, från sockeln upp till väggens överkant. Tegel och puts får inga.
+- Allt slutar under taket på samma sätt som väggarna (väggarnas takgräns räknas nu en gång och delas).

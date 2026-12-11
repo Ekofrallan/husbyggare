@@ -26,6 +26,7 @@ import { sunDir } from '../model/north';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
+import { FacadeDetails } from './Facade';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
@@ -439,19 +440,13 @@ function FloorGroup({
   const house = useStore((s) => s.house);
   const rooms = useMemo(() => detectRooms(floor), [floor]);
   const lowest = sortedFloors(house)[0]?.id === floor.id;
-  const boxes = useMemo(() => {
-    const above = floorAbove(house, floor);
-    // Bjälklaget fylls bara ut där våningen ovanför faktiskt finns – en del med en våning slutar vid sin vägghöjd
-    const upper = fillJoist && above ? buildingFootprint(above).outer : [];
-    const under = (p: Point) =>
-      upper.some((poly) => pointInPolygon(p, poly) || poly.some((q, i) => projectOnSegment(p, q, poly[(i + 1) % poly.length]).dist < 250));
-    // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
+  // Väggarna slutar under taket: ytterväggar alltid mot takytan (räknat på väggens yttersida, där taket är lägst),
+  // på en vindsvåning även innerväggarna mot innertaket
+  const clip = useMemo(() => {
     const rm = roofModel(house);
     const fe = floorElevations(house).get(floor.id) ?? 0;
-    // Väggarna slutar under taket: ytterväggar alltid mot takytan (räknat på väggens yttersida, där taket är lägst),
-    // på en vindsvåning även innerväggarna mot innertaket
     const knee = kneeOf(floor);
-    const clip = rm
+    return rm
       ? (w: Wall, s: number) => {
           const d = wallDir(w);
           const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
@@ -470,6 +465,16 @@ function FloorGroup({
           return z === null ? null : z - fe - 40;
         }
       : null;
+  }, [house, floor]);
+  const boxes = useMemo(() => {
+    const above = floorAbove(house, floor);
+    // Bjälklaget fylls bara ut där våningen ovanför faktiskt finns – en del med en våning slutar vid sin vägghöjd
+    const upper = fillJoist && above ? buildingFootprint(above).outer : [];
+    const under = (p: Point) =>
+      upper.some((poly) => pointInPolygon(p, poly) || poly.some((q, i) => projectOnSegment(p, q, poly[(i + 1) % poly.length]).dist < 250));
+    // Under ett förlängt övre tak byggs ytterväggarna upp till takfoten
+    const rm = roofModel(house);
+    const fe = floorElevations(house).get(floor.id) ?? 0;
     const walls = buildWalls(
       withStairOpenings(house, floor),
       cut,
@@ -539,6 +544,10 @@ function FloorGroup({
       {boxes.map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
+      {/* Fönsterbleck, foder, fönsterbänkar, handtag, sockel, knutbrädor och entrélampa */}
+      {show.innervagg && (
+        <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} />
+      )}
       {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (
         <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />

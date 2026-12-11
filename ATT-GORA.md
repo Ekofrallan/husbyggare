@@ -35,7 +35,8 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
   Ursprunglig beskrivning: delar som flimrar eller sticker igenom varandra (väggtoppar och gavelfönster genom ett lågt tak, takstolar av stål genom taket, små glipor och vita fläckar i hörn). Gå igenom några hus från olika vinklar och rätta allt som ser trasigt ut.
 - [x] **Steg 2 – Taket på riktigt:** klart 2026-12-11 (se PLAN.md). Kvar: plåt i ränndalar och runt takkupor, takets tjocklek syns bara via brädorna.
   Ursprunglig beskrivning: takets tjocklek i kanten, takfotsbräda och vindskivor, nockpannor längs nocken, hängrännor och stuprör, plåt runt skorsten och takkupor.
-- [ ] **Steg 3 – Fasaden:** fönster och dörrar med karm, båge och djup (sitter en bit in i väggen, med smyg och fönsterbleck), foder, sockel där grunden syns, knutbrädor i hörnen, ytterbelysning vid entrén.
+- [x] **Steg 3 – Fasaden:** klart 2026-12-11 (se PLAN.md). Kvar: väggen mellan huset och ett uterum visar innerväggens vita färg ovanför uterummets tak; fönster sitter fortfarande mitt i väggen (inget djupt smyg).
+  Ursprunglig beskrivning: fönster och dörrar med karm, båge och djup (sitter en bit in i väggen, med smyg och fönsterbleck), foder, sockel där grunden syns, knutbrädor i hörnen, ytterbelysning vid entrén.
 - [ ] **Steg 4 – Ljus och himmel:** solen efter husets läge mot norr, med val av tid på dygnet och årstid (bra för att se var solen ligger på tomten), mjukare och mer naturlig himmel, kvällsläge där lamporna inne lyser.
 - [ ] **Steg 5 – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
 - [ ] **Steg 6 – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
