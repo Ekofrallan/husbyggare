@@ -25,6 +25,7 @@ import { loadQuality, Look, saveQuality, type Quality } from './Look';
 import { sunDir } from '../model/north';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
+import { RoofTrim } from './RoofTrim';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
@@ -254,7 +255,11 @@ export default function View3D() {
         )}
 
         {roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id)) && (
-          <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
+          <>
+            <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
+            {/* Takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör */}
+            <RoofTrim house={house} model={roof} roofColor={matOf(house, house.roofMat, DEFAULT_MAT.tak).color} />
+          </>
         )}
 
         {/* Innertak, väggar upp till taket och synliga balkar */}
@@ -990,6 +995,8 @@ function Chimneys({ house, visible, active, cut, roofShown }: { house: House; vi
     seg('rum', c.z0, Math.min(z1, ceil1, roofZ), stal ? '#2a2a2b' : '#ddd6ca');
     seg('inne', ceil1, Math.min(z1, roofZ), stal ? '#9ea4a9' : '#d8d2c8');
     seg('ute', roofZ, z1, stal ? '#b9bec3' : '#8b4a3c');
+    // Plåt runt skorstenen där den går ut genom taket
+    if (roofShown && c.roofZ !== null && z1 > c.roofZ + 150) seg('plat', c.roofZ - 40, c.roofZ + 110, '#3a3d40', 1.22);
     if (z1 >= c.top - 1) seg('huv', c.top, c.top + (stal ? 120 : 60), stal ? '#6f757a' : '#3a3d40', stal ? 1.5 : 1.15);
   }
   return (

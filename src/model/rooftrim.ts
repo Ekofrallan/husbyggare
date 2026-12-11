@@ -1,0 +1,252 @@
+// Takets kanter och detaljer: takfot (takfotsbräda + hängränna), gavelkant (vindskiva), övre fri kant på
+// pulpettak, nock och grater (nockpannor) och stuprör ner längs fasaden. Räknas fram ur takytorna i
+// takmodellen, så att det fungerar för alla taktyper, vinklar, släptak och takkupor.
+import { pointInPolygon } from './geometry';
+import { floorElevations } from './levels';
+import type { RoofModel, RoofPoly } from './roof';
+import type { House, Point } from './types';
+import { isOuterKind } from './types';
+
+export interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** En kant på taket. out = vågrät riktning ut från taket (enhetsvektor i planet) */
+export interface TrimEdge {
+  a: P3;
+  b: P3;
+  out: Point;
+}
+
+/** Stuprör: från rännan (top) snett in till fasaden och rakt ner till marken eller ett lägre tak */
+export interface Downpipe {
+  /** Under rännan */
+  top: P3;
+  /** Vid fasaden, strax under rännan */
+  wall: P3;
+  /** Nedre änden */
+  bottom: P3;
+  /** Ut från fasaden (för utkastaren längst ner); null om röret slutar på ett tak */
+  kick: Point | null;
+}
+
+export interface RoofTrim {
+  eaves: TrimEdge[];
+  verges: TrimEdge[];
+  tops: TrimEdge[];
+  /** slope = brantaste takfallets lutning (tan) vid kanten */
+  ridges: { a: P3; b: P3; slope: number }[];
+  pipes: Downpipe[];
+}
+
+interface Plane {
+  nx: number;
+  ny: number;
+  nz: number;
+  d: number;
+}
+
+function planeOf(pts: P3[]): Plane | null {
+  // Newells metod – tål polygoner med fler än tre hörn
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    nx += (p.y - q.y) * (p.z + q.z);
+    ny += (p.z - q.z) * (p.x + q.x);
+    nz += (p.x - q.x) * (p.y + q.y);
+  }
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-9 || Math.abs(nz / l) < 1e-4) return null;
+  if (nz < 0) (nx = -nx), (ny = -ny), (nz = -nz);
+  nx /= l, ny /= l, nz /= l;
+  const p = pts[0];
+  return { nx, ny, nz, d: -(nx * p.x + ny * p.y + nz * p.z) };
+}
+
+const zOn = (pl: Plane, p: Point) => -(pl.nx * p.x + pl.ny * p.y + pl.d) / pl.nz;
+
+/** Avstånd från punkten till linjen genom a–b (3D) och läget längs linjen (0..1) */
+function lineDist(p: P3, a: P3, b: P3) {
+  const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+  const L2 = ux * ux + uy * uy + uz * uz;
+  const t = ((p.x - a.x) * ux + (p.y - a.y) * uy + (p.z - a.z) * uz) / L2;
+  const cx = a.x + ux * t, cy = a.y + uy * t, cz = a.z + uz * t;
+  return { d: Math.hypot(p.x - cx, p.y - cy, p.z - cz), t };
+}
+
+const RIDGE_TOL = 30;
+
+export function roofTrim(house: House, model: RoofModel | null): RoofTrim {
+  const res: RoofTrim = { eaves: [], verges: [], tops: [], ridges: [], pipes: [] };
+  if (!model) return res;
+  const roofs: { poly: RoofPoly; plan: Point[]; pl: Plane; minZ: number }[] = [];
+  for (const poly of model.polys) {
+    if (poly.kind !== 'roof' || poly.pts.length < 3) continue;
+    const pl = planeOf(poly.pts);
+    if (!pl) continue;
+    roofs.push({ poly, plan: poly.pts.map((p) => ({ x: p.x, y: p.y })), pl, minZ: Math.min(...poly.pts.map((p) => p.z)) });
+  }
+
+  roofs.forEach((R, ri) => {
+    const pts = R.poly.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const L = Math.hypot(b.x - a.x, b.y - a.y);
+      if (L < 60) continue;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      let out = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L };
+      if (pointInPolygon({ x: mid.x + out.x * 20, y: mid.y + out.y * 20 }, R.plan)) out = { x: -out.x, y: -out.y };
+      const midZ = (a.z + b.z) / 2;
+
+      // Delar kanten med en annan takyta?
+      let shared = false;
+      for (let rj = 0; rj < roofs.length; rj++) {
+        if (rj === ri) continue;
+        const Q = roofs[rj];
+        const qp = Q.poly.pts;
+        for (let j = 0; j < qp.length; j++) {
+          const c = qp[j], d = qp[(j + 1) % qp.length];
+          const lc = lineDist(c, a, b), ld = lineDist(d, a, b);
+          if (lc.d > RIDGE_TOL || ld.d > RIDGE_TOL) continue;
+          const lo = Math.max(0, Math.min(lc.t, ld.t)), hi = Math.min(1, Math.max(lc.t, ld.t));
+          if ((hi - lo) * L < 50) continue;
+          shared = true;
+          const coplanar = Math.abs(R.pl.nx * Q.pl.nx + R.pl.ny * Q.pl.ny + R.pl.nz * Q.pl.nz) > 0.9995;
+          if (coplanar || rj < ri) break; // skarv i samma takfall, eller redan räknad från andra hållet
+          // Nock/grat när den andra ytans plan ligger över den här ytan innanför kanten (konvext), annars ränndal
+          const pin = { x: mid.x - out.x * 200, y: mid.y - out.y * 200 };
+          if (zOn(Q.pl, pin) > zOn(R.pl, pin) + 1) {
+            const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+            const g = (p: Plane) => Math.hypot(p.nx, p.ny) / p.nz;
+            res.ridges.push({ a: at(lo), b: at(hi), slope: Math.max(g(R.pl), g(Q.pl)) });
+          }
+          break;
+        }
+      }
+      if (shared) continue;
+
+      // Ligger det ett annat tak i samma höjd (eller högre) precis utanför? Då är kanten en skarv mot det
+      // taket (takkupa, tak mot en högre vägg, hål i taket) – ingen bräda eller ränna där.
+      const o = { x: mid.x + out.x * 60, y: mid.y + out.y * 60 };
+      const covered = roofs.some((Q, rj) => rj !== ri && pointInPolygon(o, Q.plan) && zOn(Q.pl, o) > midZ - 300);
+      if (covered) continue;
+
+      const edge = { a, b, out };
+      if (Math.abs(a.z - b.z) < 20) {
+        if (midZ <= R.minZ + 20) res.eaves.push(edge);
+        else res.tops.push(edge);
+      } else res.verges.push(edge);
+    }
+  });
+
+  // Ett takfall kan vara delat i bitar (hål för takkupor) – kanter i linje slås ihop till en
+  res.eaves = mergeEdges(res.eaves);
+  res.tops = mergeEdges(res.tops);
+  res.verges = mergeEdges(res.verges);
+  res.pipes = downpipes(house, model, roofs, res.eaves);
+  return res;
+}
+
+/** Slå ihop kanter som ligger i linje, åt samma håll och möts eller överlappar */
+function mergeEdges(list: TrimEdge[]): TrimEdge[] {
+  const out: TrimEdge[] = [];
+  const left = [...list];
+  while (left.length) {
+    let e = left.shift()!;
+    let grown = true;
+    while (grown) {
+      grown = false;
+      for (let i = 0; i < left.length; i++) {
+        const f = left[i];
+        if (f.out.x * e.out.x + f.out.y * e.out.y < 0.999) continue;
+        const la = lineDist(f.a, e.a, e.b), lb = lineDist(f.b, e.a, e.b);
+        if (la.d > 30 || lb.d > 30) continue;
+        const L = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y, e.b.z - e.a.z);
+        const lo = Math.min(la.t, lb.t), hi = Math.max(la.t, lb.t);
+        if (hi < -50 / L || lo > 1 + 50 / L) continue;
+        // Ny kant från lägsta till högsta läge längs linjen
+        const pts = [
+          { t: 0, p: e.a },
+          { t: 1, p: e.b },
+          { t: la.t, p: f.a },
+          { t: lb.t, p: f.b },
+        ].sort((x, y) => x.t - y.t);
+        e = { a: pts[0].p, b: pts[3].p, out: e.out };
+        left.splice(i, 1);
+        grown = true;
+        break;
+      }
+    }
+    out.push(e);
+  }
+  return out;
+}
+
+/** Stuprör vid rännornas ändar: ett per ränna (två om den är lång), fäst på fasaden under */
+function downpipes(house: House, model: RoofModel, roofs: { plan: Point[]; pl: Plane }[], eaves: TrimEdge[]): Downpipe[] {
+  const elev = floorElevations(house);
+  const walls = house.floors.flatMap((f) =>
+    f.walls.filter((w) => isOuterKind(w.kind) && w.kind !== 'oppen').map((w) => ({ w, top: (elev.get(f.id) ?? 0) + w.height })),
+  );
+  const out: Downpipe[] = [];
+  const used: Point[] = [];
+  for (const e of eaves) {
+    const L = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y);
+    if (L < 1500) continue;
+    const u = { x: (e.b.x - e.a.x) / L, y: (e.b.y - e.a.y) / L };
+    const ends = L > 12000 ? [0, 1] : [0];
+    const zg = e.a.z - 130;
+    for (const t of ends) {
+      // Från rännans ände och inåt tills röret hamnar mot en vägg (takets utsprång vid gaveln hoppas över)
+      let g: Point = { x: 0, y: 0 };
+      let best: { t: number; half: number } | null = null;
+      for (let off = 300; off <= Math.min(2500, L / 2) && !best; off += 200) {
+        const s = t === 0 ? off : L - off;
+        g = { x: e.a.x + u.x * s + e.out.x * 95, y: e.a.y + u.y * s + e.out.y * 95 };
+        best = wallBehind(g);
+      }
+      if (!best || used.some((p) => Math.hypot(p.x - g.x, p.y - g.y) < 1500)) continue;
+      const k = best.t - best.half - 60;
+      if (k < 20) continue;
+      const wp = { x: g.x - e.out.x * k, y: g.y - e.out.y * k };
+      const zw = zg - Math.max(250, k * 0.8);
+      // Slutar på ett lägre tak om det finns ett under röret, annars vid marken
+      let floorZ = 0;
+      let onRoof = false;
+      for (const Q of roofs) {
+        if (!pointInPolygon(wp, Q.plan)) continue;
+        const z = zOn(Q.pl, wp);
+        if (z < zw - 300 && z > floorZ) (floorZ = z), (onRoof = true);
+      }
+      used.push(g);
+      out.push({
+        top: { ...g, z: zg },
+        wall: { ...wp, z: zw },
+        bottom: { ...wp, z: onRoof ? floorZ + 60 : 200 },
+        kick: onRoof ? null : e.out,
+      });
+    }
+
+    /** Närmaste yttervägg rakt in från punkten g, med överkanten under takfoten */
+    function wallBehind(g: Point) {
+      let best: { t: number; half: number } | null = null;
+      for (const { w, top } of walls) {
+        if (top > e.a.z + 200 || top < e.a.z - 4500) continue;
+        const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y;
+        const den = e.out.x * dy - e.out.y * dx;
+        if (Math.abs(den) < 1e-6) continue;
+        // g + (-out)·k = a + (b-a)·m
+        const rx = w.a.x - g.x, ry = w.a.y - g.y;
+        const k = (rx * -dy + ry * dx) / den;
+        const m = (-e.out.x * ry + e.out.y * rx) / den;
+        const wl = Math.hypot(dx, dy);
+        if (k < 0 || k > 2500 || m * wl < 150 || (1 - m) * wl < 150) continue;
+        if (!best || k < best.t) best = { t: k, half: w.thickness / 2 };
+      }
+      return best;
+    }
+  }
+  return out;
+}

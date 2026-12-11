@@ -362,3 +362,8 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Vindsvåning: kanten mot det plana innertaket lyste igenom taket – snedtaket ligger nu 80 mm under takytan. Takkupans hål i taket har inga sprickor och kupans väggar har vit insida.
 - Garageporten är tät: springorna mellan sektionerna är spår, dagsljuset lyser inte igenom.
 - Väggens yta upp mot innertaket börjar en bit ner på väggen, så ingen ljus skarv syns vid väggens överkant.
+
+### Bättre grafik steg 2 – taket (2026-12-11)
+- Takets kanter räknas fram ur takytorna (`roofTrim` i src/model/rooftrim.ts), så det fungerar för alla taktyper, vinklar, släptak och takkupor: takfot, gavelkant (vindskiva), fri övre kant på pulpettak, nock och grat. Kanter mot ett annat tak (takkupa, tak mot en högre vägg, hål) får inga brädor eller rännor. Kanter i linje slås ihop.
+- I 3D (src/view3d/RoofTrim.tsx): vita takfotsbrädor och vindskivor som döljer takets tunna kant, halvrunda nockpannor längs nock och grater, halvrunda hängrännor och stuprör. Stupröret går från rännans ände snett in till fasaden och ner till marken med en utkastare – eller till ett lägre tak. Ett rör per ränna, två om den är längre än 12 m. Rännor och rör är svarta, tegelröda eller galvade efter takets färg.
+- Plåt runt skorstenen där den går ut genom taket.
