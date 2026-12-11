@@ -3,7 +3,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
@@ -21,10 +21,10 @@ import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
 import { extendedWallTop, kneeOf, roofModel, roofZAt, type RoofPoly } from '../model/roof';
 import { ceilingAt } from '../model/ceiling';
-import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
+import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
-import { loadQuality, Look, saveQuality, type Quality } from './Look';
+import { loadQuality, Look, QUALITY_ORDER, saveQuality, type Quality } from './Look';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
@@ -217,7 +217,8 @@ export default function View3D() {
   const [savedStart, setSavedStart] = useState(false);
   // Snygg eller snabb bild (sparas i webbläsaren)
   const [quality, setQuality] = useState<Quality>(loadQuality);
-  const nice = quality === 'snygg';
+  // Himmelsljus och himmel i både snygg och mellan
+  const nice = quality !== 'snabb';
   const [photo, setPhoto] = useState(false);
   // Tid på dygnet och årstid (sparas i webbläsaren)
   const [light, setLightState] = useState<Daylight>(loadLight);
@@ -258,6 +259,10 @@ export default function View3D() {
   return (
     <div className="view3d">
       <Canvas
+        // Bilden ritas bara om när något ändras (sparar ström), utom i gå-läget där man rör sig hela tiden
+        frameloop={walk ? 'always' : 'demand'}
+        // Skärpa: högst 1,5 gånger skärmens punkter i snygg bild, 1,25 i mellan och 1 i snabb
+        dpr={quality === 'snygg' ? [1, 1.5] : quality === 'mellan' ? [1, 1.25] : 1}
         shadows="soft"
         camera={{ position: [12, 10, 14], fov: 45, near: 0.1, far: 500 }}
         onCreated={(state) => {
@@ -266,6 +271,7 @@ export default function View3D() {
         }}
       >
         {!nice && <color attach="background" args={[night > 0.5 ? '#1a2235' : '#e9eef2']} />}
+        <TextureInvalidator />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
@@ -278,7 +284,7 @@ export default function View3D() {
           intensity={(nice ? 2 : 1.6) * ls.sunIntensity + 0.12 * night}
           color={night > 0.5 ? '#9fb3d9' : ls.sunColor}
           castShadow
-          shadow-mapSize={nice ? [4096, 4096] : [2048, 2048]}
+          shadow-mapSize={quality === 'snygg' ? [4096, 4096] : [2048, 2048]}
           shadow-normalBias={0.02}
           shadow-camera-left={-b.size}
           shadow-camera-right={b.size}
@@ -386,13 +392,19 @@ export default function View3D() {
         </button>
         <button
           onClick={() => {
-            const q = nice ? 'snabb' : 'snygg';
+            const q = QUALITY_ORDER[(QUALITY_ORDER.indexOf(quality) + 1) % QUALITY_ORDER.length];
             saveQuality(q);
             setQuality(q);
           }}
-          title={nice ? 'Snygg bild: himmelsljus, mjuka skuggor och kanter. Klicka för snabbare bild (äldre datorer, telefon).' : 'Snabb bild. Klicka för snyggare ljus och skuggor.'}
+          title={
+            quality === 'snygg'
+              ? 'Snygg bild: himmelsljus, mjuka skuggor i hörnen och skarpa kanter. Klicka för mellanläget.'
+              : quality === 'mellan'
+                ? 'Mellan: himmelsljus och skuggor men inga skuggor i hörnen – lättare för datorn. Klicka för snabb bild (äldre datorer, telefon).'
+                : 'Snabb bild: enkelt ljus för äldre datorer och telefoner. Klicka för snygg bild.'
+          }
         >
-          {nice ? '✨ Snygg' : '⚡ Snabb'}
+          {quality === 'snygg' ? '✨ Snygg' : quality === 'mellan' ? '◐ Mellan' : '⚡ Snabb'}
         </button>
         <div className="filter">
           <button className={lightOpen ? 'active' : ''} onClick={() => setLightOpen(!lightOpen)} title="Välj tid på dygnet och årstid – solen står där den skulle stå vid huset">
@@ -504,8 +516,19 @@ function FilterList({ show }: { show: Show }) {
 }
 
 /** Placerar kameran snett ovanför huset. Körs när token ändras och när kontrollerna blivit klara. */
+/** Ritar om bilden när en textur har laddats klart */
+function TextureInvalidator() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    onTextureReady(() => invalidate());
+    return () => onTextureReady(null);
+  }, [invalidate]);
+  return null;
+}
+
 function CameraRig({ token, center, size, baseY }: { token: number; center: [number, number]; size: number; baseY: number }) {
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
+  const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   useEffect(() => {
@@ -518,6 +541,7 @@ function CameraRig({ token, center, size, baseY }: { token: number; center: [num
       controls.target.copy(target);
       controls.update();
     }
+    invalidate();
   }, [token, controls]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -1064,6 +1088,50 @@ function RoomFloor({
 function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boolean; floorId: string }) {
   const parts = useMemo(() => scaledParts(f), [f]);
   const plant = !!furnDef(f.type)?.plant;
+  // Möbelns delar slås ihop till en kropp per material (färre saker för grafikkortet att rita).
+  // Speglar ritas för sig.
+  const { merged, mirrors } = useMemo(() => {
+    const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const mirrors: { w: number; h: number; pos: [number, number, number] }[] = [];
+    const m4 = new THREE.Matrix4();
+    for (const p of parts) {
+      const h = (p.z1 - p.z0) * MM;
+      if (h <= 0) continue;
+      if (p.c === 'mirror' && !selected) {
+        mirrors.push({ w: p.w * MM, h, pos: [p.x * MM, ((p.z0 + p.z1) / 2) * MM, (p.y + p.d / 2 + 1) * MM] });
+        continue;
+      }
+      // Växternas gröna delar blir lövverk
+      const leaf = plant && p.c === 'main' && (p.s === 'ball' || p.s === 'cone' || p.s === 'box');
+      // Lådor får rundade kanter: angivet mått eller en liten avrundning efter storleken
+      const minDim = Math.min(p.w, p.d, p.z1 - p.z0);
+      const r = p.s === 'box' && !leaf ? Math.min(p.r ?? Math.min(10, minDim * 0.2), minDim * 0.49) : 0;
+      const m =
+        p.c === 'glass' ? colorMaterial('', true) : p.c === 'mirror' ? colorMaterial('#c8ccce') : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
+      const base = leaf
+        ? p.s === 'ball' ? leafBallGeo : p.s === 'cone' ? leafConeGeo : leafBoxGeo
+        : r >= 1 ? roundBox(p.w * MM, h, p.d * MM, r * MM)
+        : p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : p.s === 'disc' ? discGeo : boxGeo;
+      const scale = r >= 1 ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(p.w * MM, h, p.d * MM);
+      m4.compose(new THREE.Vector3(p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM), new THREE.Quaternion(), scale);
+      // Alla bitar som samma sort (utan index) så att de går att slå ihop
+      const c = base.clone().applyMatrix4(m4);
+      const g = c.index ? c.toNonIndexed() : c;
+      if (g !== c) c.dispose();
+      if (!byMat.has(m)) byMat.set(m, []);
+      byMat.get(m)!.push(g);
+    }
+    const merged: { m: THREE.Material; g: THREE.BufferGeometry }[] = [];
+    for (const [m, list] of byMat) {
+      const g = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (g) {
+        merged.push({ m, g });
+        if (list.length > 1) list.forEach((x) => x.dispose());
+      } else for (const x of list) merged.push({ m, g: x });
+    }
+    return { merged, mirrors };
+  }, [parts, plant, selected, f.color]);
+  useEffect(() => () => merged.forEach((x) => x.g.dispose()), [merged]);
   return (
     <group
       position={[f.center.x * MM, 0, f.center.y * MM]}
@@ -1076,34 +1144,12 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
         s.setSelection({ kind: 'furniture', id: f.id });
       }}
     >
-      {parts.map((p, i) => {
-        const h = (p.z1 - p.z0) * MM;
-        if (h <= 0) return null;
-        if (p.c === 'mirror' && !selected) return <MirrorPlane key={i} w={p.w * MM} h={h} pos={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, (p.y + p.d / 2 + 1) * MM]} />;
-        // Växternas gröna delar blir lövverk
-        const leaf = plant && p.c === 'main' && (p.s === 'ball' || p.s === 'cone' || p.s === 'box');
-        // Lådor får rundade kanter: angivet mått eller en liten avrundning efter storleken
-        const minDim = Math.min(p.w, p.d, p.z1 - p.z0);
-        const r = p.s === 'box' && !leaf ? Math.min(p.r ?? Math.min(10, minDim * 0.2), minDim * 0.49) : 0;
-        const m =
-          p.c === 'glass' ? colorMaterial('', true) : p.c === 'mirror' ? colorMaterial('#c8ccce') : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
-        return (
-          <mesh
-            key={i}
-            geometry={
-              leaf
-                ? p.s === 'ball' ? leafBallGeo : p.s === 'cone' ? leafConeGeo : leafBoxGeo
-                : r >= 1 ? roundBox(p.w * MM, h, p.d * MM, r * MM)
-                : p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : p.s === 'disc' ? discGeo : boxGeo
-            }
-            material={m}
-            position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
-            scale={r >= 1 ? [1, 1, 1] : [p.w * MM, h, p.d * MM]}
-            castShadow={p.c !== 'glass'}
-            receiveShadow
-          />
-        );
-      })}
+      {merged.map((x, i) => (
+        <mesh key={i} geometry={x.g} material={x.m} castShadow={!(x.m as THREE.MeshStandardMaterial).transparent} receiveShadow />
+      ))}
+      {mirrors.map((x, i) => (
+        <MirrorPlane key={'m' + i} w={x.w} h={x.h} pos={x.pos} />
+      ))}
     </group>
   );
 }

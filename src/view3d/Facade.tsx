@@ -2,6 +2,7 @@
 // fönsterbänkar, dörrhandtag, sockel, knutbrädor i hörnen och en lampa vid entrédörren.
 // Allt räknas fram ur väggarna och öppningarna och slås ihop till en geometri per material.
 import { useEffect, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../model/geometry';
@@ -262,9 +263,11 @@ export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]
     return { out, lamps };
   }, [house, floor, rooms, lowest, show.outer, show.inner, show.openings, cut, clip]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geos.out.forEach((g) => g.geo.dispose()), [geos]);
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     MATS.ljus.emissiveIntensity = 0.6 + 3 * night;
-  }, [night]);
+    invalidate();
+  }, [night, invalidate]);
   return (
     <>
       {geos.out.map((g) => (

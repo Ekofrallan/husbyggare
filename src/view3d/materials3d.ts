@@ -4,6 +4,11 @@ import { materialSurface, materialUrl, type MaterialDef, type Surface } from '..
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 const loader = new THREE.TextureLoader();
+/** Anropas när en textur laddats klart – 3D-vyn ritar då om bilden (den ritar bara när något ändras) */
+let textureReady: (() => void) | null = null;
+export const onTextureReady = (fn: (() => void) | null) => {
+  textureReady = fn;
+};
 
 
 /** Relief- och glansbilder per material (räknas fram en gång ur färgbilden) */
@@ -110,7 +115,10 @@ export function threeMaterial(m: MaterialDef, opts: { double?: boolean; rotation
     mat.roughness = 1;
     mat.needsUpdate = true;
   };
-  const tex = loader.load(materialUrl(m), (t) => addSurface(t.image as CanvasImageSource));
+  const tex = loader.load(materialUrl(m), (t) => {
+    addSurface(t.image as CanvasImageSource);
+    textureReady?.();
+  });
   place(tex);
   tex.colorSpace = THREE.SRGBColorSpace;
   mat.map = tex;

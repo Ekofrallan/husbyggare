@@ -41,7 +41,7 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 - [x] **Steg 5 (klart 2026-12-11, se PLAN.md; kvar: långa staket får glesare spjälor, marken är plan – ingen lutning eller höjdskillnad) – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
 - [x] **Steg 6 (klart 2026-12-11, se PLAN.md; kvar: fönsterglas speglar bara himmelsljuset, inte omgivningen; golvlisten kan få små ljusa prickar i överkanten på nära håll) – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
 - [x] **Steg 7 – Riktiga 3D-möbler:** klart 2026-12-11 med möbler byggda i koden (sätt 1, se PLAN.md). Kvar: kontorsstol, kamin, badkar och dusch har inte gjorts om; spjälorna i staket blir glesa när det töjs.
-- [ ] **Steg 8 – Fart och fler nivåer:** se till att det fortfarande går lätt på telefon och äldre datorer – slå ihop delar, sänk detaljer på avstånd, ev. en mellannivå mellan Snabb och Snygg.
+- [x] **Steg 8 – Fart:** klart 2026-12-11. 3D-bilden ritas bara om när något ändras, nytt läge "Mellan" mellan Snygg och Snabb, skärpan begränsas och möblernas delar slås ihop. Kvar: väggar, golv och fasaddetaljer kan också slås ihop till färre bitar om det behövs.
 
 ## Kvarvarande faser
 

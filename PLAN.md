@@ -404,3 +404,9 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Sängar: ben, mjuk madrass, täcke som hänger över kanterna, uppvikt kant och rundade kuddar.
 - Köksskåp, överskåp, kyl/frys, diskmaskin, garderob, TV-bänk: luckor med springor och handtag (`doors()`). Byrå och nattduksbord: lådor med handtag (`drawers()`). Spis med ugnslucka, tvättmaskin med rund lucka (ny form `disc`).
 - Bokhylla med hyllplan och böcker i olika färger. Stol med ryggstöd på stolpar. Krukväxt med lövverk. WC med rundad skål och fot.
+
+### Bättre grafik steg 8 – fart (2026-12-11)
+- 3D-vyn ritar bara om bilden när något ändras (`frameloop="demand"`) – förut ritades 60 bilder i sekunden även när inget rörde sig. I gå-läget ritas hela tiden. Texturer, himmelsljus och nattlampor säger till när de är klara (`onTextureReady`, `invalidate`).
+- Tre bildlägen på knappen: Snygg → Mellan → Snabb. Mellan har himmelsljus och himmel men inga skuggor i hörnen (N8AO) och mindre skuggbild (2048).
+- Skärpan begränsas: högst 1,5 × skärmens punkter i Snygg, 1,25 i Mellan och 1 i Snabb (viktigt på telefoner med många punkter).
+- Varje möbel slås ihop till en kropp per material (mergeGeometries) – ungefär hälften så många saker att rita för möblerna.
