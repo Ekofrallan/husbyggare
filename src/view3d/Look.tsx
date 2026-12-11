@@ -24,7 +24,7 @@ export const saveQuality = (q: Quality) => localStorage.setItem(KEY, q);
 /** Solens riktning (samma som det riktade ljuset i scenen) */
 export const SUN_DIR: [number, number, number] = [15, 25, 10];
 
-export function Look({ quality, sun = SUN_DIR }: { quality: Quality; sun?: [number, number, number] }) {
+export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: Quality; sun?: [number, number, number]; sky?: number; night?: number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
 
@@ -35,18 +35,21 @@ export function Look({ quality, sun = SUN_DIR }: { quality: Quality; sun?: [numb
     const pmrem = new THREE.PMREMGenerator(gl);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
-    scene.environmentIntensity = 0.3;
     return () => {
       scene.environment = null;
       env.dispose();
       pmrem.dispose();
     };
   }, [quality, gl, scene]);
+  // Himmelsljusets styrka följer tiden på dygnet
+  useEffect(() => {
+    scene.environmentIntensity = 0.3 * sky;
+  }, [scene, sky, quality]);
 
   if (quality !== 'snygg') return null;
   return (
     <>
-      <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />
+      {night > 0.6 ? <color attach="background" args={['#0d1424']} /> : <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />}
       <EffectComposer multisampling={0} enableNormalPass={false}>
         {/* Mjuka skuggor där saker möts: hörn, golvlister, under möbler */}
         <N8AO aoRadius={0.8} distanceFalloff={0.6} intensity={3} quality="medium" halfRes depthAwareUpsampling />

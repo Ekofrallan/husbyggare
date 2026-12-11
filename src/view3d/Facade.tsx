@@ -241,10 +241,12 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
   return parts.filter((p): p is Part => !!p);
 }
 
-export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]; lowest: boolean; show: FacadeShow; cut?: number; clip?: WallClip }) {
-  const { house, floor, rooms, lowest, show, cut, clip = null } = props;
+export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]; lowest: boolean; show: FacadeShow; cut?: number; clip?: WallClip; night?: number }) {
+  const { house, floor, rooms, lowest, show, cut, clip = null, night = 0 } = props;
   const geos = useMemo(() => {
     const parts = facadeParts(house, floor, rooms, lowest, show, cut, clip);
+    // Lampornas glas: där sitter ljuset på kvällen
+    const lamps = parts.filter((p) => p.mat === 'ljus').map((p) => new THREE.Vector3().setFromMatrixPosition(p.m));
     const by = new Map<Mat, THREE.BufferGeometry[]>();
     for (const p of parts) {
       const g = unit.clone().applyMatrix4(p.m);
@@ -257,14 +259,19 @@ export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]
       list.forEach((g) => g.dispose());
       if (geo) out.push({ mat, geo });
     }
-    return out;
+    return { out, lamps };
   }, [house, floor, rooms, lowest, show.outer, show.inner, show.openings, cut, clip]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => geos.forEach((g) => g.geo.dispose()), [geos]);
+  useEffect(() => () => geos.out.forEach((g) => g.geo.dispose()), [geos]);
+  useEffect(() => {
+    MATS.ljus.emissiveIntensity = 0.6 + 3 * night;
+  }, [night]);
   return (
     <>
-      {geos.map((g) => (
+      {geos.out.map((g) => (
         <mesh key={g.mat} geometry={g.geo} material={MATS[g.mat]} castShadow={g.mat !== 'ljus'} receiveShadow />
       ))}
+      {night > 0 &&
+        geos.lamps.map((p, i) => <pointLight key={i} position={[p.x, p.y - 0.05, p.z]} color="#ffd9a0" intensity={4 * night} distance={6} decay={2} />)}
     </>
   );
 }

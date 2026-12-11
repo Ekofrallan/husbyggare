@@ -22,11 +22,13 @@ import { colorMaterial, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, saveQuality, type Quality } from './Look';
-import { sunDir } from '../model/north';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
+import { clock, eveningHour, lightSetup, loadLight, MONTHS, saveLight, type Daylight } from './daylight';
+import { NightLights } from './NightLights';
+import { compassName } from '../model/north';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
@@ -156,6 +158,13 @@ export default function View3D() {
   const [quality, setQuality] = useState<Quality>(loadQuality);
   const nice = quality === 'snygg';
   const [photo, setPhoto] = useState(false);
+  // Tid på dygnet och årstid (sparas i webbläsaren)
+  const [light, setLightState] = useState<Daylight>(loadLight);
+  const [lightOpen, setLightOpen] = useState(false);
+  const setLight = (d: Daylight) => {
+    saveLight(d);
+    setLightState(d);
+  };
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -181,8 +190,10 @@ export default function View3D() {
   const resetCamera = () => setCamToken((t) => t + 1);
   useEffect(resetCamera, [house.name, floor.walls.length > 0]);
 
-  // Solen står i söder – vriden efter var norr är
-  const sun = sunDir(house);
+  // Solen: var den står vid vald tid och månad, vriden efter var norr är
+  const ls = useMemo(() => lightSetup(house, light), [house, light]);
+  const sun = ls.sun;
+  const night = ls.night;
   return (
     <div className="view3d">
       <Canvas
@@ -193,15 +204,16 @@ export default function View3D() {
           if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = state;
         }}
       >
-        {!nice && <color attach="background" args={['#e9eef2']} />}
-        <Look quality={quality} sun={sun} />
+        {!nice && <color attach="background" args={[night > 0.5 ? '#1a2235' : '#e9eef2']} />}
+        <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
-        <hemisphereLight ref={hemiRef} args={['#ffffff', '#b9c9a3', nice ? 0.4 : 0.9]} />
+        <hemisphereLight ref={hemiRef} args={[night > 0.5 ? '#8fa3cc' : '#ffffff', '#b9c9a3', (nice ? 0.4 : 0.9) * ls.sky]} />
         <PhotoRenderer sun={sunRef} hemi={hemiRef} center={b.center} size={b.size} />
         <directionalLight
           ref={sunRef}
           position={[b.center[0] + sun[0], sun[1], b.center[1] + sun[2]]}
-          intensity={nice ? 2 : 1.6}
+          intensity={(nice ? 2 : 1.6) * ls.sunIntensity + 0.12 * night}
+          color={night > 0.5 ? '#9fb3d9' : ls.sunColor}
           castShadow
           shadow-mapSize={nice ? [4096, 4096] : [2048, 2048]}
           shadow-normalBias={0.02}
@@ -248,8 +260,11 @@ export default function View3D() {
             })()}
             selection={f.id === floor.id ? selection : null}
             show={show}
+            night={night}
           />
         ))}
+        {/* Kvällsljus: tända taklampor */}
+        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights floors={visible} elev={elev} night={night} />}
 
         {(show.innervagg || show.mobler) && (
           <Chimneys house={house} visible={visible} active={floor} cut={cut} roofShown={!!roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id))} />
@@ -316,6 +331,34 @@ export default function View3D() {
         >
           {nice ? '✨ Snygg' : '⚡ Snabb'}
         </button>
+        <div className="filter">
+          <button className={lightOpen ? 'active' : ''} onClick={() => setLightOpen(!lightOpen)} title="Välj tid på dygnet och årstid – solen står där den skulle stå vid huset">
+            {night > 0.5 ? '🌙' : '☀'} {clock(light.hour)} {MONTHS[light.month - 1].slice(0, 3)}
+          </button>
+          {lightOpen && (
+            <div className="filter-list light-panel">
+              <label>
+                Klockan {clock(light.hour)}
+                <input type="range" min={4} max={23.5} step={0.25} value={light.hour} onChange={(e) => setLight({ ...light, hour: +e.target.value })} />
+              </label>
+              <label>
+                Månad: {MONTHS[light.month - 1]}
+                <input type="range" min={1} max={12} step={1} value={light.month} onChange={(e) => setLight({ ...light, month: +e.target.value })} />
+              </label>
+              <div className="filter-presets">
+                <button onClick={() => setLight({ ...light, hour: 8 })}>Morgon</button>
+                <button onClick={() => setLight({ ...light, hour: 13 })}>Mitt på dagen</button>
+                <button onClick={() => setLight({ ...light, hour: eveningHour(light.month) })}>Kväll</button>
+              </div>
+              <div className="light-info">
+                {ls.elevation > 0
+                  ? `Solen står i ${compassName(ls.azimuth)}, ${Math.round(ls.elevation)}° över horisonten.`
+                  : 'Solen har gått ner – lamporna är tända.'}
+                {house.north === undefined ? ' (Var norr är har inte valts – uppåt i ritningen antas vara norr.)' : ''}
+              </div>
+            </div>
+          )}
+        </div>
         {!walk && (
           <button onClick={() => setPhoto(true)} title="Räkna fram en mycket verklighetstrogen bild från kameran som den står nu">
             📷 Fotobild
@@ -426,7 +469,9 @@ function FloorGroup({
   selection,
   show,
   walk,
+  night = 0,
 }: {
+  night?: number;
   floor: Floor;
   y: number;
   active: boolean;
@@ -546,7 +591,7 @@ function FloorGroup({
       ))}
       {/* Fönsterbleck, foder, fönsterbänkar, handtag, sockel, knutbrädor och entrélampa */}
       {show.innervagg && (
-        <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} />
+        <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} night={night} />
       )}
       {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (

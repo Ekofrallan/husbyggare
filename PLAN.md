@@ -376,3 +376,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Sockel (grå, 30 cm) längst ner på fasaden på nedersta våningen, med glapp vid dörrar och portar och rätt avslut i ut- och inåtgående hörn.
 - Knutbrädor i utåtgående hörn på träfasad, från sockeln upp till väggens överkant. Tegel och puts får inga.
 - Allt slutar under taket på samma sätt som väggarna (väggarnas takgräns räknas nu en gång och delas).
+
+### Bättre grafik steg 4 – ljus och himmel (2026-12-11)
+- Ny knapp i 3D-vyn (☀ 14:00 jun) med reglage för klockslag och månad samt snabbval Morgon, Mitt på dagen och Kväll. Valet sparas i webbläsaren, inte i huset.
+- Solens läge räknas fram för Mellansverige (59° N, svensk tid med sommartid) och vrids efter var norr är (src/view3d/daylight.ts). Panelen säger var solen står och hur högt.
+- Låg sol ger varmare och svagare ljus. Himlen (Sky) följer solen. Himmelsljuset och fyllnadsljuset dämpas i skymningen.
+- När solen gått ner (kvällsläge): mörkblå himmel, svagt blåaktigt månljus, en tänd taklampa i varje rum (högst 24, de största först, src/view3d/NightLights.tsx) och lysande entrélampor med eget ljus. "Kväll" väljer första mörka klockslaget den månaden (kl. 23 i juni).
+- Fotobild följer vald tid (kvällsbild blir mörk).

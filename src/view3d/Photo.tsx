@@ -136,10 +136,13 @@ export function PhotoRenderer({
       // Två vinkelräta riktningar runt solens riktning (för att flytta den inom solskivan)
       const u = new THREE.Vector3(0, 1, 0).cross(dir0).normalize();
       const v = dir0.clone().cross(u).normalize();
-      sunL.intensity = 2.3;
-      sunL.color.set('#fff3e2');
-      hemiL.intensity = 0.12;
-      scene.environmentIntensity = 0.12;
+      // Skalat efter vald tid på dygnet (vyns vanliga ljus är 2 för solen och 0,3 för himlen mitt på dagen)
+      const dayK = Math.min(1, saved.env / 0.3);
+      sunL.intensity = 2.3 * Math.min(1.2, saved.sunI / 2);
+      sunL.color.lerp(new THREE.Color('#fff3e2'), 0.5);
+      hemiL.intensity = 0.12 * dayK;
+      scene.environmentIntensity = 0.12 * dayK;
+      sky.intensity = 1.25 * dayK;
 
       let ok = true;
       try {
