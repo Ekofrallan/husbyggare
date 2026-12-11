@@ -5,6 +5,7 @@ import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
@@ -129,6 +130,15 @@ function leafMaterial(color: string) {
   return m;
 }
 const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateZ(Math.PI / 2);
+const discGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2);
+// Lådor med rundade kanter, i verklig storlek (meter). Sparas per storlek så att samma låda bara byggs en gång.
+const roundCache = new Map<string, THREE.BufferGeometry>();
+function roundBox(w: number, h: number, d: number, r: number) {
+  const key = [w, h, d, r].map((v) => Math.round(v * 1000)).join('|');
+  let g = roundCache.get(key);
+  if (!g) roundCache.set(key, (g = new RoundedBoxGeometry(w, h, d, r > 0.03 ? 4 : 2, r)));
+  return g;
+}
 
 /**
  * Form i väggens plan (s, h i mm) sträckt genom väggen (djup i meter), centrerad på väggens mittlinje.
@@ -1071,7 +1081,10 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
         if (h <= 0) return null;
         if (p.c === 'mirror' && !selected) return <MirrorPlane key={i} w={p.w * MM} h={h} pos={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, (p.y + p.d / 2 + 1) * MM]} />;
         // Växternas gröna delar blir lövverk
-        const leaf = plant && p.c === 'main' && p.s !== 'cyl' && p.s !== 'wheel';
+        const leaf = plant && p.c === 'main' && (p.s === 'ball' || p.s === 'cone' || p.s === 'box');
+        // Lådor får rundade kanter: angivet mått eller en liten avrundning efter storleken
+        const minDim = Math.min(p.w, p.d, p.z1 - p.z0);
+        const r = p.s === 'box' && !leaf ? Math.min(p.r ?? Math.min(10, minDim * 0.2), minDim * 0.49) : 0;
         const m =
           p.c === 'glass' ? colorMaterial('', true) : p.c === 'mirror' ? colorMaterial('#c8ccce') : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
         return (
@@ -1080,11 +1093,12 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
             geometry={
               leaf
                 ? p.s === 'ball' ? leafBallGeo : p.s === 'cone' ? leafConeGeo : leafBoxGeo
-                : p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : boxGeo
+                : r >= 1 ? roundBox(p.w * MM, h, p.d * MM, r * MM)
+                : p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : p.s === 'disc' ? discGeo : boxGeo
             }
             material={m}
             position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
-            scale={[p.w * MM, h, p.d * MM]}
+            scale={r >= 1 ? [1, 1, 1] : [p.w * MM, h, p.d * MM]}
             castShadow={p.c !== 'glass'}
             receiveShadow
           />

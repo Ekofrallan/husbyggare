@@ -27,7 +27,7 @@ trapptyper på listan just nu.
 
 ### 3D-grafik (senare steg)
 Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.md). Kvar:
-- [ ] Riktiga 3D-möbler – se Mindre förbättringar längre ner.
+- [x] Riktiga 3D-möbler – byggda i koden (steg 7, 2026-12-11). Färdiga modeller (glTF) kan provas senare, se längre ner.
 
 ## Bättre grafik – plan i steg (2026-12-10)
 Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ Snygg och ⚡ Snabb bild och i 📷 Fotobild.
@@ -40,7 +40,7 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 - [x] **Steg 4 (klart 2026-12-11, se PLAN.md; kvar: inget eget ljus i lampor man ritat själv, inga stjärnor) – Ljus och himmel:** solen efter husets läge mot norr, med val av tid på dygnet och årstid (bra för att se var solen ligger på tomten), mjukare och mer naturlig himmel, kvällsläge där lamporna inne lyser.
 - [x] **Steg 5 (klart 2026-12-11, se PLAN.md; kvar: långa staket får glesare spjälor, marken är plan – ingen lutning eller höjdskillnad) – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
 - [x] **Steg 6 (klart 2026-12-11, se PLAN.md; kvar: fönsterglas speglar bara himmelsljuset, inte omgivningen; golvlisten kan få små ljusa prickar i överkanten på nära håll) – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
-- [ ] **Steg 7 – Riktiga 3D-möbler:** möbelmodeller (glTF) i stället för de enkla formerna (samma som punkten längre ner).
+- [x] **Steg 7 – Riktiga 3D-möbler:** klart 2026-12-11 med möbler byggda i koden (sätt 1, se PLAN.md). Kvar: kontorsstol, kamin, badkar och dusch har inte gjorts om; spjälorna i staket blir glesa när det töjs.
 - [ ] **Steg 8 – Fart och fler nivåer:** se till att det fortfarande går lätt på telefon och äldre datorer – slå ihop delar, sänk detaljer på avstånd, ev. en mellannivå mellan Snabb och Snygg.
 
 ## Kvarvarande faser
@@ -50,4 +50,4 @@ Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
 - [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
-- [ ] Riktiga 3D-möbelmodeller (t.ex. glTF) som alternativ till de enkla formerna.
+- [ ] Färdiga 3D-möbelmodeller (t.ex. glTF) för några få möbler, om möblerna byggda i koden inte räcker. Fråga först innan något laddas ner.

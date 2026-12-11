@@ -396,3 +396,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Kvällsljuset använder elritningens taklampor – både de framräknade och de man ritat själv. Rum utan lampa får en i mitten. Ljuset delas mellan rummets lampor. Lampan sitter vid innertaket även på vindsvåningar.
 - Speglar: två nya möbler, Spegel (över handfat) och Helkroppsspegel, med en riktig spegelbild av rummet (three.js Reflector).
 - Dagsljus genom fönstren fanns redan: glas kastar ingen skugga, så solen ritar ljusfläckar på golvet. Fläckarna följer nu klockslaget.
+
+### Bättre grafik steg 7 – möblerna (2026-12-11)
+- Möblerna byggs fortfarande i koden (inga filer att ladda ner), men med fler och mjukare delar. 2D-symbolerna är oförändrade – detaljerna syns bara i 3D.
+- Alla lådor i möblerna får rundade kanter i 3D (RoundedBoxGeometry, en liten avrundning efter storleken eller ett eget mått `r` per del).
+- Soffor och fåtölj: ben i stället för svart sockel, mjuka sittdynor, ryggkuddar och rundade armstöd.
+- Sängar: ben, mjuk madrass, täcke som hänger över kanterna, uppvikt kant och rundade kuddar.
+- Köksskåp, överskåp, kyl/frys, diskmaskin, garderob, TV-bänk: luckor med springor och handtag (`doors()`). Byrå och nattduksbord: lådor med handtag (`drawers()`). Spis med ugnslucka, tvättmaskin med rund lucka (ny form `disc`).
+- Bokhylla med hyllplan och böcker i olika färger. Stol med ryggstöd på stolpar. Krukväxt med lövverk. WC med rundad skål och fot.
