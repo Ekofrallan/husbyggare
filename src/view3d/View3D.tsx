@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
@@ -29,6 +30,7 @@ import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
 import { clock, eveningHour, lightSetup, loadLight, MONTHS, saveLight, type Daylight } from './daylight';
 import { NightLights } from './NightLights';
+import { InteriorTrim } from './InteriorTrim';
 import { compassName } from '../model/north';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
 import { computeConstruction } from '../construction';
@@ -111,6 +113,15 @@ function foliage(g0: THREE.BufferGeometry, amount: number, seed: number, alongX 
 const leafBallGeo = foliage(new THREE.IcosahedronGeometry(0.5, 4), 0.22, 1.3);
 const leafBoxGeo = foliage(new THREE.BoxGeometry(1, 1, 1, 40, 10, 6), 0.12, 2.1, false);
 const leafConeGeo = foliage(new THREE.ConeGeometry(0.5, 1, 26, 8), 0.12, 3.7);
+/** Spegel: en riktig spegelbild av rummet (bilden räknas om varje gång spegeln syns) */
+function MirrorPlane({ w, h, pos }: { w: number; h: number; pos: [number, number, number] }) {
+  const obj = useMemo(() => new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 512, textureHeight: Math.round((512 * h) / w), color: 0xc8ccce, clipBias: 0.003 }), [w, h]);
+  useEffect(() => () => {
+    obj.geometry.dispose();
+    obj.dispose();
+  }, [obj]);
+  return <primitive object={obj} position={pos} />;
+}
 const leafMats = new Map<string, THREE.MeshStandardMaterial>();
 function leafMaterial(color: string) {
   let m = leafMats.get(color);
@@ -306,7 +317,7 @@ export default function View3D() {
           />
         ))}
         {/* Kvällsljus: tända taklampor */}
-        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights floors={visible} elev={elev} night={night} />}
+        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} />}
 
         {(show.innervagg || show.mobler) && (
           <Chimneys house={house} visible={visible} active={floor} cut={cut} roofShown={!!roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id))} />
@@ -631,6 +642,8 @@ function FloorGroup({
       {boxes.map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
+      {/* Golvlister och taklister */}
+      {show.innervagg && <InteriorTrim house={house} floor={floor} rooms={rooms} cut={cut} />}
       {/* Fönsterbleck, foder, fönsterbänkar, handtag, sockel, knutbrädor och entrélampa */}
       {show.innervagg && (
         <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} night={night} />
@@ -1056,10 +1069,11 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
       {parts.map((p, i) => {
         const h = (p.z1 - p.z0) * MM;
         if (h <= 0) return null;
+        if (p.c === 'mirror' && !selected) return <MirrorPlane key={i} w={p.w * MM} h={h} pos={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, (p.y + p.d / 2 + 1) * MM]} />;
         // Växternas gröna delar blir lövverk
         const leaf = plant && p.c === 'main' && p.s !== 'cyl' && p.s !== 'wheel';
         const m =
-          p.c === 'glass' ? colorMaterial('', true) : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
+          p.c === 'glass' ? colorMaterial('', true) : p.c === 'mirror' ? colorMaterial('#c8ccce') : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
         return (
           <mesh
             key={i}

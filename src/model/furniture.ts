@@ -28,7 +28,7 @@ export interface Part {
   d: number;
   z0: number;
   z1: number;
-  /** 'main' = möbelns valda färg, 'glass' = glas, annars en färgkod */
+  /** 'main' = möbelns valda färg, 'glass' = glas, 'mirror' = spegel, annars en färgkod */
   c: string;
   /** false = ritas inte i 2D */
   plan?: boolean;
@@ -315,6 +315,10 @@ export const FURNITURE: FurnDef[] = [
     parts: [box(0, -250, 380, 150, 380, 800), cyl(0, 70, 360, 480, 0, 400), cyl(0, 80, 260, 340, 400, 405, '#e3e9ee')],
     wallSnap: true,
   },
+  { type: 'spegel', name: 'Spegel (över handfat)', cat: 'bad', w: 600, d: 30, h: 1850, color: '#e8e6e1', wallSnap: true,
+    parts: [box(0, 0, 600, 20, 1050, 1850), box(0, 6, 560, 12, 1070, 1830, 'mirror')] },
+  { type: 'helspegel', name: 'Helkroppsspegel', cat: 'sovrum', w: 500, d: 30, h: 1850, color: '#c9a77c', wallSnap: true,
+    parts: [box(0, 0, 500, 20, 150, 1850), box(0, 6, 460, 12, 170, 1830, 'mirror')] },
   {
     type: 'handfat',
     name: 'Handfat',

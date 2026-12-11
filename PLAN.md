@@ -390,3 +390,9 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Dis mot horisonten (fog). Marken går 400 m åt varje håll och tonar bort i himlens färg – ingen synlig kant. På kvällen är diset mörkt.
 - Träd, buskar, häckar och blommor: lövverket har knöliga, mjukt rundade former med ljusare topp och mörkare undersida i stället för släta klot och lådor. Granen har våningar av grenar, lövträdet fler kronklumpar och en gren.
 - Nytt trädgårdsföremål: Staket (spjälor), med meter och à-pris i materiallistan.
+
+### Bättre grafik steg 6 – inomhus (2026-12-11)
+- Golvlister och taklister (src/view3d/InteriorTrim.tsx) längs varje rums insida. Golvlisten har glapp vid dörrar och öppningar, och kanter mot räcken och zongränser får inga lister. Taklist bara där innertaket är plant i full höjd (inte under snedtak). Med "Väggar nere" visas bara golvlisten.
+- Kvällsljuset använder elritningens taklampor – både de framräknade och de man ritat själv. Rum utan lampa får en i mitten. Ljuset delas mellan rummets lampor. Lampan sitter vid innertaket även på vindsvåningar.
+- Speglar: två nya möbler, Spegel (över handfat) och Helkroppsspegel, med en riktig spegelbild av rummet (three.js Reflector).
+- Dagsljus genom fönstren fanns redan: glas kastar ingen skugga, så solen ritar ljusfläckar på golvet. Fläckarna följer nu klockslaget.

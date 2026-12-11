@@ -33,7 +33,7 @@ export function FurnitureSymbol({
     <g opacity={ghost ? 0.6 : 1}>
       {!plant && <polygon points={pts(furnCorners(f))} fill={tint(f.color, 0.7)} stroke={stroke} strokeWidth={sw} />}
       {parts.map((p, i) => {
-        const fill = p.c === 'main' ? tint(f.color) : p.c === 'glass' ? 'none' : tint(p.c, 0.25);
+        const fill = p.c === 'main' ? tint(f.color) : p.c === 'glass' ? 'none' : p.c === 'mirror' ? '#dfe7ec' : tint(p.c, 0.25);
         if (p.s !== 'box') {
           const c = toPlan(f, { x: p.x, y: p.y });
           return (
