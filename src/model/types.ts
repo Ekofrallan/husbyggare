@@ -26,7 +26,7 @@ export interface EquipPlace {
 }
 
 export type PavingKind = 'vag' | 'rondell' | 'yta';
-export type PavingMat = 'grus' | 'asfalt' | 'gras' | 'rabatt';
+export type PavingMat = 'grus' | 'asfalt' | 'gras' | 'rabatt' | 'plattor';
 export interface Paving {
   id: Id;
   kind: PavingKind;

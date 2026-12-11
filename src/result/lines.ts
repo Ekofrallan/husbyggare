@@ -152,6 +152,7 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add(TOMT, 'Buske (stor)', 'st', nPlant('buske'));
   add(TOMT, 'Buske (liten)', 'st', nPlant('litenbuske'));
   add(TOMT, 'Häckplantor, ca 4 per meter', 'm', plants.filter((f) => f.type === 'hack').reduce((s, f) => s + f.w / 1000, 0));
+  add(TOMT, 'Staket av trä med spjälor, ca 1,1 m', 'm', plants.filter((f) => f.type === 'staket').reduce((s, f) => s + f.w / 1000, 0));
   add(TOMT, 'Perenner/blommor (grupp om ca 5 plantor)', 'st', nPlant('blommor'));
   // Eldstäder och skorstenar
   const chs = chimneys(house);

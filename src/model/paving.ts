@@ -14,6 +14,7 @@ export const PAVING_KINDS: { id: PavingKind; label: string; hint: string }[] = [
 export const PAVING_MATS: { id: PavingMat; label: string; color: string; item: string }[] = [
   { id: 'grus', label: 'Grus', color: '#d8ceb9', item: 'Uppfart grus: schakt, geotextil, bärlager 0–32 och slitlager 0–16' },
   { id: 'asfalt', label: 'Asfalt', color: '#6d6f72', item: 'Uppfart asfalt: schakt, geotextil, bärlager och asfalt 40 mm' },
+  { id: 'plattor', label: 'Plattor', color: '#a8a59d', item: 'Gång/uteplats av betongplattor: schakt, bärlager, sättsand och plattor' },
   { id: 'gras', label: 'Gräsmatta', color: '#94bf6e', item: 'Gräsmatta: matjord 10 cm, finplanering och sådd' },
   { id: 'rabatt', label: 'Rabatt', color: '#7b5d43', item: 'Rabatt: planteringsjord 30 cm och täckbark' },
 ];
@@ -21,7 +22,7 @@ export const PAVING_MATS: { id: PavingMat; label: string; color: string; item: s
 /** Hårdgjord yta (uppfart) – annars trädgård */
 export const isHard = (m: PavingMat) => m === 'grus' || m === 'asfalt';
 /** Ritordning: gräset underst, rabatter överst */
-const ORDER: Record<PavingMat, number> = { gras: 0, grus: 1, asfalt: 2, rabatt: 3 };
+const ORDER: Record<PavingMat, number> = { gras: 0, grus: 1, asfalt: 2, plattor: 3, rabatt: 4 };
 export const pavingSorted = (list: Paving[] = []) => list.map((p, i) => ({ p, i })).sort((a, b) => ORDER[a.p.mat] - ORDER[b.p.mat] || a.i - b.i).map((x) => x.p);
 /** Höjd över marken i 3D (m) så att ytorna inte flimrar mot varandra */
 export const pavingLift = (m: PavingMat) => 0.004 + ORDER[m] * 0.003;

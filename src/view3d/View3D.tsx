@@ -3,6 +3,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
@@ -34,13 +35,13 @@ import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL } from '../model/ground';
-import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
+import { DEFAULT_MAT, getMaterial, GROUND_MATERIALS, type MaterialDef } from '../model/materials';
 import { furnDef, scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Furniture, House } from '../model/types';
 import { chimneyOutline, chimneys, chimneysThrough, type Chimney } from '../model/chimney';
-import { EDGE_COLOR, groundFloorOf, ISLAND_COLOR, pavingLift, pavingMat, pavingShape, pavingSorted } from '../model/paving';
+import { EDGE_COLOR, groundFloorOf, ISLAND_COLOR, pavingLift, pavingShape, pavingSorted } from '../model/paving';
 import type { Paving } from '../model/types';
 
 const CUT_HEIGHT = 1100; // mm, höjd för nedskurna väggar
@@ -77,6 +78,45 @@ function prismGeo(pts: Point[], h: number) {
 const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 const ballGeo = new THREE.SphereGeometry(0.5, 22, 14);
 const coneGeo = new THREE.ConeGeometry(0.5, 1, 22);
+
+// Lövverk: knöliga former i stället för släta klot och lådor, ljusare upptill och mörkare nedtill.
+// Samma punkt flyttas alltid lika mycket (räknas från läget), så att ytan hänger ihop.
+function foliage(g0: THREE.BufferGeometry, amount: number, seed: number, alongX = true) {
+  // Slå ihop hörn som ligger på samma ställe, så att ytan blir mjukt rundad (inte kantig)
+  g0.deleteAttribute('normal');
+  g0.deleteAttribute('uv');
+  const g = mergeVertices(g0, 1e-4);
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  const h = (x: number, y: number, z: number) => {
+    const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const col: number[] = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = h(Math.round(v.x * 40), Math.round(v.y * 40), Math.round(v.z * 40));
+    // Stora bulor (lågfrekvent) och små knölar
+    const big = Math.sin(v.x * 9 + seed) * Math.sin(v.y * 7 + seed * 0.5) * Math.sin(v.z * 8 - seed) * 0.5;
+    const k = 1 + amount * (big + (n - 0.5) * 0.6);
+    // Häcken (låda) sträcks ut på längden: där blir det bara knölar i höjd och djup
+    p.setXYZ(i, alongX ? v.x * k : v.x, v.y * k, v.z * k);
+    const light = 0.78 + 0.32 * (v.y + 0.5) + (n - 0.5) * 0.18;
+    col.push(light, light, light);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const leafBallGeo = foliage(new THREE.IcosahedronGeometry(0.5, 4), 0.22, 1.3);
+const leafBoxGeo = foliage(new THREE.BoxGeometry(1, 1, 1, 40, 10, 6), 0.12, 2.1, false);
+const leafConeGeo = foliage(new THREE.ConeGeometry(0.5, 1, 26, 8), 0.12, 3.7);
+const leafMats = new Map<string, THREE.MeshStandardMaterial>();
+function leafMaterial(color: string) {
+  let m = leafMats.get(color);
+  if (!m) leafMats.set(color, (m = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.95 })));
+  return m;
+}
 const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateZ(Math.PI / 2);
 
 /**
@@ -206,6 +246,8 @@ export default function View3D() {
       >
         {!nice && <color attach="background" args={[night > 0.5 ? '#1a2235' : '#e9eef2']} />}
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
+        {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
+        <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
         <hemisphereLight ref={hemiRef} args={[night > 0.5 ? '#8fa3cc' : '#ffffff', '#b9c9a3', (nice ? 0.4 : 0.9) * ls.sky]} />
         <PhotoRenderer sun={sunRef} hemi={hemiRef} center={b.center} size={b.size} />
@@ -745,7 +787,7 @@ function FoundationMesh({ f, selected, floorId }: { f: import('../model/types').
 function Ground({ house, center, visible }: { house: House; center: [number, number]; visible: boolean }) {
   const cut = useMemo(() => groundCut(house), [house]);
   const geo = useMemo(() => {
-    const S = 100000; // 100 m åt varje håll
+    const S = 400000; // 400 m åt varje håll – kanten försvinner i diset vid horisonten
     const cx = center[0] / MM;
     const cy = center[1] / MM;
     const outer: Point[] = [
@@ -769,6 +811,10 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
       }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    // Texturkoordinater i meter (gräsets bild upprepas efter sin storlek)
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i], pos[i + 1]);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     return g;
   }, [cut, center]);
@@ -781,7 +827,7 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.01, 0]}
         receiveShadow
-        material={mat.ground}
+        material={threeMaterial(GROUND_MATERIALS.gras)}
         onClick={(e) => {
           e.stopPropagation();
           useStore.getState().setSelection(null);
@@ -898,7 +944,7 @@ function PavingMesh({ p, floorId, selected }: { p: Paving; floorId: string; sele
   };
   return (
     <group>
-      <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, pavingLift(p.mat), 0]} receiveShadow material={selected ? mat.selected : colorMaterial(pavingMat(p.mat).color)} onClick={onClick} />
+      <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, pavingLift(p.mat), 0]} receiveShadow material={selected ? mat.selected : threeMaterial(GROUND_MATERIALS[p.mat])} onClick={onClick} />
       {islands.map((g, i) => (
         <mesh key={i} geometry={g} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={colorMaterial(ISLAND_COLOR)} castShadow receiveShadow onClick={onClick} />
       ))}
@@ -994,6 +1040,7 @@ function RoomFloor({
 
 function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boolean; floorId: string }) {
   const parts = useMemo(() => scaledParts(f), [f]);
+  const plant = !!furnDef(f.type)?.plant;
   return (
     <group
       position={[f.center.x * MM, 0, f.center.y * MM]}
@@ -1009,12 +1056,18 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
       {parts.map((p, i) => {
         const h = (p.z1 - p.z0) * MM;
         if (h <= 0) return null;
+        // Växternas gröna delar blir lövverk
+        const leaf = plant && p.c === 'main' && p.s !== 'cyl' && p.s !== 'wheel';
         const m =
-          p.c === 'glass' ? colorMaterial('', true) : selected && p.c === 'main' ? mat.selected : colorMaterial(p.c === 'main' ? f.color : p.c);
+          p.c === 'glass' ? colorMaterial('', true) : selected && p.c === 'main' ? mat.selected : leaf ? leafMaterial(f.color) : colorMaterial(p.c === 'main' ? f.color : p.c);
         return (
           <mesh
             key={i}
-            geometry={p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : boxGeo}
+            geometry={
+              leaf
+                ? p.s === 'ball' ? leafBallGeo : p.s === 'cone' ? leafConeGeo : leafBoxGeo
+                : p.s === 'cyl' ? cylGeo : p.s === 'ball' ? ballGeo : p.s === 'cone' ? coneGeo : p.s === 'wheel' ? wheelGeo : boxGeo
+            }
             material={m}
             position={[p.x * MM, ((p.z0 + p.z1) / 2) * MM, p.y * MM]}
             scale={[p.w * MM, h, p.d * MM]}

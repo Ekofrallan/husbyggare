@@ -20,6 +20,8 @@ const RULES: Rule[] = [
   [/^Uppfart asfalt/i, 450, 400],
   [/^Kantsten i betong eller granit/i, 250, 300],
   [/^Plantering i rondellens ö/i, 120, 80],
+  [/^Gång\/uteplats av betongplattor/i, 450, 500],
+  [/^Staket av trä med spjälor/i, 450, 400],
   [/^Gräsmatta: matjord/i, 90, 60],
   [/^Rabatt: planteringsjord/i, 250, 150],
   [/^Lövträd, ca/i, 2500, 800],

@@ -38,7 +38,7 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 - [x] **Steg 3 – Fasaden:** klart 2026-12-11 (se PLAN.md). Kvar: väggen mellan huset och ett uterum visar innerväggens vita färg ovanför uterummets tak; fönster sitter fortfarande mitt i väggen (inget djupt smyg).
   Ursprunglig beskrivning: fönster och dörrar med karm, båge och djup (sitter en bit in i väggen, med smyg och fönsterbleck), foder, sockel där grunden syns, knutbrädor i hörnen, ytterbelysning vid entrén.
 - [x] **Steg 4 (klart 2026-12-11, se PLAN.md; kvar: inget eget ljus i lampor man ritat själv, inga stjärnor) – Ljus och himmel:** solen efter husets läge mot norr, med val av tid på dygnet och årstid (bra för att se var solen ligger på tomten), mjukare och mer naturlig himmel, kvällsläge där lamporna inne lyser.
-- [ ] **Steg 5 – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
+- [x] **Steg 5 (klart 2026-12-11, se PLAN.md; kvar: långa staket får glesare spjälor, marken är plan – ingen lutning eller höjdskillnad) – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
 - [ ] **Steg 6 – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
 - [ ] **Steg 7 – Riktiga 3D-möbler:** möbelmodeller (glTF) i stället för de enkla formerna (samma som punkten längre ner).
 - [ ] **Steg 8 – Fart och fler nivåer:** se till att det fortfarande går lätt på telefon och äldre datorer – slå ihop delar, sänk detaljer på avstånd, ev. en mellannivå mellan Snabb och Snygg.

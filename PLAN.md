@@ -383,3 +383,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Låg sol ger varmare och svagare ljus. Himlen (Sky) följer solen. Himmelsljuset och fyllnadsljuset dämpas i skymningen.
 - När solen gått ner (kvällsläge): mörkblå himmel, svagt blåaktigt månljus, en tänd taklampa i varje rum (högst 24, de största först, src/view3d/NightLights.tsx) och lysande entrélampor med eget ljus. "Kväll" väljer första mörka klockslaget den månaden (kl. 23 i juni).
 - Fotobild följer vald tid (kvällsbild blir mörk).
+
+### Bättre grafik steg 5 – tomten (2026-12-11)
+- Marken och ytorna på tomten har riktiga material som ritas fram i webbläsaren (GROUND_MATERIALS i src/model/materials.ts): gräs med fläckar och strån, grus, asfalt, täckbark i rabatter.
+- Nytt material för ytor och gångar: Plattor (betongplattor), med egen rad och à-pris i materiallistan.
+- Dis mot horisonten (fog). Marken går 400 m åt varje håll och tonar bort i himlens färg – ingen synlig kant. På kvällen är diset mörkt.
+- Träd, buskar, häckar och blommor: lövverket har knöliga, mjukt rundade former med ljusare topp och mörkare undersida i stället för släta klot och lådor. Granen har våningar av grenar, lövträdet fler kronklumpar och en gren.
+- Nytt trädgårdsföremål: Staket (spjälor), med meter och à-pris i materiallistan.

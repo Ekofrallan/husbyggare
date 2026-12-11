@@ -57,6 +57,11 @@ const SURFACES: Record<string, Surface> = {
   'fasad-tegel': SURF('fogar', 5, 0.9, 1),
   'fasad-tegel-gult': SURF('fogar', 5, 0.9, 1),
   'fasad-puts-vit': SURF('ojamn', 3, 0.95),
+  'mark-gras': SURF('ojamn', 4, 0.95),
+  'mark-grus': SURF('ojamn', 5, 0.95),
+  'mark-asfalt': SURF('ojamn', 2, 0.9),
+  'mark-rabatt': SURF('ojamn', 5, 1),
+  'mark-plattor': SURF('fogar', 4, 0.85, 1),
   'fasad-puts-gra': SURF('ojamn', 3, 0.95),
   'tak-betong-svart': SURF('fogar', 5, 0.75, 0.9),
   'tak-tegel-rod': SURF('fogar', 5, 0.7, 0.9),
@@ -274,6 +279,65 @@ const checker = (a: string, b: string, n: number) => (ctx: CanvasRenderingContex
   noise(ctx, S, 0.03, rnd);
 };
 
+// ---------- Mark (tomten i 3D) ----------
+
+/** Ritar en form på alla fyra sidor om kanten, så att bilden går ihop när den upprepas */
+function wrapDraw(S: number, x: number, y: number, r: number, draw: (x: number, y: number) => void) {
+  for (const dx of [0, -S, S])
+    for (const dy of [0, -S, S]) {
+      const px = x + dx, py = y + dy;
+      if (px + r < 0 || px - r > S || py + r < 0 || py - r > S) continue;
+      draw(px, py);
+    }
+}
+
+/** Gräsmatta: fläckar i olika grönt och korta strån */
+const grass = (base: string) => (ctx: CanvasRenderingContext2D, S: number, rnd: () => number) => {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 60; i++) {
+    const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 34;
+    ctx.fillStyle = shade(base, (rnd() - 0.5) * 0.12);
+    ctx.globalAlpha = 0.35;
+    wrapDraw(S, x, y, r, (px, py) => {
+      ctx.beginPath();
+      ctx.ellipse(px, py, r, r * (0.6 + rnd() * 0.4), rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * S, y = rnd() * S, l = 2 + rnd() * 4, a = -Math.PI / 2 + (rnd() - 0.5) * 1.2;
+    ctx.strokeStyle = shade(base, (rnd() - 0.45) * 0.28);
+    wrapDraw(S, x, y, l, (px, py) => {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l);
+      ctx.stroke();
+    });
+  }
+  ctx.globalAlpha = 1;
+  noise(ctx, S, 0.05, rnd);
+};
+
+/** Grus/stenar: små runda stenar i olika ljusa toner */
+const pebbles = (base: string, n: number, size: number) => (ctx: CanvasRenderingContext2D, S: number, rnd: () => number) => {
+  ctx.fillStyle = shade(base, -0.12);
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * S, y = rnd() * S, r = size * (0.5 + rnd());
+    ctx.fillStyle = shade(base, (rnd() - 0.4) * 0.3);
+    wrapDraw(S, x, y, r, (px, py) => {
+      ctx.beginPath();
+      ctx.ellipse(px, py, r, r * (0.6 + rnd() * 0.4), rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  noise(ctx, S, 0.06, rnd);
+};
+
+
 // ---------- Inbyggda material ----------
 
 const B = (id: string, name: string, category: MatCategory, tile: number, color: string, gen: MaterialDef['gen']): MaterialDef => ({
@@ -417,3 +481,12 @@ function makeSeamless(ctx: CanvasRenderingContext2D, S: number) {
     ctx.putImageData(out, 0, 0);
   }
 }
+
+/** Markytor på tomten i 3D (visas inte i materialväljaren) */
+export const GROUND_MATERIALS = {
+  gras: B('mark-gras', 'Gräs', 'golv', 2500, '#869f68', grass('#869f68')),
+  grus: B('mark-grus', 'Grus', 'golv', 800, '#d4c9b2', pebbles('#d4c9b2', 1400, 3)),
+  asfalt: B('mark-asfalt', 'Asfalt', 'golv', 1000, '#5f6164', pebbles('#606265', 2500, 1.4)),
+  rabatt: B('mark-rabatt', 'Täckbark', 'golv', 1000, '#6b4e37', pebbles('#6b4e37', 700, 5)),
+  plattor: B('mark-plattor', 'Betongplattor', 'golv', 1400, '#a8a59d', tiles('#a8a59d', '#7d7a73', 4, 2, 0.05)),
+};
