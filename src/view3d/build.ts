@@ -65,21 +65,39 @@ function wallBox(
   extra: Partial<Box>,
 ): Box | null {
   if (s1 - s0 < 1 || h1 - h0 < 1) return null;
-  if (clipTop) {
+  const ct = clipTop;
+  if (ct) {
     // Under snedtaket: väggbiten följer taket i överkant
     const n = Math.max(1, Math.ceil((s1 - s0) / 150));
     const tops: [number, number][] = [];
     let cut = false;
     for (let i = 0; i <= n; i++) {
       const s = s0 + ((s1 - s0) * i) / n;
-      const t = clipTop(w, s);
+      const t = ct(w, s);
       const h = t === null ? h1 : Math.max(h0, Math.min(h1, t));
       if (h < h1 - 1) cut = true;
       tops.push([s, h]);
     }
     if (cut) {
       if (tops.every(([, h]) => h <= h0 + 1)) return null;
-      return wallFace(w, key, [[s0, h0], [s1, h0], ...tops.reverse()], depth, extra);
+      // Skär bort ändarna där taket ligger under bitens underkant – annars blir det en platt remsa
+      // (lika djup som väggen) som syns ovanpå taket
+      const raw = tops.map(([s]) => ct(w, s));
+      const above = (i: number) => tops[i][1] > h0 + 1;
+      let i0 = 0, i1 = tops.length - 1;
+      while (!above(i0)) i0++;
+      while (!above(i1)) i1--;
+      const cross = (i: number, j: number): [number, number] => {
+        // Där takets höjd passerar underkanten mellan prov i och j
+        const ti = raw[i] ?? h1, tj = raw[j] ?? h1;
+        const k = Math.abs(tj - ti) < 1e-6 ? 0 : (h0 - ti) / (tj - ti);
+        return [tops[i][0] + (tops[j][0] - tops[i][0]) * Math.max(0, Math.min(1, k)), h0];
+      };
+      const run = tops.slice(i0, i1 + 1);
+      const start: [number, number][] = i0 > 0 ? [cross(i0 - 1, i0)] : [[s0, h0]];
+      const end: [number, number][] = i1 < tops.length - 1 ? [cross(i1, i1 + 1)] : [[s1, h0]];
+      // Botten från start till slut, sedan överkanten baklänges (ändarna blir spetsar som möter taket)
+      return wallFace(w, key, [...start, ...end, ...run.reverse()], depth, extra);
     }
   }
   const u = wallDir(w);

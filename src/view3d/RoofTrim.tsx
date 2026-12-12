@@ -1,5 +1,5 @@
-// Takets detaljer i 3D: takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör (se model/rooftrim.ts).
-import { useMemo } from 'react';
+// Takets detaljer i 3D: takfotsbrädor, vindskivor, nockpannor, hängrännor, stuprör och plåt (se model/rooftrim.ts).
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { RoofModel } from '../model/roof';
 import { roofTrim, type P3, type TrimEdge } from '../model/rooftrim';
@@ -136,12 +136,26 @@ export function RoofTrim({ house, model, roofColor }: { house: House; model: Roo
         if (pc) out.push(pc);
       }
     }
-    return out;
+    // Plåt i ränndalar och runt takkupor: alla remsor i en kropp
+    let flash: THREE.BufferGeometry | null = null;
+    if (t.flash.length) {
+      const pos: number[] = [];
+      for (const q of t.flash) {
+        const v = q.map(V);
+        for (let i = 1; i + 1 < v.length; i++) for (const p of [v[0], v[i], v[i + 1]]) pos.push(p.x, p.y, p.z);
+      }
+      flash = new THREE.BufferGeometry();
+      flash.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      flash.computeVertexNormals();
+    }
+    return { out, flash, metal };
   }, [house, model, roofColor]);
+  useEffect(() => () => pieces.flash?.dispose(), [pieces]);
 
   return (
     <group>
-      {pieces.map((p, i) => (
+      {pieces.flash && <mesh geometry={pieces.flash} material={pieces.metal} receiveShadow />}
+      {pieces.out.map((p, i) => (
         <mesh key={i} geometry={p.geo} material={p.mat} matrix={p.m} matrixAutoUpdate={false} castShadow receiveShadow />
       ))}
     </group>

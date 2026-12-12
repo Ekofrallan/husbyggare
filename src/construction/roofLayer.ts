@@ -3,7 +3,7 @@ import { getMaterial } from '../model/materials';
 import { polygonArea } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
-import { isBeamTruss, junctionMode, polyArea3, roofModel, sadelProfile, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
+import { isBeamTruss, junctionMode, polyArea3, roofModel, roofZAt, sadelProfile, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
 import { wallInfills } from '../model/ceiling';
@@ -271,9 +271,23 @@ export function buildRoofLayer(house: House): LayerResult {
           // Bjälkens överkant ligger i takets plan (under råsponten) – mittlinjen alltså en halv bjälkhöjd längre ner
           const drop = (rafterD / 2) * Math.hypot(1, ts) + ROOFING;
           const glulam = rafterD > 245;
+          // Vid en takkupa har taket ett hål: bjälken börjar först där takytan finns (ovanför kupan, avväxlad)
+          let from = out;
+          const roofHere = (k: number) => {
+            const p = P(t, sg * k, 0);
+            const ze = H - (k - half) * ts;
+            const z = roofZAt(roof, p, ze - 300);
+            return z !== null && Math.abs(z - ze) < 150;
+          };
+          if (!roofHere(from - 60)) {
+            from -= 60;
+            while (from > d * sg + 300 && !roofHere(from)) from -= 100;
+            from -= 100;
+            if (from < d * sg + 300) continue;
+          }
           add(
             glulam ? `Takbjälke limträ 66×${rafterD}` : `Takbjälke 45×${rafterD}`,
-            P(t, sg * out, H - (out - half) * ts - drop),
+            P(t, sg * from, H - (from - half) * ts - drop),
             P(t, d + (sg * beamW) / 2, ridgeZ - (beamW / 2) * ts - drop),
             rafterD,
             a,

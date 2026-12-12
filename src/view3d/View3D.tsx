@@ -19,7 +19,7 @@ import { isConcrete, isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { bounds, buildStair, buildWalls, MM, type Box } from './build';
-import { extendedWallTop, kneeOf, roofModel, roofZAt, type RoofPoly } from '../model/roof';
+import { extendedWallTop, kneeOf, roofModel, roofOverWall, type RoofPoly } from '../model/roof';
 import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
@@ -587,12 +587,7 @@ function FloorGroup({
             const z = ceilingAt(rm, floor, fe, p);
             return z === null ? null : z - fe;
           }
-          let z: number | null = null;
-          for (const k of [-0.5, 0, 0.5]) {
-            const q = { x: p.x - d.y * w.thickness * k, y: p.y + d.x * w.thickness * k };
-            const zq = roofZAt(rm, q, fe + 100);
-            if (zq !== null && (z === null || zq < z)) z = zq;
-          }
+          const z = roofOverWall(rm, w, s, fe + 100);
           // En bit under takytan så att väggen inte flimrar igenom den
           return z === null ? null : z - fe - 40;
         }

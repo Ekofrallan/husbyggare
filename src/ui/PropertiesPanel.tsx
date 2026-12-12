@@ -3,7 +3,7 @@ import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace,
 import type { EquipPlace } from '../model/types';
 import { carCheck } from '../model/cars';
 import { addDormer, DEFAULT_KNEE, dormerFront, gableTest, setKnee } from '../model/dormer';
-import { kneeOf, roofModel } from '../model/roof';
+import { kneeOf, roofModel, roofOverWall } from '../model/roof';
 import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_MATS, pavingAmounts, updatePaving } from '../model/paving';
 import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
@@ -939,10 +939,29 @@ function WindowStyleOptions({ o, set }: { o: Opening; set: (patch: Partial<Openi
   );
 }
 
+/** Hur mycket öppningens överkant sticker upp i taket (mm) vid närmaste hörn, eller 0 */
+function intoRoof(house: ReturnType<typeof useStore.getState>['house'], floor: Floor, w: Wall, o: Opening): number {
+  if (!isOuterKind(w.kind)) return 0;
+  const rm = roofModel(house);
+  if (!rm) return 0;
+  const fe = floorElevations(house).get(floor.id) ?? 0;
+  const top = o.sill + o.height;
+  if (top > w.height + 1) return 0; // höga fönster genom flera våningar
+  let worst = 0;
+  for (const s of [o.offset - o.width / 2, o.offset + o.width / 2]) {
+    const z = roofOverWall(rm, w, s, fe + 100);
+    // Takets egen tjocklek (reglar, isolering, innertak) räknas in med ungefär 250 mm
+    if (z !== null) worst = Math.max(worst, top - (z - fe - 250));
+  }
+  return worst > 20 ? Math.round(worst) : 0;
+}
+
 function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
   const { apply, setSelection } = useStore.getState();
+  const house = useStore((s) => s.house);
   const w = floor.walls.find((x) => x.id === o.wallId);
   const set = (patch: Partial<Opening>) => apply((f) => updateOpening(f, o.id, patch));
+  const roofHit = w ? intoRoof(house, floor, w, o) : 0;
   return (
     <section>
       <h3>{OPENING_PRESETS[o.kind].label}</h3>
@@ -993,6 +1012,13 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
         </div>
       )}
       {isPassable(o) && <EntranceButton o={o} floor={floor} />}
+      {roofHit > 0 && (
+        <p className="warn">
+          {o.kind === 'fonster'
+            ? `Fönstret når upp i taket i ena hörnet (ungefär ${formatM(roofHit)} för högt där). Gör det lägre, sänk bröstningen eller flytta det längre in mot mitten där taket är högre. I 3D skärs det av mot taket.`
+            : `Öppningen når upp i taket i ena hörnet (ungefär ${formatM(roofHit)} för högt där). Gör den lägre eller flytta den längre in mot mitten där taket är högre. I 3D skärs den av mot taket.`}
+        </p>
+      )}
       <p className="note">
         Dra {o.kind === 'fonster' ? 'fönstret' : 'dörren'} i ritningen för att flytta längs väggen. Kopiera med Ctrl+C och klistra in
         med Ctrl+V – sedan klickar du på väggarna där kopiorna ska sitta.

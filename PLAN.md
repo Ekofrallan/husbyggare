@@ -410,3 +410,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Tre bildlägen på knappen: Snygg → Mellan → Snabb. Mellan har himmelsljus och himmel men inga skuggor i hörnen (N8AO) och mindre skuggbild (2048).
 - Skärpan begränsas: högst 1,5 × skärmens punkter i Snygg, 1,25 i Mellan och 1 i Snabb (viktigt på telefoner med många punkter).
 - Varje möbel slås ihop till en kropp per material (mergeGeometries) – ungefär hälften så många saker att rita för möblerna.
+
+### Taket: fönster vid knävägg och plåt (2026-12-12)
+- Väggbitar som hamnar helt ovanför taket skärs bort i `wallBox` – förut blev de en platt vit remsa ovanpå taket.
+- Fönster- och dörrpanelen varnar när öppningen når upp i taket i ett hörn (taktjocklek ca 250 mm inräknad).
+- Plåt (`flash` i `rooftrim.ts`): i ränndalar (även där flyglars tak bara korsar varandra), där takkupans tak möter huvudtaket och längs kupans sidor med uppvik.
+- Takbjälkar på nockbalk börjar ovanför takkupans öppning i stället för att gå igenom kupan.
+- Rättat: ett lägre tak mot väggens utsida (uterum, lägre del) skar bort väggen och fönstren ovanför i 3D. `roofOverWall` i `roof.ts` räknar bara husets eget tak.

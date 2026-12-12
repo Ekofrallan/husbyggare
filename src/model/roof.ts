@@ -869,3 +869,21 @@ export function extendedWallTop(model: RoofModel | null, floorId: string, a: Poi
     }
   return 0;
 }
+
+/**
+ * Takets lägsta höjd (mm) över en yttervägg på avståndet s längs väggen (båda ytorna och mitten), ovanför höjden above.
+ * Ett lägre tak som bara ligger an mot väggens utsida (uterum, garage) räknas inte – väggen fortsätter upp förbi det.
+ */
+export function roofOverWall(model: RoofModel | null, w: { a: Point; b: Point; thickness: number }, s: number, above: number): number | null {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+  const d = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+  const zs: number[] = [];
+  for (const k of [-0.5, 0, 0.5]) {
+    const z = roofZAt(model, { x: w.a.x + d.x * s - d.y * w.thickness * k, y: w.a.y + d.y * s + d.x * w.thickness * k }, above);
+    if (z !== null) zs.push(z);
+  }
+  if (!zs.length) return null;
+  // Samma takfall skiljer högst så här mycket över väggens tjocklek (60° lutning)
+  const top = Math.max(...zs);
+  return Math.min(...zs.filter((z) => top - z < w.thickness * 1.8 + 50));
+}
