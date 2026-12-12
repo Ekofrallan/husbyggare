@@ -29,6 +29,15 @@ trapptyper på listan just nu.
 Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.md). Kvar:
 - [x] Riktiga 3D-möbler – byggda i koden (steg 7, 2026-12-11). Färdiga modeller (glTF) kan provas senare, se längre ner.
 
+## Nya funktioner för att planera bygget (2026-12-12)
+Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
+- [ ] **Tomt och situationsplan:** rita tomtgränsen och placera huset på tomten. Visa mått till gränserna, varna när huset står för nära (ofta 4,5 m) och räkna byggd yta mot vad detaljplanen tillåter. Situationsplan som ritning – den till bygglovet ska bygga på kommunens karta.
+- [ ] **Hela budgeten och månadskostnaden:** tomt, lagfart, pantbrev, bygglovsavgift, anslutning av el och vatten, kontrollansvarig och reserv utöver själva bygget. Lån, ränta och driftkostnad räknas om till en summa per månad.
+- [ ] **Jämför två varianter:** kopiera huset, ändra något och se skillnaden i yta, pris och energi sida vid sida.
+- [ ] **Kontroll av planlösningen:** påpeka trånga passager, för lite förvaring, mörka rum och sovrum vägg i vägg med tvättstugan. Även tillgänglighet, t.ex. plats för rullstol.
+- [ ] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum.
+- [ ] **Höjder på tomten:** grund och ritningar följer marklutningen (idag syns den bara i 3D), suterränghus, och hur mycket jord som ska grävas bort eller fyllas på.
+
 ## Bättre grafik – plan i steg (2026-12-10)
 Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ Snygg och ⚡ Snabb bild och i 📷 Fotobild.
 - [x] **Steg 1 – Städa bort fel som syns:** klart 2026-12-10 (se PLAN.md). Fönster intill en låg knävägg rättat 2026-12-12.
