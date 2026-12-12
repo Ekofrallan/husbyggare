@@ -97,6 +97,8 @@ export interface DormerInfo {
   floorId: string;
   /** Varför den inte kunde byggas (null = byggd) */
   problem: string | null;
+  /** Hålet i huvudtaket för kupan (planen, mm) */
+  hole?: Point[];
 }
 
 /** Varför en flyttad nock inte kan användas för takstolstypen (null = det går) */
@@ -924,6 +926,7 @@ function kneeRoof(w: Wing, wp: RoofPoly[], f: Floor, H: number, knee: number, s:
     const am = (a0 + a1) / 2;
     // Punkt i kupans system: al längs väggen, d = avstånd in under taket från fasaden
     const Q = (al: number, d: number, z: number) => P(al, sg * (half - d), z);
+    const setHole = (h: P3[]) => (info.hole = h.map((q) => ({ x: q.x, y: q.y })));
     const kind = x.dormer ?? 'sadel';
     if (kind === 'pulpet') {
       const tp = Math.tan((10 * Math.PI) / 180);
@@ -938,6 +941,7 @@ function kneeRoof(w: Wing, wp: RoofPoly[], f: Floor, H: number, knee: number, s:
       }
       const z3 = H + d3 * t;
       const hole = [Q(a0, -o - 50, 0), Q(a1, -o - 50, 0), Q(a1, d3, 0), Q(a0, d3, 0)];
+      setHole(hole);
       polys = polys.flatMap((p) => (p.kind === 'roof' ? cutHole(p, hole) : [p]));
       const zo = Hf - OD * tp;
       add.push({ kind: 'roof', along: a, wing: w, pts: [Q(a0 - OD, -OD, zo), Q(a1 + OD, -OD, zo), Q(a1 + OD, d3, z3), Q(a0 - OD, d3, z3)] });
@@ -955,6 +959,7 @@ function kneeRoof(w: Wing, wp: RoofPoly[], f: Floor, H: number, knee: number, s:
     const zo = Hf - OD * tpd;
     const dO = (zo - H) / t; // där kupans takfot (med utsprång) möter huvudtaket
     const hole = [Q(a0, -o - 50, 0), Q(a1, -o - 50, 0), Q(a1, d1, 0), Q(am, d2, 0), Q(a0, d1, 0)];
+    setHole(hole);
     polys = polys.flatMap((p) => (p.kind === 'roof' ? cutHole(p, hole) : [p]));
     add.push(
       { kind: 'roof', along: { x: c.x * sg, y: c.y * sg }, wing: w, pts: [Q(a0 - OD, -OD, zo), Q(am, -OD, Hr), Q(am, d2, Hr), Q(a0 - OD, dO, zo)] },

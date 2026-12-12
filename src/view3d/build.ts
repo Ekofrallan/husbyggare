@@ -126,16 +126,16 @@ function wallFace(w: Wall, key: string, pts: [number, number][], depth: number, 
  * Väggar som lådor, uppdelade runt dörrar och fönster.
  * @param cut  Om satt: väggarna skärs av på denna höjd (mm), som "väggar nere" i Sims.
  */
-export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0, clip: ClipTop | null = null): Box[] {
+export function buildWalls(floor: Floor, cut?: number, extraTop: number | ((w: Wall) => number) = 0, clip: ClipTop | null = null, outOf: ((w: Wall) => Point | null) | null = null): Box[] {
   clipTop = clip;
   try {
-    return buildWalls0(floor, cut, extraTop);
+    return buildWalls0(floor, cut, extraTop, outOf);
   } finally {
     clipTop = null;
   }
 }
 
-function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | ((w: Wall) => number)): Box[] {
+function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | ((w: Wall) => number), outOf: ((w: Wall) => Point | null) | null): Box[] {
   const boxes: Box[] = [];
   const miters = obliqueCorners(floor);
   for (const w of floor.walls) {
@@ -192,7 +192,10 @@ function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | (
         shapeWallFills(o).forEach((poly, k) =>
           push(wallFace(w, `${w.id}-sf${i}-${k}`, clipBelow(poly.map(([ps, ph]): [number, number] => [o0 + ps, o.sill + ph]), H), w.thickness, {})),
         );
-      boxes.push(...buildOpening(w, o, H));
+      // Fönster och ytterdörrar sitter långt ut i ytterväggen, med djup nisch på insidan
+      const out = outOf?.(w);
+      const off = out ? openingInset(w, o) : 0;
+      boxes.push(...buildOpening(w, o, H).map((b): Box => (off && out ? { ...b, pos: [b.pos[0] + out.x * off * MM, b.pos[1], b.pos[2] + out.y * off * MM] } : b)));
       s = o1;
       i++;
     }
@@ -286,6 +289,16 @@ function buildRailing(w: Wall, cut?: number, gaps: [number, number][] = []): Box
     out.push(wallBox(w, `${w.id}-${k}gl`, a + 25, b - 25, 80, H - 80, 12, ex('glass')));
   }
   return out.filter((b): b is Box => !!b);
+}
+
+/** Karmens djup (mm) */
+export const frameDepth = (w: Wall, o: Opening) => (o.kind === 'dorr' ? 40 : Math.min(o.kind === 'skjutdorr' ? 140 : 120, w.thickness));
+
+/** Hur långt utanför väggens mittlinje ett fönster eller en ytterdörr sitter (mm): karmen 45 mm innanför fasaden */
+export function openingInset(w: Wall, o: Opening): number {
+  if (w.kind !== 'yttervagg' && w.kind !== 'kallvagg') return 0;
+  if (o.kind !== 'fonster' && o.kind !== 'dorr' && !(o.kind === 'skjutdorr' && (o.model ?? 'glas') === 'glas')) return 0;
+  return Math.max(0, w.thickness / 2 - frameDepth(w, o) / 2 - 45);
 }
 
 function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {

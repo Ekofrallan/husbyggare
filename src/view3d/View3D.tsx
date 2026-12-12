@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { convexMinus, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
+import { convexMinus, halfPlane, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
 import { studDepth } from '../construction/framing';
@@ -24,7 +24,9 @@ import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
-import { loadQuality, Look, QUALITY_ORDER, saveQuality, type Quality } from './Look';
+import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } from './Look';
+import { GlassEnv, reflective } from './GlassEnv';
+import { terrain } from '../model/terrain';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
@@ -59,13 +61,13 @@ const mat = {
   selected: new THREE.MeshStandardMaterial({ color: '#8fb3f0', roughness: 0.8 }),
   door: new THREE.MeshStandardMaterial({ color: '#b08a5e', roughness: 0.7 }),
   frame: new THREE.MeshStandardMaterial({ color: '#fafafa', roughness: 0.6 }),
-  glass: new THREE.MeshStandardMaterial({
+  glass: reflective(new THREE.MeshStandardMaterial({
     color: '#a9cbe6',
     roughness: 0.05,
     metalness: 0.1,
     transparent: true,
     opacity: 0.35,
-  }),
+  })),
   roof: new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.85 }),
   gable: new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.9, side: THREE.DoubleSide }),
   ground: new THREE.MeshStandardMaterial({ color: '#b9c9a3', roughness: 1 }),
@@ -256,6 +258,7 @@ export default function View3D() {
   const ls = useMemo(() => lightSetup(house, light), [house, light]);
   const sun = ls.sun;
   const night = ls.night;
+  const lateHouse = useDeferredValue(house);
   return (
     <div className="view3d">
       <Canvas
@@ -271,6 +274,8 @@ export default function View3D() {
         }}
       >
         {!nice && <color attach="background" args={[night > 0.5 ? '#1a2235' : '#e9eef2']} />}
+        {night > 0.6 && <Stars night={night} />}
+        {nice && <GlassEnv material={mat.glass} center={b.center} sky={ls.sky} deps={[lateHouse, light, floor.level < 0]} />}
         <TextureInvalidator />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
@@ -285,7 +290,7 @@ export default function View3D() {
           color={night > 0.5 ? '#9fb3d9' : ls.sunColor}
           castShadow
           shadow-mapSize={quality === 'snygg' ? [4096, 4096] : [2048, 2048]}
-          shadow-normalBias={0.02}
+          shadow-normalBias={0.04}
           shadow-camera-left={-b.size}
           shadow-camera-right={b.size}
           shadow-camera-top={b.size}
@@ -572,6 +577,7 @@ function FloorGroup({
   const house = useStore((s) => s.house);
   const rooms = useMemo(() => detectRooms(floor), [floor]);
   const lowest = sortedFloors(house)[0]?.id === floor.id;
+  const slope = useMemo(() => terrain(house), [house]);
   // Väggarna slutar under taket: ytterväggar alltid mot takytan (räknat på väggens yttersida, där taket är lägst),
   // på en vindsvåning även innerväggarna mot innertaket
   const clip = useMemo(() => {
@@ -611,6 +617,7 @@ function FloorGroup({
           isOuterKind(w.kind) ? extendedWallTop(rm, floor.id, w.a, w.b, fe + w.height) : 0,
         ),
       clip,
+      (w) => outwardNormal(w, rooms),
     );
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
     // Räcken runt öppna schakt längs höga fönster från våningen under
@@ -668,9 +675,11 @@ function FloorGroup({
           material={r.tag?.floorMat ? getMaterial(house, r.tag.floorMat) : null}
         />
       ))}
-      {boxes.map((bx) => (
+      {/* Det markerade och glaset ritas bit för bit, allt annat ihopslaget till en kropp per material */}
+      {boxes.filter((bx) => bx.part === 'glass' || isSelected(bx, selection)).map((bx) => (
         <BoxMesh key={bx.key} b={bx} selected={isSelected(bx, selection)} floorId={floor.id} sides={bx.wallId ? sides.get(bx.wallId) : undefined} />
       ))}
+      <MergedBoxes boxes={boxes} selection={selection} floorId={floor.id} sides={sides} />
       {/* Golvlister och taklister */}
       {show.innervagg && <InteriorTrim house={house} floor={floor} rooms={rooms} cut={cut} />}
       {/* Fönsterbleck, foder, fönsterbänkar, handtag, sockel, knutbrädor och entrélampa */}
@@ -679,7 +688,7 @@ function FloorGroup({
       )}
       {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (
-        <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} />
+        <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} ground={furnDef(fu.type)?.outdoor && Math.abs(y) < 0.01 ? slope : null} />
       ))}
     </group>
   );
@@ -691,6 +700,110 @@ function isSelected(b: Box, sel: ReturnType<typeof useStore.getState>['selection
   if (sel.kind === 'opening') return !!b.openingId && b.openingId === sel.id;
   if (sel.kind === 'stair') return !!b.stairId && b.stairId === sel.id;
   return false;
+}
+
+type WallSides = { left: MaterialDef; right: MaterialDef };
+
+/** Formen för en väggbit, dörr eller karm. Delad låda (1 × 1 × 1) när den bara behöver skalas. */
+function boxShape(b: Box, textured: boolean): THREE.BufferGeometry {
+  return b.face ? faceGeo(b.face, b.size[2]) : b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo;
+}
+
+/** Material: ett för hela biten, eller ett per sida (+x, −x, +y (ovansida), −y, +z (vänster sida), −z (höger sida)) */
+function boxMaterials(b: Box, selected: boolean, sides?: WallSides): THREE.Material | THREE.Material[] {
+  if (b.part === 'glass') return mat.glass;
+  if (b.part === 'door') return selected ? mat.selected : mat.door;
+  if (b.part === 'frame') return selected ? mat.selected : mat.frame;
+  if (b.part === 'stair') return selected ? mat.selected : mat.stair;
+  if (selected) return [mat.selected, mat.selected, mat.top, mat.selected, mat.selected, mat.selected];
+  if (sides) {
+    const L = b.plainSide === 1 ? mat.windbreak : threeMaterial(sides.left);
+    const R = b.plainSide === -1 ? mat.windbreak : threeMaterial(sides.right);
+    // Ändarna syns vid ytterhörnen – ge dem fasaden om väggen vetter ut
+    const E = sides.right.category === 'fasad' ? R : L;
+    return [E, E, mat.top, E, L, R];
+  }
+  const side = b.kind && isOuterKind(b.kind) ? mat.outer : mat.inner;
+  return [side, side, mat.top, side, side, side];
+}
+
+/** Hörnbitar: ovansida/undersida (grupp 0) som väggarnas ovansida, sidorna (grupp 1) i väggsidans material */
+const prismMaterials = (b: Box, m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? (b.prismSide ? [mat.top, b.prismSide === 1 ? m[4] : m[5]] : m[0]) : m);
+
+function selectBox(e: ThreeEvent<MouseEvent>, b: Box, floorId: string) {
+  e.stopPropagation();
+  if (e.delta > 4) return; // det var ett kameradrag, inte ett klick
+  const s = useStore.getState();
+  if (s.floorId !== floorId) s.setFloor(floorId);
+  if (b.stairId) s.setSelection({ kind: 'stair', id: b.stairId });
+  else if (b.openingId) s.setSelection({ kind: 'opening', id: b.openingId });
+  else if (b.wallId) s.setSelection({ kind: 'wall', id: b.wallId });
+}
+
+/**
+ * Alla väggbitar, karmar, dörrar och trappsteg på våningen ihopslagna till en kropp per material –
+ * några få saker för grafikkortet att rita i stället för hundratals. owner säger vilken bit varje triangel hör till.
+ */
+function MergedBoxes({ boxes, selection, floorId, sides }: { boxes: Box[]; selection: ReturnType<typeof useStore.getState>['selection']; floorId: string; sides: Map<string, WallSides> }) {
+  const merged = useMemo(() => {
+    const by = new Map<THREE.Material, { pos: number[]; nor: number[]; uv: number[]; owner: Box[] }>();
+    const m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+    for (const b of boxes) {
+      if (b.part === 'glass' || isSelected(b, selection)) continue;
+      const sd = b.wallId ? sides.get(b.wallId) : undefined;
+      const textured = b.part === 'wall' && !!sd;
+      const g = boxShape(b, textured);
+      const ms = b.prism ? prismMaterials(b, boxMaterials(b, false, sd)) : boxMaterials(b, false, sd);
+      const one = b.prism || b.face || textured;
+      if (b.prism) m4.makeRotationX(-Math.PI / 2).setPosition(0, b.prism.h0 * MM, 0);
+      else m4.compose(new THREE.Vector3(...b.pos), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rotY), one ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(...b.size));
+      n3.getNormalMatrix(m4);
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+      const total = g.index ? g.index.count : P.count;
+      const groups = Array.isArray(ms) ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
+      for (const gr of groups) {
+        const m = Array.isArray(ms) ? ms[gr.materialIndex ?? 0] : ms;
+        let t = by.get(m);
+        if (!t) by.set(m, (t = { pos: [], nor: [], uv: [], owner: [] }));
+        const end = Math.min(total, gr.start + gr.count);
+        for (let k = gr.start; k < end; k++) {
+          const i = g.index ? g.index.getX(k) : k;
+          v.fromBufferAttribute(P, i).applyMatrix4(m4);
+          t.pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize();
+          t.nor.push(v.x, v.y, v.z);
+          t.uv.push(U.getX(i), U.getY(i));
+          if ((k - gr.start) % 3 === 0) t.owner.push(b);
+        }
+      }
+      if (g !== boxGeo) g.dispose();
+    }
+    return [...by].map(([m, t]) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2));
+      return { m, g, owner: t.owner };
+    });
+  }, [boxes, selection, sides]);
+  useEffect(() => () => merged.forEach((x) => x.g.dispose()), [merged]);
+  return (
+    <>
+      {merged.map((x) => (
+        <mesh
+          key={x.m.uuid}
+          geometry={x.g}
+          material={x.m}
+          castShadow
+          receiveShadow
+          onClick={(e) => {
+            const b = x.owner[e.faceIndex ?? -1];
+            if (b) selectBox(e, b, floorId);
+          }}
+        />
+      ))}
+    </>
+  );
 }
 
 function BoxMesh({
@@ -706,39 +819,14 @@ function BoxMesh({
 }) {
   const textured = b.part === 'wall' && !!sides;
   const geometry = useMemo(
-    () => (b.face ? faceGeo(b.face, b.size[2]) : b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo),
+    () => boxShape(b, textured),
     [b.face, b.prism, textured, b.size[0], b.size[1], b.size[2], b.u, b.pos[1]], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => () => {
     if (geometry !== boxGeo) geometry.dispose();
   }, [geometry]);
-  const materials = useMemo(() => {
-    if (b.part === 'glass') return mat.glass;
-    if (b.part === 'door') return selected ? mat.selected : mat.door;
-    if (b.part === 'frame') return selected ? mat.selected : mat.frame;
-    if (b.part === 'stair') return selected ? mat.selected : mat.stair;
-    if (selected) return [mat.selected, mat.selected, mat.top, mat.selected, mat.selected, mat.selected];
-    if (sides) {
-      const L = b.plainSide === 1 ? mat.windbreak : threeMaterial(sides.left);
-      const R = b.plainSide === -1 ? mat.windbreak : threeMaterial(sides.right);
-      // Ändarna syns vid ytterhörnen – ge dem fasaden om väggen vetter ut
-      const E = sides.right.category === 'fasad' ? R : L;
-      // Ordning: +x, -x, +y (ovansida), -y, +z (vänster sida), -z (höger sida)
-      return [E, E, mat.top, E, L, R];
-    }
-    const side = b.kind && isOuterKind(b.kind) ? mat.outer : mat.inner;
-    return [side, side, mat.top, side, side, side];
-  }, [b.part, b.kind, b.plainSide, selected, sides]);
-
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    if (e.delta > 4) return; // det var ett kameradrag, inte ett klick
-    const s = useStore.getState();
-    if (s.floorId !== floorId) s.setFloor(floorId);
-    if (b.stairId) s.setSelection({ kind: 'stair', id: b.stairId });
-    else if (b.openingId) s.setSelection({ kind: 'opening', id: b.openingId });
-    else if (b.wallId) s.setSelection({ kind: 'wall', id: b.wallId });
-  };
+  const materials = useMemo(() => boxMaterials(b, selected, sides), [b.part, b.kind, b.plainSide, selected, sides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onClick = (e: ThreeEvent<MouseEvent>) => selectBox(e, b, floorId);
 
   if (b.face)
     return (
@@ -756,14 +844,7 @@ function BoxMesh({
     return (
       <mesh
         geometry={geometry}
-        material={
-          // Hörnbitar: ovansida/undersida (grupp 0) som väggarnas ovansida, sidorna (grupp 1) i väggsidans material
-          Array.isArray(materials)
-            ? b.prismSide
-              ? [mat.top, b.prismSide === 1 ? materials[4] : materials[5]]
-              : materials[0]
-            : materials
-        }
+        material={prismMaterials(b, materials)}
         position={[0, b.prism.h0 * MM, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         castShadow
@@ -828,6 +909,7 @@ function FoundationMesh({ f, selected, floorId }: { f: import('../model/types').
  */
 function Ground({ house, center, visible }: { house: House; center: [number, number]; visible: boolean }) {
   const cut = useMemo(() => groundCut(house), [house]);
+  const slope = useMemo(() => terrain(house), [house]);
   const geo = useMemo(() => {
     const S = 400000; // 400 m åt varje håll – kanten försvinner i diset vid horisonten
     const cx = center[0] / MM;
@@ -844,12 +926,25 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
     const tris = THREE.ShapeUtils.triangulateShape(outer.map(v), holes.map((h) => h.map(v)));
     let pieces = tris.map((t) => t.map((i) => all[i]));
     for (const c of cut.stairs) pieces = pieces.flatMap((p) => convexMinus(p, c));
+    // Lutande mark: ytan delas tvärs lutningen så att den kan böja sig
+    if (slope)
+      for (const t of slope.breaks) {
+        const a = { x: slope.u.x * t, y: slope.u.y * t };
+        const q = { x: a.x - slope.u.y, y: a.y + slope.u.x };
+        pieces = pieces.flatMap((p) => [halfPlane(p, a, q, 1), halfPlane(p, a, q, -1)]).filter((p) => p.length >= 3 && Math.abs(polygonArea(p)) > 1);
+      }
     const pos: number[] = [];
+    const nor: number[] = [];
     for (const p of pieces)
       for (let i = 1; i + 1 < p.length; i++) {
         let [A, B, C] = [p[0], p[i], p[i + 1]];
         if ((B.x - A.x) * -(C.y - A.y) - -(B.y - A.y) * (C.x - A.x) < 0) [B, C] = [C, B];
-        for (const q of [A, B, C]) pos.push(q.x * MM, -q.y * MM, 0);
+        for (const q of [A, B, C]) {
+          pos.push(q.x * MM, -q.y * MM, slope ? slope.at(q) * MM : 0);
+          const g = slope ? slope.grade(q) : 0;
+          const l = Math.hypot(g, 1);
+          nor.push(slope ? (-g * slope.u.x) / l : 0, slope ? (g * slope.u.y) / l : 0, 1 / l);
+        }
       }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -857,13 +952,13 @@ function Ground({ house, center, visible }: { house: House; center: [number, num
     const uv: number[] = [];
     for (let i = 0; i < pos.length; i += 3) uv.push(pos[i], pos[i + 1]);
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     return g;
-  }, [cut, center]);
+  }, [cut, center, slope]);
   useEffect(() => () => geo.dispose(), [geo]);
   const wallMat = useMemo(() => colorMaterial('#b9b8b2'), []);
   return (
-    <group visible={visible}>
+    <group visible={visible} userData={{ ute: true }}>
       <mesh
         geometry={geo}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -942,11 +1037,11 @@ function PavingMeshes({ house, selection }: { house: House; selection: ReturnTyp
   const gf = groundFloorOf(house);
   const list = pavingSorted(gf?.paving);
   return (
-    <>
+    <group userData={{ ute: true }}>
       {list.map((p) => (
         <PavingMesh key={p.id} p={p} floorId={gf!.id} selected={selection?.kind === 'paving' && selection.id === p.id} />
       ))}
-    </>
+    </group>
   );
 }
 
@@ -1080,7 +1175,18 @@ function RoomFloor({
   );
 }
 
-function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boolean; floorId: string }) {
+function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selected: boolean; floorId: string; ground?: ReturnType<typeof terrain> }) {
+  // Saker ute följer markens lutning: långa (staket, häck, bil) lutar med, träd och buskar står rakt
+  const place = useMemo(() => {
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (-f.rotation * Math.PI) / 180);
+    if (!ground) return { y: 0, q: yaw };
+    const r = (f.rotation * Math.PI) / 180;
+    const end = (lx: number, ly: number) => ground.at({ x: f.center.x + lx * Math.cos(r) - ly * Math.sin(r), y: f.center.y + lx * Math.sin(r) + ly * Math.cos(r) });
+    const zx = [end(-f.w / 2, 0), end(f.w / 2, 0)], zy = [end(0, -f.d / 2), end(0, f.d / 2)];
+    if (Math.max(f.w, f.d) < 1500 || /trad|gran/.test(f.type)) return { y: ground.at(f.center) * MM, q: yaw };
+    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(f.d > 1000 ? -Math.atan2(zy[1] - zy[0], f.d) : 0, 0, Math.atan2(zx[1] - zx[0], f.w)));
+    return { y: ((f.w >= f.d ? zx[0] + zx[1] : zy[0] + zy[1]) / 2) * MM, q: yaw.multiply(tilt) };
+  }, [f, ground]);
   const parts = useMemo(() => scaledParts(f), [f]);
   const plant = !!furnDef(f.type)?.plant;
   // Möbelns delar slås ihop till en kropp per material (färre saker för grafikkortet att rita).
@@ -1129,8 +1235,9 @@ function FurnitureMesh({ f, selected, floorId }: { f: Furniture; selected: boole
   useEffect(() => () => merged.forEach((x) => x.g.dispose()), [merged]);
   return (
     <group
-      position={[f.center.x * MM, 0, f.center.y * MM]}
-      rotation={[0, (-f.rotation * Math.PI) / 180, 0]}
+      position={[f.center.x * MM, place.y, f.center.y * MM]}
+      quaternion={place.q}
+      userData={{ ute: !!furnDef(f.type)?.outdoor }}
       onClick={(e) => {
         e.stopPropagation();
         if (e.delta > 4) return;

@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pointInPolygon } from '../model/geometry';
+import { pointInPolygon, projectOnSegment } from '../model/geometry';
 import { floorAbove, floorToFloor } from '../model/levels';
 import { wallDir, wallLength } from '../model/ops';
 import { buildingFootprint, type Room } from '../model/rooms';
@@ -15,7 +15,7 @@ import type { Floor, House, Point, Wall } from '../model/types';
 import { isShaped } from '../model/windowstyle';
 import { outwardNormal } from '../model/wallgeom';
 import { wallHalves } from '../model/wallshift';
-import { MM } from './build';
+import { frameDepth, MM, openingInset } from './build';
 
 type Mat = 'trim' | 'bleck' | 'sockel' | 'metal' | 'lampa' | 'ljus';
 
@@ -51,7 +51,9 @@ function wallPart(w: Wall, out: Point, s0: number, s1: number, z0: number, z1: n
   const sm = (s0 + s1) / 2, nm = (n0 + n1) / 2;
   const cx = w.a.x + u.x * sm + out.x * nm;
   const cy = w.a.y + u.y * sm + out.y * nm;
-  const X = new THREE.Vector3(u.x, 0, u.y);
+  // Högerhänt system: annars vänds lådan ut och in och man ser dess baksida, som flimrar mot väggen
+  const flip = u.x * out.y - u.y * out.x > 0 ? 1 : -1;
+  const X = new THREE.Vector3(u.x * flip, 0, u.y * flip);
   const Y = new THREE.Vector3(0, 1, 0);
   const Z = new THREE.Vector3(out.x, 0, out.y);
   const m = new THREE.Matrix4()
@@ -123,14 +125,16 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
       // Väggytans avstånd från mittlinjen åt sidan n (innerväggar kan vara förskjutna)
       const faceOf = (n: Point) => (n.x * ln.x + n.y * ln.y > 0 ? halves.left : halves.right);
       const h = w.thickness / 2;
+      // Fönstret sitter långt ut i väggen: karmens kanter räknat från mittlinjen
+      const inset = outN ? openingInset(w, o) : 0;
+      const fd = frameDepth(w, o) / 2;
       for (const [n, facade] of sides) {
         if (facade ? !show.outer : !show.inner) continue;
         const h = faceOf(n);
         if (facade) {
           if (win && !continues) {
             // Fönsterbleck: från karmen ut över fasaden
-            const d = Math.min(120, w.thickness) / 2;
-            P(w, n, o0 - 30, o1 + 30, o.sill - 14, o.sill, d - 5, h + 45, 'bleck');
+            P(w, n, o0 - 30, o1 + 30, o.sill - 14, o.sill + 2, inset + fd - 5, h + 45, 'bleck');
           }
           if (wood) {
             const F = 95, T = 22;
@@ -142,8 +146,15 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
           // Insidan: foder runt öppningen och fönsterbänk under fönster
           const F = 56, T = 12;
           if (win && o.sill >= 300 && !continues) {
-            const d = Math.min(120, w.thickness) / 2;
-            P(w, n, o0 - 40, o1 + 40, o.sill - 22, o.sill, d - 5, h + 30, 'trim');
+            P(w, n, o0 - 40, o1 + 40, o.sill - 22, o.sill + 2, fd - inset - 5, h + 30, 'trim');
+          }
+          if (inset) {
+            // Nischen på insidan kläs med vita smygbrädor
+            const n0 = fd - inset - 5, S = 8;
+            P(w, n, o0, o0 + S, zb, zt, n0, h + 2, 'trim');
+            P(w, n, o1 - S, o1, zb, zt, n0, h + 2, 'trim');
+            if (!continues) P(w, n, o0, o1, zt - S, zt, n0, h + 2, 'trim');
+            if (win && o.sill < 300 && o.sill > 5 && !continues) P(w, n, o0, o1, o.sill, o.sill + S, n0, h + 2, 'trim');
           }
           if (o.kind === 'garageport') continue;
           P(w, n, o0 - F, o0, win ? o.sill : 0, continues ? zt : zt + F, h, h + T, 'trim');
@@ -157,9 +168,10 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
         const dir = o.hingeAtStart ? -1 : 1;
         for (const [n, facade] of sides) {
           if (facade ? !show.outer : !show.inner) continue;
-          P(w, n, latch - 25, latch + 25, 1000, 1070, 20, 32, 'metal');
-          P(w, n, Math.min(latch, latch + dir * 130), Math.max(latch, latch + dir * 130), 1020, 1045, 50, 70, 'metal');
-          P(w, n, latch - 10, latch + 10, 1022, 1043, 32, 60, 'metal');
+          const k = facade ? inset : -inset;
+          P(w, n, latch - 25, latch + 25, 1000, 1070, k + 20, k + 32, 'metal');
+          P(w, n, Math.min(latch, latch + dir * 130), Math.max(latch, latch + dir * 130), 1020, 1045, k + 50, k + 70, 'metal');
+          P(w, n, latch - 10, latch + 10, 1022, 1043, k + 32, k + 60, 'metal');
         }
         // Lampa vid entrén: utanför ytterdörrar på nedersta våningen, på låssidan
         if (outN && lowest && show.outer) {
@@ -195,6 +207,7 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
   const inside = (p: Point) => footprint.some((poly) => pointInPolygon(p, poly));
   const outerWalls = floor.walls.filter((w) => (w.kind === 'yttervagg' || w.kind === 'kallvagg') && wallLength(w) > 50);
   const above = floorAbove(house, floor);
+  const upper = above ? buildingFootprint(above).outer : [];
   const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < 5;
   for (const w of outerWalls) {
     const n = outOf(w);
@@ -233,10 +246,12 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
     if (wood) {
       // Knutbrädor i utåtgående hörn: från sockeln upp till väggens överkant (förbi bjälklaget om det finns en våning ovanför)
       const z0 = lowest ? 300 : 0;
-      const z1 = above ? floorToFloor(floor) : w.height;
+      // Bara där våningen ovanför faktiskt står – annars sticker brädan upp genom den lägre delens tak
+      const topAt = (N: Point) =>
+        upper.some((poly) => pointInPolygon(N, poly) || poly.some((q, i) => projectOnSegment(N, q, poly[(i + 1) % poly.length]).dist < 250)) ? floorToFloor(floor) : w.height - 45;
       const B = 120, T = 22;
-      if (kb === 1) P(w, n, L + h + T - B, L + h + T, z0, z1, h, h + T, 'trim');
-      if (ka === 1) P(w, n, -h, -h + B - T, z0, z1, h, h + T, 'trim');
+      if (kb === 1) P(w, n, L + h + T - B, L + h + T, z0, topAt(w.b), h, h + T, 'trim');
+      if (ka === 1) P(w, n, -h, -h + B - T, z0, topAt(w.a), h, h + T, 'trim');
     }
   }
   return parts.filter((p): p is Part => !!p);

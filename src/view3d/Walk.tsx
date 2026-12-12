@@ -12,6 +12,7 @@ import { MM } from './build';
 import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL, onGround } from '../model/ground';
+import { terrain } from '../model/terrain';
 
 /**
  * Gå-läget (förstapersonsvy): man går omkring i huset i ögonhöjd.
@@ -30,7 +31,10 @@ interface Surface {
   inside: (p: Point) => boolean;
   top: number;
   bottom: number;
+  /** Höjden i en viss punkt (mark som lutar), annars gäller top överallt */
+  topAt?: (p: Point) => number;
 }
+const topOf = (s: Surface, p: Point) => (s.topAt ? s.topAt(p) : s.top);
 
 /** En vägg (eller del av en vägg mellan dörrar) som man inte kan gå igenom */
 interface Seg {
@@ -105,7 +109,9 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
 
   // Marken runt huset (i nivå med bottenvåningen; inte över källaren eller i en nedgång till källaren)
   const gc = groundCut(house);
-  surfaces.push({ inside: (p) => onGround(gc, p), top: Math.max(lowest, 0) - 1, bottom: -1e9 });
+  const slope = terrain(house);
+  const ground = Math.max(lowest, 0) - 1;
+  surfaces.push({ inside: (p) => onGround(gc, p), top: ground, bottom: -1e9, topAt: slope ? (p) => ground + slope.at(p) : undefined });
   // Stödmurarna runt en utvändig källartrappa
   for (const w of gc.walls) {
     const o = GROUND_WALL.thickness / 2;
@@ -172,13 +178,16 @@ export function floorAtHeight(house: House, z: number): Floor {
 /** Den högsta yta man kan stå på här (som inte är för högt upp att kliva upp på) */
 function groundAt(world: WalkWorld, p: Point, z: number): number | null {
   let best: number | null = null;
-  for (const s of world.surfaces) if (s.top <= z + STEP_UP && (best === null || s.top > best) && s.inside(p)) best = s.top;
+  for (const s of world.surfaces) {
+    const top = topOf(s, p);
+    if (top <= z + STEP_UP && (best === null || top > best) && s.inside(p)) best = top;
+  }
   return best;
 }
 
 /** Står det något i vägen här (trappans sida, en bjälklagskant), för högt för att kliva upp på? */
 function blocked(world: WalkWorld, p: Point, z: number) {
-  return world.surfaces.some((s) => s.top > z + STEP_UP && s.bottom < z + KNEE && s.inside(p));
+  return world.surfaces.some((s) => topOf(s, p) > z + STEP_UP && s.bottom < z + KNEE && s.inside(p));
 }
 
 /** Knuffa ut punkten från väggarna den går in i */

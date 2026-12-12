@@ -2,7 +2,7 @@ import { Sky } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -25,6 +25,31 @@ export const saveQuality = (q: Quality) => localStorage.setItem(KEY, q);
 
 /** Solens riktning (samma som det riktade ljuset i scenen) */
 export const SUN_DIR: [number, number, number] = [15, 25, 10];
+
+/** Stjärnhimmel: prickar i olika ljusstyrka högt uppe, samma varje kväll */
+export function Stars({ night }: { night: number }) {
+  const geo = useMemo(() => {
+    let s = 7;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const pos: number[] = [], col: number[] = [];
+    for (let i = 0; i < 1400; i++) {
+      const a = rnd() * 2 * Math.PI, y = 0.06 + 0.94 * rnd(), r = Math.sqrt(1 - y * y);
+      pos.push(Math.cos(a) * r * 350, y * 350, Math.sin(a) * r * 350);
+      const b = 0.25 + 0.75 * Math.pow(rnd(), 3), warm = rnd();
+      col.push(b * (0.85 + 0.15 * warm), b * 0.93, b * (1 - 0.15 * warm));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  }, []);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <points geometry={geo} raycast={() => null} userData={{ ute: true }}>
+      <pointsMaterial size={2} sizeAttenuation={false} vertexColors transparent opacity={Math.min(1, (night - 0.6) * 2.5)} depthWrite={false} fog={false} />
+    </points>
+  );
+}
 
 export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: Quality; sun?: [number, number, number]; sky?: number; night?: number }) {
   const gl = useThree((s) => s.gl);
@@ -56,7 +81,7 @@ export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: 
     <>
       {night > 0.6 ? <color attach="background" args={['#0d1424']} /> : <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />}
       {quality === 'snygg' ? (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
+        <EffectComposer multisampling={4} enableNormalPass={false}>
           {/* Mjuka skuggor där saker möts: hörn, golvlister, under möbler */}
           <N8AO aoRadius={0.8} distanceFalloff={0.6} intensity={3} quality="medium" halfRes depthAwareUpsampling />
           <ToneMapping mode={ToneMappingMode.NEUTRAL} />
@@ -64,7 +89,7 @@ export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: 
           <SMAA />
         </EffectComposer>
       ) : (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
+        <EffectComposer multisampling={4} enableNormalPass={false}>
           <ToneMapping mode={ToneMappingMode.NEUTRAL} />
           <SMAA />
         </EffectComposer>

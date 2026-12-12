@@ -424,3 +424,12 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Takstolar, nockbalk och pelare kapas vid den sneda väggen. Notisen säger hur många som måste specialtillverkas.
 - Hörnbitar i sneda vägghörn slutar under taket.
 - Begränsningar: sektionsritningen skriver inte ut nocken på vridna hus. Valmat tak på hus med sneda väggar får förenklade takstolar.
+
+### Småsakerna från grafikstegen (2026-12-12)
+- Fönster, ytterdörrar och skjutdörrar av glas sitter långt ut i ytterväggen (karmen 45 mm innanför fasaden, `openingInset` i `build.ts`), med vita smygbrädor och djup fönsterbänk på insidan.
+- Fönsterglas speglar trädgården, marken och himlen (`GlassEnv.tsx`: en rundbild från husets mitt med huset dolt, tas om när något ändras). Bara i Snygg och Mellan.
+- Markens lutning (`house.slope`, `src/model/terrain.ts`): 0–20 % åt åtta håll, väljs under Hus. Huset och uppfarten står på en plan yta. Träd, staket och häckar följer marken, och gå-läget också. Grund, mängder och ritningar räknar med plan mark.
+- Staket får fler spjälor och stolpar när det blir längre. Kontorsstol, braskamin, badkar och dusch ombyggda. Stjärnor på natthimlen.
+- Takstolar (alla sorter) kortas vid takkupor, med en notis om avväxling.
+- Rättat: hälften av listerna och fodren var vända ut och in och flimrade mot väggen (gav prickar och hack). Hörnbrädor på låga delar stack upp genom taket (ljusa pricken på Vårt hus).
+- Fart: väggbitar, karmar, dörrar och trappsteg slås ihop till en kropp per material (`MergedBoxes`). Mjukare kanter (MSAA) i Snygg och Mellan.

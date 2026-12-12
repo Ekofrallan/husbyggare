@@ -33,15 +33,15 @@ Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.
 Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ Snygg och ⚡ Snabb bild och i 📷 Fotobild.
 - [x] **Steg 1 – Städa bort fel som syns:** klart 2026-12-10 (se PLAN.md). Fönster intill en låg knävägg rättat 2026-12-12.
   Ursprunglig beskrivning: delar som flimrar eller sticker igenom varandra (väggtoppar och gavelfönster genom ett lågt tak, takstolar av stål genom taket, små glipor och vita fläckar i hörn). Gå igenom några hus från olika vinklar och rätta allt som ser trasigt ut.
-- [x] **Steg 2 – Taket på riktigt:** klart 2026-12-11 (se PLAN.md). Plåt i ränndalar och runt takkupor klart 2026-12-12. Kvar: takets tjocklek syns bara via brädorna; andra takstolar än takbjälkar på nockbalk kortas inte av vid takkupor.
+- [x] **Steg 2 – Taket på riktigt:** klart 2026-12-11 (se PLAN.md). Plåt i ränndalar och runt takkupor klart 2026-12-12. Takstolar kortas vid takkupor 2026-12-12. Takets tjocklek syns via brädorna.
   Ursprunglig beskrivning: takets tjocklek i kanten, takfotsbräda och vindskivor, nockpannor längs nocken, hängrännor och stuprör, plåt runt skorsten och takkupor.
-- [x] **Steg 3 – Fasaden:** klart 2026-12-11 (se PLAN.md). Väggen ovanför uterummets tak rättad 2026-12-12. Kvar: fönster sitter fortfarande mitt i väggen (inget djupt smyg).
+- [x] **Steg 3 – Fasaden:** klart 2026-12-11 (se PLAN.md). Väggen ovanför uterummets tak rättad 2026-12-12. Fönster och ytterdörrar sitter långt ut i väggen med nisch på insidan sedan 2026-12-12.
   Ursprunglig beskrivning: fönster och dörrar med karm, båge och djup (sitter en bit in i väggen, med smyg och fönsterbleck), foder, sockel där grunden syns, knutbrädor i hörnen, ytterbelysning vid entrén.
-- [x] **Steg 4 (klart 2026-12-11, se PLAN.md; kvar: inget eget ljus i lampor man ritat själv, inga stjärnor) – Ljus och himmel:** solen efter husets läge mot norr, med val av tid på dygnet och årstid (bra för att se var solen ligger på tomten), mjukare och mer naturlig himmel, kvällsläge där lamporna inne lyser.
-- [x] **Steg 5 (klart 2026-12-11, se PLAN.md; kvar: långa staket får glesare spjälor, marken är plan – ingen lutning eller höjdskillnad) – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
-- [x] **Steg 6 (klart 2026-12-11, se PLAN.md; kvar: fönsterglas speglar bara himmelsljuset, inte omgivningen; golvlisten kan få små ljusa prickar i överkanten på nära håll) – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
-- [x] **Steg 7 – Riktiga 3D-möbler:** klart 2026-12-11 med möbler byggda i koden (sätt 1, se PLAN.md). Kvar: kontorsstol, kamin, badkar och dusch har inte gjorts om; spjälorna i staket blir glesa när det töjs.
-- [x] **Steg 8 – Fart:** klart 2026-12-11. 3D-bilden ritas bara om när något ändras, nytt läge "Mellan" mellan Snygg och Snabb, skärpan begränsas och möblernas delar slås ihop. Kvar: väggar, golv och fasaddetaljer kan också slås ihop till färre bitar om det behövs.
+- [x] **Steg 4 (klart 2026-12-11, se PLAN.md; stjärnor klart 2026-12-12) – Ljus och himmel:** solen efter husets läge mot norr, med val av tid på dygnet och årstid (bra för att se var solen ligger på tomten), mjukare och mer naturlig himmel, kvällsläge där lamporna inne lyser.
+- [x] **Steg 5 (klart 2026-12-11, se PLAN.md; staket och lutande mark klart 2026-12-12; kvar: grund och ritningar räknar med plan mark, ingen suterräng) – Tomten:** gräs som ser ut som gräs, grus och plattor på uppfart och gångar, bättre träd och buskar, staket och häck, en horisont i stället för en kant.
+- [x] **Steg 6 (klart 2026-12-11, se PLAN.md; glasets spegling och golvlisterna klart 2026-12-12) – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
+- [x] **Steg 7 – Riktiga 3D-möbler:** klart 2026-12-11 med möbler byggda i koden (sätt 1, se PLAN.md). Kontorsstol, braskamin, badkar och dusch klart 2026-12-12.
+- [x] **Steg 8 – Fart:** klart 2026-12-11. 3D-bilden ritas bara om när något ändras, nytt läge "Mellan" mellan Snygg och Snabb, skärpan begränsas och möblernas delar slås ihop. Väggar, karmar, dörrar och trappor slås ihop sedan 2026-12-12.
 
 ## Kvarvarande faser
 

@@ -429,6 +429,8 @@ export interface House {
   cost?: CostSettings;
   /** Var norr är: grader medurs från uppåt i planen (0 eller saknas = uppåt är norr) */
   north?: number;
+  /** Markens lutning runt huset: procent och åt vilket håll det sluttar ner (grader medurs från uppåt i planen) */
+  slope?: { pct: number; dir: number };
   /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
   checklist?: Record<string, boolean>;
   /** Egna val för tidslinjen */

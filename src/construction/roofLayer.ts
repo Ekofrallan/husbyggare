@@ -472,6 +472,34 @@ export function buildRoofLayer(house: House): LayerResult {
     }
   }
 
+  // ---------- Takkupor: takstolarnas delar i kupans öppning tas bort ----------
+  // (takbjälkar på nockbalk börjar redan ovanför kupan)
+  const holes = beam ? [] : roof.dormers.flatMap((d) => (d.hole ? [d.hole] : []));
+  if (holes.length) {
+    const trimmed = new Set<string>();
+    res.parts = res.parts.flatMap((part) => {
+      const sh = part.shape;
+      if (sh.t !== 'beam' || !/Överram|Ståndare|Diagonal|Knäväggsregel/.test(part.name)) return [part];
+      const { a, b } = sh;
+      const n = 80;
+      const at = (i: number): P3 => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n, z: a.z + ((b.z - a.z) * i) / n });
+      const free = (i: number) => !holes.some((h) => pointInPolygon(at(i), h));
+      let best: [number, number] | null = null;
+      for (let i = 0; i <= n; i++) {
+        if (!free(i)) continue;
+        const from = i;
+        while (i < n && free(i + 1)) i++;
+        if (!best || i - from > best[1] - best[0]) best = [from, i];
+      }
+      if (best && best[0] === 0 && best[1] === n) return [part];
+      if (/Överram/.test(part.name)) trimmed.add(`${Math.round(a.x * sh.side.x + a.y * sh.side.y)}|${Math.round(a.x)}|${Math.round(a.y)}`);
+      if (!best || best[1] - best[0] < 4) return [];
+      return [{ ...part, shape: { ...sh, a: at(best[0]), b: at(best[1]) } }];
+    });
+    if (trimmed.size)
+      res.notes.push({ level: 'info', text: `${trimmed.size} överramar kortas vid takkupor och bärs av en avväxling ovanför kupan med förstärkta takstolar på sidorna. Konstruktören dimensionerar den.` });
+  }
+
   // ---------- Sneda väggar: delarna kapas där huset eller taket slutar ----------
   if (roof.skew) {
     const top = roof.polys.filter((p) => p.kind === 'roof').map((p) => ({ flat: p.pts.map((v) => ({ x: v.x, y: v.y })), z: planeOfPoly(p.pts) }));

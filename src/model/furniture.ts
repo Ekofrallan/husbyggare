@@ -143,6 +143,18 @@ function drawers(w: number, front: number, z0: number, z1: number, n: number, c 
   return out;
 }
 
+/** Spjälstaket med längden w: en spjäla ungefär var 14:e cm och en stolpe högst var 2,5:e meter */
+function fence(w: number): Part[] {
+  const n = Math.max(1, Math.round((w - 70) / 142));
+  const posts = Math.max(1, Math.ceil(w / 2500));
+  return [
+    box(0, 0, w, 45, 250, 330),
+    box(0, 0, w, 45, 800, 880),
+    ...Array.from({ length: n + 1 }, (_, i) => box(-w / 2 + 35 + (i * (w - 70)) / n, 30, 70, 22, 60, 1100)),
+    ...Array.from({ length: posts + 1 }, (_, i) => box(-w / 2 + 45 + (i * (w - 90)) / posts, -45, 90, 90, 0, 1000, 'main', false)),
+  ];
+}
+
 const DARK = '#3a3a3a';
 const WHITE = '#f6f5f2';
 const STEEL = '#c3c7cb';
@@ -280,7 +292,7 @@ export const FURNITURE: FurnDef[] = [
   { type: 'hack', name: 'Häck', cat: 'tradgard', w: 3000, d: 600, h: 1300, color: '#4b7a37', wallSnap: false, plant: true, outdoor: true,
     parts: [box(0, 0, 3000, 600, 0, 1300)] },
   { type: 'staket', name: 'Staket (spjälor)', cat: 'tradgard', w: 3000, d: 100, h: 1100, color: '#f1efe9', wallSnap: false, outdoor: true,
-    parts: [box(0, 0, 3000, 45, 250, 330), box(0, 0, 3000, 45, 800, 880), ...Array.from({ length: 21 }, (_, i) => box(-1428 + i * 142.8, 30, 70, 22, 60, 1100))] },
+    parts: fence(3000) },
   { type: 'blommor', name: 'Blommor/perenner', cat: 'tradgard', w: 800, d: 800, h: 500, color: '#7aa356', wallSnap: false, plant: true, outdoor: true,
     parts: [ball(0, 0, 800, 800, -60, 380), ball(-180, 120, 240, 240, 280, 500, '#d9577a'), ball(200, -80, 240, 240, 280, 500, '#f2c94c'), ball(-40, -220, 220, 220, 270, 480, '#9b6bd6'), ball(150, 230, 200, 200, 260, 460, '#f4f1ea')] },
   // Vardagsrum
@@ -417,7 +429,29 @@ export const FURNITURE: FurnDef[] = [
     d: 900,
     h: 2000,
     color: '#f2f2f2',
-    parts: [box(0, 0, 900, 900, 0, 30), box(0, 445, 900, 10, 30, 2000, 'glass', false), box(445, 0, 10, 900, 30, 2000, 'glass', false), cyl(0, 0, 100, 100, 30, 33, '#888')],
+    parts: [
+      box(0, 0, 900, 900, 0, 30),
+      // Glasväggar med smala profiler i kanterna
+      { ...box(0, 445, 880, 8, 35, 1990, 'glass', false), r: 0 },
+      { ...box(445, 0, 8, 880, 35, 1990, 'glass', false), r: 0 },
+      ...[[-440, 445], [445, 445], [445, -440]].map(([x, y]) => box(x, y, 18, 18, 30, 2000, STEEL, false)),
+      box(0, 445, 890, 14, 1985, 2000, STEEL, false),
+      box(445, 0, 14, 890, 1985, 2000, STEEL, false),
+      box(0, 445, 890, 14, 30, 45, STEEL, false),
+      box(445, 0, 14, 890, 30, 45, STEEL, false),
+      box(395, 462, 16, 24, 950, 1200, STEEL, false),
+      cyl(0, 0, 110, 110, 30, 33, '#8a8d90'),
+      // Duschstång, takdusch, blandare och handdusch
+      cyl(-100, -415, 24, 24, 1050, 1970, STEEL, false),
+      box(-100, -290, 24, 270, 1946, 1970, STEEL, false),
+      cyl(-100, -170, 230, 230, 1925, 1940, STEEL, false),
+      cyl(-100, -170, 30, 30, 1938, 1955, STEEL, false),
+      box(-100, -415, 280, 45, 1030, 1075, STEEL, false),
+      box(-60, -385, 40, 40, 1500, 1620, STEEL, false),
+      box(250, -400, 300, 90, 1090, 1105, STEEL, false),
+      cyl(190, -400, 55, 55, 1105, 1290, '#e9d9b8', false),
+      cyl(270, -400, 50, 50, 1105, 1260, '#7fa3a0', false),
+    ],
     lines: [
       [-450, -450, 450, 450],
       [450, -450, -450, 450],
@@ -432,7 +466,24 @@ export const FURNITURE: FurnDef[] = [
     d: 750,
     h: 550,
     color: '#fafafa',
-    parts: [box(0, 0, 1700, 750, 0, 550), cyl(60, 0, 1450, 560, 550, 553, '#e3eaef')],
+    parts: [
+      // Karet: sidor med tjock rundad kant runt en nedsänkt botten
+      box(0, 0, 1640, 690, 0, 150),
+      soft(box(0, -330, 1700, 90, 60, 550), 40),
+      soft(box(0, 330, 1700, 90, 60, 550), 40),
+      soft(box(-790, 0, 120, 750, 60, 550), 40),
+      soft(box(800, 0, 100, 750, 60, 550), 40),
+      // Lutande ryggstöd i tre trappsteg med mjuka kanter
+      soft(box(-700, 0, 160, 620, 100, 400, 'main', false), 70),
+      soft(box(-610, 0, 160, 620, 100, 260, 'main', false), 70),
+      cyl(60, 0, 1450, 560, 150, 153, '#eef2f4'),
+      cyl(640, 0, 60, 60, 153, 156, STEEL, false),
+      // Blandare på kanten
+      cyl(640, -330, 50, 50, 550, 640, STEEL, false),
+      box(640, -255, 32, 180, 615, 645, STEEL, false),
+      cyl(560, -330, 45, 45, 550, 595, STEEL, false),
+      cyl(720, -330, 45, 45, 550, 595, STEEL, false),
+    ],
     wallSnap: true,
   },
   { type: 'tvattmaskin', name: 'Tvättmaskin', cat: 'bad', w: 600, d: 600, h: 850, color: '#f4f4f4', parts: [box(0, 0, 600, 600, 0, 850), cyl(0, 0, 380, 380, 850, 852, '#d6dade'), porthole(300, 450)], wallSnap: true },
@@ -448,7 +499,19 @@ export const FURNITURE: FurnDef[] = [
     d: 600,
     h: 1050,
     color: '#3d4450',
-    parts: [cyl(0, 0, 600, 600, 0, 60, DARK, false), cyl(0, 0, 60, 60, 60, 450, DARK, false), cyl(0, 30, 500, 480, 450, 520), box(0, -230, 460, 60, 540, 1050)],
+    parts: [
+      // Kryssfot med hjul, gasfjäder, mjuk sits, ryggstöd och armstöd
+      box(0, 0, 560, 50, 65, 95, DARK, false),
+      box(0, 0, 50, 560, 65, 95, DARK, false),
+      ...[[-265, 0], [265, 0], [0, -265], [0, 265]].map(([x, y]) => ({ s: 'wheel', x, y, w: 45, d: 65, z0: 0, z1: 65, c: '#1f1f20', plan: false }) as Part),
+      cyl(0, 0, 90, 90, 60, 130, DARK, false),
+      cyl(0, 0, 50, 50, 120, 420, STEEL, false),
+      box(0, 0, 260, 220, 410, 440, DARK, false),
+      soft(box(0, 30, 500, 480, 440, 530), 42),
+      box(0, -235, 70, 25, 420, 720, DARK, false),
+      soft(box(0, -205, 450, 75, 590, 1050), 36),
+      ...[-1, 1].flatMap((s) => [box(s * 272, 10, 30, 40, 460, 690, DARK, false), soft(box(s * 272, 20, 60, 270, 685, 715, DARK, false), 14), box(s * 235, 10, 90, 40, 440, 465, DARK, false)]),
+    ],
     wallSnap: false,
   },
   // Kamin och eldstad. Bakom står ett obrännbart väggskydd och framför ett golvskydd – djupet räknar med
@@ -464,9 +527,22 @@ export const FURNITURE: FurnDef[] = [
     parts: [
       box(0, -465, 900, 20, 0, 1500, '#cfcac2'),
       box(0, 275, 900, 400, 0, 6, '#3c3c3e'),
-      box(0, -50, 500, 450, 0, 1100),
-      box(0, 177, 420, 2, 220, 820, '#141414', false),
-      box(0, 180, 320, 2, 260, 560, '#e2782f', false),
+      // Vedfack nertill, eldstad med glaslucka och en hylla ovanför
+      box(0, -50, 480, 430, 0, 40),
+      box(0, -265, 500, 20, 0, 1100, 'main', false),
+      box(-240, -50, 20, 450, 0, 420, 'main', false),
+      box(240, -50, 20, 450, 0, 420, 'main', false),
+      ...[[-130, 80], [0, 80], [130, 80], [-65, 185], [65, 185]].map(([x, z]) => ({ s: 'disc', x, y: -60, w: 115, d: 380, z0: z - 35, z1: z + 80, c: '#b98d5c', plan: false }) as Part),
+      box(0, -50, 500, 450, 400, 1100),
+      { ...box(0, 180, 430, 14, 450, 960, '#1b1b1c', false), r: 5 },
+      { ...box(0, 188, 350, 4, 500, 910, '#0d0d0e', false), r: 0 },
+      // Glöd, eld och vedträn bakom glaset
+      ball(0, 189, 270, 8, 505, 600, '#b8401a'),
+      ball(-55, 190, 90, 8, 540, 720, '#e2782f'),
+      ball(50, 190, 110, 8, 540, 790, '#f0922f'),
+      ball(5, 191, 60, 8, 540, 680, '#ffd25a'),
+      box(0, 192, 250, 8, 515, 550, '#4a3222', false),
+      box(195, 205, 14, 30, 640, 780, STEEL, false),
       box(0, -50, 520, 470, 1100, 1110, '#1f1f20'),
     ],
     lines: [
@@ -529,6 +605,8 @@ export function scaledParts(f: Furniture): Part[] {
   const sx = f.w / def.w;
   const sy = f.d / def.d;
   const sz = f.h / def.h;
+  // Staket: fler spjälor och stolpar när det blir längre, i stället för glesare
+  if (f.type === 'staket') return fence(f.w).map((p) => ({ ...p, y: p.y * sy, d: p.d * sy, z0: p.z0 * sz, z1: p.z1 * sz }));
   return def.parts.map((p) => ({ ...p, x: p.x * sx, y: p.y * sy, w: p.w * sx, d: p.d * sy, z0: p.z0 * sz, z1: p.z1 * sz }));
 }
 

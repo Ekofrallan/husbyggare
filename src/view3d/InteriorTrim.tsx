@@ -17,10 +17,14 @@ const unit = new THREE.BoxGeometry(1, 1, 1);
 /** Låda längs en kant a→b: från t0 till t1 (mm), höjd z0–z1, djup d in i rummet (n = inåt) */
 function strip(a: Point, u: Point, n: Point, t0: number, t1: number, z0: number, z1: number, d: number) {
   const tm = (t0 + t1) / 2;
-  const c = { x: a.x + u.x * tm + n.x * (d / 2), y: a.y + u.y * tm + n.y * (d / 2) };
+  // Baksidan går en bit in i väggen, så att ingen glipa lyser igenom i överkanten
+  const back = 6;
+  const c = { x: a.x + u.x * tm + n.x * ((d - back) / 2), y: a.y + u.y * tm + n.y * ((d - back) / 2) };
+  // Högerhänt system: annars vänds lådan ut och in
+  const flip = u.x * n.y - u.y * n.x > 0 ? 1 : -1;
   const m = new THREE.Matrix4()
-    .makeBasis(new THREE.Vector3(u.x, 0, u.y), new THREE.Vector3(0, 1, 0), new THREE.Vector3(n.x, 0, n.y))
-    .scale(new THREE.Vector3((t1 - t0) * MM, (z1 - z0) * MM, d * MM))
+    .makeBasis(new THREE.Vector3(u.x * flip, 0, u.y * flip), new THREE.Vector3(0, 1, 0), new THREE.Vector3(n.x, 0, n.y))
+    .scale(new THREE.Vector3((t1 - t0) * MM, (z1 - z0) * MM, (d + back) * MM))
     .setPosition(c.x * MM, ((z0 + z1) / 2) * MM, c.y * MM);
   return unit.clone().applyMatrix4(m);
 }
@@ -82,7 +86,7 @@ export function InteriorTrim({ house, floor, rooms, cut }: { house: House; floor
               const z = ceilingAt(rm, floor, fe, p);
               if (z !== null && z - fe < H - 20) flat = false;
             }
-          if (flat) parts.push(strip(a, u, n, 0, L, H - 45, H, 30));
+          if (flat) parts.push(strip(a, u, n, 0, L, H - 48, H - 3, 30));
         }
       }
     }
