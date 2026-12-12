@@ -1312,3 +1312,37 @@ button.tool.active {
 .light-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .light-panel input[type='range'] { width: 100%; }
 .light-info { font-size: 12px; color: var(--muted, #666); line-height: 1.35; }
+
+/* Solfilmen i 3D-vyn */
+.film-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; background: rgba(255, 253, 248, 0.94); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.film-bar b { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 56px; }
+.film-bar input { flex: 1; min-width: 40px; }
+.film-bar button { white-space: nowrap; }
+
+/* Sol och skugga */
+.modal.sun { width: min(1080px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 16px 20px; gap: 10px; }
+.sun-open { margin-bottom: 12px; }
+.sun-month { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.sun-month label { display: flex; align-items: center; gap: 10px; }
+.sun-month b { min-width: 76px; text-transform: capitalize; }
+.sun-month input { width: 220px; }
+.sun-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.sun-map { flex: 3 1 340px; min-width: 0; }
+.sun-map svg { display: block; width: 100%; max-height: 56vh; border-radius: 8px; cursor: crosshair; }
+.sun-map .spot circle { fill: none; stroke: var(--accent); stroke-width: 160; }
+.sun-map .spot .dot { fill: var(--accent); }
+.sun-map .spot.best circle { stroke-dasharray: 500 350; }
+.sun-map .tree { fill: rgba(74, 122, 55, 0.35); stroke: #3f6b30; stroke-width: 90; }
+.sun-legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.sun-legend i { flex: 1; max-width: 220px; height: 10px; border-radius: 5px; }
+.sun-list { flex: 2 1 280px; min-width: 0; }
+.sun-list h3 { margin: 12px 0 4px; }
+.sun-list > h3:first-child { margin-top: 0; }
+.sun-row { margin-bottom: 8px; }
+.sun-row > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.sun-row small { color: var(--muted); }
+.day-bar { position: relative; height: 8px; margin: 3px 0; border-radius: 4px; overflow: hidden; background: #cdd2da; }
+.day-bar i { position: absolute; top: 0; bottom: 0; }
+.day-bar .up { background: #ebe7dd; }
+.day-bar .lit { background: #f0b429; }
+.day-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }

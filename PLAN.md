@@ -433,3 +433,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Takstolar (alla sorter) kortas vid takkupor, med en notis om avväxling.
 - Rättat: hälften av listerna och fodren var vända ut och in och flimrade mot väggen (gav prickar och hack). Hörnbrädor på låga delar stack upp genom taket (ljusa pricken på Vårt hus).
 - Fart: väggbitar, karmar, dörrar och trappsteg slås ihop till en kropp per material (`MergedBoxes`). Mjukare kanter (MSAA) i Snygg och Mellan.
+
+### Sol och skugga över dagen (2026-12-12)
+- **Solfilm** (`src/view3d/SunFilm.tsx`): "Spela upp dagen" under solknappen i 3D. Klockan går från soluppgång till solnedgång på 10–20 sekunder, med paus och reglage. "Spara film" ger en videofil (MP4 där webbläsaren kan, annars WebM) med klocka, husnamn och månad i bilden.
+- **Soltimmar** (`src/ui/SunDialog.tsx`, räknas i `src/model/sun.ts`): öppnas under solknappen i 3D eller under Hus. Per månad: timmar och klockslag för varje rum, altaner, plattor och uteplatsen, och en solkarta över marken runt huset. Klick på kartan sparar uteplatsen (`house.sunSpot`). Appen föreslår den soligaste platsen nära huset.
+- Räknas med siktlinjer mot solen: tak, ytterväggar, balkonger, träd, häckar, bilar och markens lutning skymmer. Solen räknas från 3° över horisonten. Ett rum har sol när den når in genom minst en tredjedel av något fönster.
+- Kontrollerat mot 3D-modellen med strålar: 98 % lika i 1 270 slumpade punkter (resten vid kanter).
+- Inte med: grannhus, skog utanför tomten, moln, sol genom uterum eller via innerfönster. Lövträd räknas som täta även på vintern.

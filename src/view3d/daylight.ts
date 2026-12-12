@@ -2,6 +2,7 @@
 // Räknas för Mellansverige (59° N, svensk tid med sommartid april–oktober). Valet sparas i webbläsaren,
 // inte i huset – det är bara hur man tittar.
 import { northDeg, rotateCW } from '../model/north';
+import { sunPosition } from '../model/sun';
 import type { House } from '../model/types';
 
 export interface Daylight {
@@ -28,24 +29,6 @@ export const saveLight = (d: Daylight) => localStorage.setItem(KEY, JSON.stringi
 export const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 
 const RAD = Math.PI / 180;
-const LAT = 59;
-
-/** Solens höjd över horisonten och kompassriktning (0 = norr, 90 = öster), i grader */
-export function sunPosition(d: Daylight): { elevation: number; azimuth: number } {
-  const day = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][d.month - 1];
-  const decl = 23.44 * Math.sin((2 * Math.PI * (284 + day)) / 365);
-  // Svensk tid går efter 15° öst; sommartid är en timme före
-  const summer = d.month >= 4 && d.month <= 10;
-  const solar = d.hour - (summer ? 1 : 0);
-  const H = 15 * (solar - 12) * RAD;
-  const phi = LAT * RAD;
-  const dl = decl * RAD;
-  const sinEl = Math.sin(phi) * Math.sin(dl) + Math.cos(phi) * Math.cos(dl) * Math.cos(H);
-  const elevation = Math.asin(sinEl) / RAD;
-  const az = Math.atan2(-Math.sin(H), Math.tan(dl) * Math.cos(phi) - Math.sin(phi) * Math.cos(H)) / RAD;
-  return { elevation, azimuth: (az + 360) % 360 };
-}
-
 export interface LightSetup {
   /** Riktning mot solen i 3D (x, höjd, z = planens y), längd 30 m */
   sun: [number, number, number];
@@ -94,4 +77,7 @@ export function eveningHour(month: number) {
 }
 
 /** "kl. 14:30" */
-export const clock = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+export const clock = (h: number) => {
+  const m = Math.round(h * 60);
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};

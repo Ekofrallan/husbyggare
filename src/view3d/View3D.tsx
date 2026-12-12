@@ -25,6 +25,8 @@ import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './mat
 import { ConstructionView } from './ConstructionView';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } from './Look';
+import { FilmBar, FilmRecorder, useSunFilm } from './SunFilm';
+import { SunDialog } from '../ui/SunDialog';
 import { GlassEnv, reflective } from './GlassEnv';
 import { terrain } from '../model/terrain';
 import { PhotoDialog, PhotoRenderer } from './Photo';
@@ -223,7 +225,11 @@ export default function View3D() {
   const nice = quality !== 'snabb';
   const [photo, setPhoto] = useState(false);
   // Tid på dygnet och årstid (sparas i webbläsaren)
-  const [light, setLightState] = useState<Daylight>(loadLight);
+  const [pickedLight, setLightState] = useState<Daylight>(loadLight);
+  // Solfilmen: klockan går av sig själv från soluppgång till solnedgång
+  const film = useSunFilm(pickedLight.month);
+  const light = useMemo(() => (film.hour === null ? pickedLight : { ...pickedLight, hour: film.hour }), [pickedLight, film.hour]);
+  const [sunOpen, setSunOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
   const setLight = (d: Daylight) => {
     saveLight(d);
@@ -259,6 +265,9 @@ export default function View3D() {
   const sun = ls.sun;
   const night = ls.night;
   const lateHouse = useDeferredValue(house);
+  // Under filmen får glasets spegling vara som den var när filmen började
+  const glassSky = useRef(ls.sky);
+  if (film.hour === null) glassSky.current = ls.sky;
   return (
     <div className="view3d">
       <Canvas
@@ -275,8 +284,9 @@ export default function View3D() {
       >
         {!nice && <color attach="background" args={[night > 0.5 ? '#1a2235' : '#e9eef2']} />}
         {night > 0.6 && <Stars night={night} />}
-        {nice && <GlassEnv material={mat.glass} center={b.center} sky={ls.sky} deps={[lateHouse, light, floor.level < 0]} />}
+        {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
+        <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
@@ -430,6 +440,24 @@ export default function View3D() {
                 <button onClick={() => setLight({ ...light, hour: 13 })}>Mitt på dagen</button>
                 <button onClick={() => setLight({ ...light, hour: eveningHour(light.month) })}>Kväll</button>
               </div>
+              <button
+                className="primary"
+                onClick={() => {
+                  setLightOpen(false);
+                  film.start();
+                }}
+                title="Se hur solen och skuggorna flyttar sig från soluppgång till solnedgång"
+              >
+                ▶ Spela upp dagen
+              </button>
+              <button
+                onClick={() => {
+                  setLightOpen(false);
+                  setSunOpen(true);
+                }}
+              >
+                Soltimmar för rum och uteplats …
+              </button>
               <div className="light-info">
                 {ls.elevation > 0
                   ? `Solen står i ${compassName(ls.azimuth)}, ${Math.round(ls.elevation)}° över horisonten.`
@@ -460,6 +488,18 @@ export default function View3D() {
           </button>
         )}
       </div>
+      {film.hour !== null && <FilmBar film={film} month={light.month} />}
+      {sunOpen && (
+        <SunDialog
+          month={light.month}
+          onMonth={(month) => setLight({ ...pickedLight, month })}
+          onPlay={() => {
+            setSunOpen(false);
+            film.start();
+          }}
+          onClose={() => setSunOpen(false)}
+        />
+      )}
       {walk && <WalkJoystick />}
       {photo && (
         <PhotoDialog
@@ -475,7 +515,7 @@ export default function View3D() {
           }}
         />
       )}
-      <div className="view3d-hint">
+      <div className="view3d-hint" hidden={film.hour !== null}>
         {walk
           ? 'W A S D eller pilarna: gå och vrid · dra i bilden: titta runt · Shift: spring · Esc: sluta gå'
           : 'Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera'}

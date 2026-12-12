@@ -8,7 +8,7 @@ import { deletePaving, isHard, pavingMat, PAVING_DEFAULT, PAVING_KINDS, PAVING_M
 import type { Paving, PavingMat } from '../model/types';
 import { ABOVE_ROOF, CHIMNEY_LABEL, chimneyOf } from '../model/chimney';
 import { BARS_LABEL, SASH_LABEL, SHAPE_LABEL, windowSashes, type WindowBars, type WindowShape } from '../model/windowstyle';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ElPanel } from './ElPanel';
 import { anyConstruction } from '../view3d/visibility';
 import { formatArea, formatM } from '../editor/format';
@@ -38,6 +38,7 @@ import { deleteZone } from '../model/zones';
 import type { ZoneLine } from '../model/types';
 import { NumberField, TextField } from './fields';
 import { compassName, northDeg, planBearing } from '../model/north';
+import { SunDialog } from './SunDialog';
 import { SLOPE_DIRS } from '../model/terrain';
 import { FurnitureCatalog } from './FurnitureCatalog';
 import { BuildPanel } from './BuildPanel';
@@ -1243,6 +1244,7 @@ function RoomProps({ r }: { r: Room }) {
 }
 
 function HouseTab() {
+  const [sunOpen, setSunOpen] = useState(false);
   const house = useStore((s) => s.house);
   const { applyHouse } = useStore.getState();
   const houseTotal = useMemo(
@@ -1271,6 +1273,10 @@ function HouseTab() {
           <span className="muted">{house.north === undefined ? 'uppåt antas' : `uppåt = ${compassName(planBearing(house, { x: 0, y: -1 }))}`}</span>
         </span>
       </label>
+      <button className="sun-open" onClick={() => setSunOpen(true)} title="Soltimmar i rummen och på tomten, månad för månad">
+        ☀ Sol och skugga …
+      </button>
+      {sunOpen && <SunDialog onClose={() => setSunOpen(false)} />}
       <label className="field">
         <span>Markens lutning (syns i 3D)</span>
         <span className="north-row">

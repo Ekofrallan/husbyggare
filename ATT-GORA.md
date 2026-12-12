@@ -35,7 +35,7 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [ ] **Hela budgeten och månadskostnaden:** tomt, lagfart, pantbrev, bygglovsavgift, anslutning av el och vatten, kontrollansvarig och reserv utöver själva bygget. Lån, ränta och driftkostnad räknas om till en summa per månad.
 - [ ] **Jämför två varianter:** kopiera huset, ändra något och se skillnaden i yta, pris och energi sida vid sida.
 - [ ] **Kontroll av planlösningen:** påpeka trånga passager, för lite förvaring, mörka rum och sovrum vägg i vägg med tvättstugan. Även tillgänglighet, t.ex. plats för rullstol.
-- [ ] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum.
+- [x] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum. Klart 2026-12-12. Grannhus och skog utanför tomten skymmer inte ännu (kan komma med tomten).
 - [ ] **Höjder på tomten:** grund och ritningar följer marklutningen (idag syns den bara i 3D), suterränghus, och hur mycket jord som ska grävas bort eller fyllas på.
 
 ## Bättre grafik – plan i steg (2026-12-10)

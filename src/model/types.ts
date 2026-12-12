@@ -431,6 +431,8 @@ export interface House {
   north?: number;
   /** Markens lutning runt huset: procent och åt vilket håll det sluttar ner (grader medurs från uppåt i planen) */
   slope?: { pct: number; dir: number };
+  /** Uteplatsen, vald i Sol och skugga (punkt i planen) */
+  sunSpot?: Point;
   /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
   checklist?: Record<string, boolean>;
   /** Egna val för tidslinjen */
