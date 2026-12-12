@@ -4,7 +4,7 @@ import { add, mul, projectOnSegment } from './geometry';
 import { breakWall, updateWall, wallDir, wallLength } from './ops';
 import type { Floor, Id, Wall } from './types';
 import { isOuterKind } from './types';
-import type { RoofModel } from './roof';
+import { wingLocal, type RoofModel } from './roof';
 
 /** Standardhöjd för knäväggar (mm) */
 export const DEFAULT_KNEE = 1200;
@@ -16,10 +16,14 @@ export function gableTest(model: RoofModel | null, elev: number): (w: Wall) => b
     wings.some((x) => {
       const r = x.rect;
       const along = x.alongX ? { x: 1, y: 0 } : { x: 0, y: 1 };
-      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
-      if (L < 1 || Math.abs(((w.b.x - w.a.x) * along.x + (w.b.y - w.a.y) * along.y) / L) > 0.01) return false;
+      const a = wingLocal(x, w.a), b = wingLocal(x, w.b);
+      const L = Math.hypot(b.x - a.x, b.y - a.y);
+      const par = L < 1 ? 1 : Math.abs(((b.x - a.x) * along.x + (b.y - a.y) * along.y) / L);
+      // En sned yttervägg mer tvärs än längs nocken är en gavel
+      if (model?.skew && par > 0.01 && par < 0.7) return true;
+      if (par > 0.01) return false;
       // Ligger väggen vid flygelns ände?
-      const m = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const e = x.alongX ? Math.min(Math.abs(m.x - r.minX), Math.abs(m.x - r.maxX)) : Math.min(Math.abs(m.y - r.minY), Math.abs(m.y - r.maxY));
       const inside = x.alongX ? m.y > r.minY - 400 && m.y < r.maxY + 400 : m.x > r.minX - 400 && m.x < r.maxX + 400;
       return e < 400 && inside;

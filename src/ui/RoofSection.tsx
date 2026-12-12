@@ -257,9 +257,9 @@ function RoofCheck() {
   for (const w of model.wings) perFloor.set(w.floorName, (perFloor.get(w.floorName) ?? 0) + 1);
   const text = [...perFloor.entries()].map(([f, n]) => `${n} ${n === 1 ? 'flygel' : 'flyglar'} på ${f.toLowerCase()}`).join(', ');
   return (
-    <div className={model.simplified ? 'warn' : 'tip'} style={{ marginBottom: 10 }}>
+    <div className={'tip'} style={{ marginBottom: 10 }}>
       <b>Takkontroll:</b> taket består av {text}.
-      {model.simplified && ' Husets form kunde inte delas upp – minst en yttervägg är sned, så taket blev en enkel rektangel.'}
+      {model.skew && ' Huset har sneda ytterväggar, så taket är avskuret längs dem och väggarna byggs upp till taket. Takstolarna där specialtillverkas.'}
       {crooked > 0 && (
         <>
           <br />

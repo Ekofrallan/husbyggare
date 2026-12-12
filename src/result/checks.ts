@@ -23,7 +23,7 @@ export function allWarnings(house: House, layers: Record<LayerId, LayerResult>):
     const crooked = crookedWalls(f).length;
     if (crooked) out.push({ source: `Ritningen – ${f.name}`, level: 'warn', text: `${crooked} väggar är nästan men inte helt raka. Det ger ett förenklat tak – använd "Räta upp väggarna" under Tak.` });
   }
-  if (roofModel(house)?.simplified) out.push({ source: 'Tak', level: 'warn', text: 'Husets form är inte rätvinklig, så taket är förenklat till en rektangel. Kontrollera taket med konstruktör.' });
+  if (roofModel(house)?.skew) out.push({ source: 'Tak', level: 'info', text: 'Huset har sneda ytterväggar. Taket är avskuret längs dem, och takstolarna där måste specialtillverkas. Kontrollera taket med konstruktör.' });
   for (const id of LAYER_ORDER) for (const n of layers[id].notes) out.push({ source: layers[id].title, level: n.level, text: n.text });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));
 }

@@ -167,10 +167,15 @@ function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | (
       [mA, 'a'],
       [mB, 'b'],
     ] as const)
-      if (m)
+      if (m) {
+        // Hörnbiten slutar under taket, precis som väggen
+        const at0 = at === 'a' ? 0 : L;
+        const tops = [at0, at0 - e, at0 + e].map((x) => clipTop?.(w, x) ?? null).filter((t): t is number => t !== null);
+        const h1 = Math.max(1, Math.min(H, ...tops));
         m.forEach((pts, k) =>
-          boxes.push({ key: `${w.id}-mit${at}${k}`, pos: [0, 0, 0], size: [0, 0, 0], rotY: 0, wallId: w.id, kind: w.kind, part: 'wall', prism: { pts, h0: 0, h1: H }, prismSide: k === 0 ? 1 : -1 }),
+          boxes.push({ key: `${w.id}-mit${at}${k}`, pos: [0, 0, 0], size: [0, 0, 0], rotY: 0, wallId: w.id, kind: w.kind, part: 'wall', prism: { pts, h0: 0, h1 }, prismSide: k === 0 ? 1 : -1 }),
         );
+      }
     let s = mA ? 0 : -e;
     let i = 0;
     const push = (b: Box | null) => b && boxes.push(b);

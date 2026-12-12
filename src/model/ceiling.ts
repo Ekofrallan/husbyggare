@@ -9,7 +9,7 @@
 import { halfPlane, pointInPolygon } from './geometry';
 import { floorAbove, floorElevations, sortedFloors } from './levels';
 import { buildingFootprint, detectRooms } from './rooms';
-import { isBeamTruss, roofModel, type RoofModel, type RoofPoly, type Wing } from './roof';
+import { inWingRect, isBeamTruss, roofModel, type RoofModel, type RoofPoly, type Wing } from './roof';
 import type { Floor, House, Point, Wall } from './types';
 import { isOuterKind } from './types';
 import { wallDir } from './ops';
@@ -86,7 +86,7 @@ export function roofCovers(poly: RoofPoly, f: Floor, elev: number, p: Point): bo
   if (!w || poly.kind !== 'roof') return false;
   if (!pointInPolygon(p, poly.pts)) return false;
   if (Math.abs(w.base - elev) < 1) return true;
-  return (w.extended ?? []).some((e) => e.floorId === f.id && p.x >= e.rect.minX && p.x <= e.rect.maxX && p.y >= e.rect.minY && p.y <= e.rect.maxY);
+  return (w.extended ?? []).some((e) => e.floorId === f.id && inWingRect(w, e.rect, p));
 }
 
 /** Innertakets höjd för våningen f vid punkten p (lägsta takytan som täcker punkten), null om inget tak där */

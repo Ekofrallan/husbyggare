@@ -49,5 +49,5 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
-- [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak.
+- [x] Hus med väggar som är sneda med flit får ett riktigt tak som följer väggarna (2026-12-12, se PLAN.md).
 - [ ] Färdiga 3D-möbelmodeller (t.ex. glTF) för några få möbler, om möblerna byggda i koden inte räcker. Fråga först innan något laddas ner.

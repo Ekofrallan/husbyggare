@@ -54,7 +54,7 @@ export function sectionLines(house: House): SectionLine[] {
   const pick = (alongX: boolean, lo: number, hi: number) => {
     const mid = (lo + hi) / 2;
     // Nockar och väggar som går parallellt med snittet: deras läge tvärs snittet
-    const ridges = (roof?.wings ?? []).filter((w) => w.alongX === alongX && !w.lean).map((w) => (alongX ? (w.rect.minY + w.rect.maxY) / 2 : (w.rect.minX + w.rect.maxX) / 2) + (w.shift ?? 0));
+    const ridges = (roof?.wings ?? []).filter((w) => w.alongX === alongX && !w.lean && !w.rot).map((w) => (alongX ? (w.rect.minY + w.rect.maxY) / 2 : (w.rect.minX + w.rect.maxX) / 2) + (w.shift ?? 0));
     const walls = house.floors.flatMap((f) => f.walls.filter((w) => (alongX ? Math.abs(w.a.y - w.b.y) < 1 : Math.abs(w.a.x - w.b.x) < 1)).map((w) => (alongX ? w.a.y : w.a.x)));
     for (let k = 0; k < 40; k++) {
       const v = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 200;

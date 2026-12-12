@@ -164,6 +164,20 @@ export function roofTrim(house: House, model: RoofModel | null): RoofTrim {
       // taket (takkupa, tak mot en högre vägg, hål i taket) – ingen bräda eller ränna där.
       const o = { x: mid.x + out.x * 60, y: mid.y + out.y * 60 };
       const cover = roofs.find((Q, rj) => rj !== ri && pointInPolygon(o, Q.plan) && zOn(Q.pl, o) > midZ - 300);
+      if (cover && R.poly.facet) {
+        // Litet takfall i ett innerhörn: ränndal mot de stora takfallen (som kan vara delade i bitar)
+        const n = Math.max(1, Math.round(L / 250));
+        for (let k = 0; k < n; k++) {
+          const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+          const p = at(k / n), q = at((k + 1) / n), m = at((k + 0.5) / n);
+          const x = { x: m.x + out.x * 60, y: m.y + out.y * 60 };
+          const C = roofs.find((r) => !r.poly.facet && pointInPolygon(x, r.plan) && Math.abs(zOn(r.pl, x) - zOn(R.pl, x)) < 150);
+          if (!C) continue;
+          strip(p, q, { x: -out.x, y: -out.y }, 200, R.pl, R.plan);
+          strip(p, q, out, 200, C.pl);
+        }
+        continue;
+      }
       if (cover) {
         // Ett mindre tak (takkupans) som slutar mot ett större i samma höjd: ränndal med plåt
         // (taken möts längs hela kanten – inte en takfot som bara delvis ligger över det andra taket)

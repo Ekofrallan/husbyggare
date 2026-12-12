@@ -5,7 +5,7 @@ import { ceilingPieces, ceilingZ, wallInfills, type WallInfill } from '../model/
 import { clipToConvex, polygonArea } from '../model/geometry';
 import { floorElevations } from '../model/levels';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
-import { isBeamTruss, type RoofModel } from '../model/roof';
+import { isBeamTruss, rectCorners, type RoofModel } from '../model/roof';
 import { detectRooms, roomAt } from '../model/rooms';
 import type { Floor, House, Point } from '../model/types';
 import { MM } from './build';
@@ -52,8 +52,7 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
           for (const ex of w.extended ?? []) {
             if (ex.floorId !== f.id) continue;
             // Lite större än delen, så att det inte blir någon springa mot taket ovanför
-            const r = { minX: ex.rect.minX - 150, maxX: ex.rect.maxX + 150, minY: ex.rect.minY - 150, maxY: ex.rect.maxY + 150 };
-            const part = clipToConvex(p2, [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }]);
+            const part = clipToConvex(p2, rectCorners(w, ex.rect, 150));
             if (part.length >= 3) regions.push(part);
           }
           for (const region0 of regions)

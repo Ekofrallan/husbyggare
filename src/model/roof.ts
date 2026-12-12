@@ -2,7 +2,8 @@
 // överlappar där de möts (L = 2, U = 3, O = 4). Varje flygel får eget tak; där taken
 // skär varandra bildas kilrännor precis som på ett riktigt hus.
 import { floorElevations, floorHeight, sortedFloors } from './levels';
-import { halfPlane, pointInPolygon, polygonArea } from './geometry';
+import { clipToConvex, halfPlane, isConvex, pointInPolygon, polygonArea, projectOnSegment, removeCollinear } from './geometry';
+import { clipRoof, convexParts, hipRoof, innerCuts, innerFacet, mainAngle, offsetPolygon, rotate, wallUpToRoof } from './roofskew';
 import { buildingFootprint } from './rooms';
 import type { Floor, House, Point, RoofSettings, RoofType, TrussType } from './types';
 import { isOuterKind } from './types';
@@ -81,6 +82,8 @@ export interface Wing {
   shift?: number;
   /** Den flyttning användaren valt (även om den inte gick att använda) */
   shiftWanted?: number;
+  /** Huset står snett i ritningen: rect gäller i ett system vridet så här mycket (radianer, se wingLocal) */
+  rot?: number;
   /** Vindsvåning med knäväggar: innertakets högsta höjd (mm, absolut) – snedtak upp dit, sedan plant */
   collar?: number;
 }
@@ -187,6 +190,8 @@ export interface RoofPoly {
   wing?: Wing;
   /** Takkupans väggar: riktningen in mot rummet – där får väggen en vit insida */
   inside?: Point;
+  /** Litet takfall över en sned vägg i ett innerhörn */
+  facet?: boolean;
 }
 
 export interface RoofModel {
@@ -196,8 +201,8 @@ export interface RoofModel {
   eave: number;
   polys: RoofPoly[];
   ridge: number;
-  /** Huset har sneda väggar – taket förenklat till en rektangel */
-  simplified: boolean;
+  /** Huset har sneda väggar: takytorna är avskurna mot husets form */
+  skew: boolean;
   /** Takkupor på vindsvåningar */
   dormers: DormerInfo[];
 }
@@ -224,7 +229,7 @@ function clusterCoords(values: number[]): (v: number) => number {
 }
 
 /** Dela upp en rätvinklig form i överlappande rektanglar (flyglar) */
-export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[]; simplified: boolean } {
+export function wingsFor(outerIn: Point[][], holesIn: Point[][], fillSkew = false): { rects: Rect[]; simplified: boolean } {
   const pts = [...outerIn.flat(), ...holesIn.flat()];
   const cx = clusterCoords(pts.map((p) => p.x));
   const cy = clusterCoords(pts.map((p) => p.y));
@@ -251,7 +256,30 @@ export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[
     minY: Math.min(...all.map((p) => p.y)),
     maxY: Math.max(...all.map((p) => p.y)),
   };
-  if (!rectilinear) return { rects: [bb], simplified: true };
+  if (!rectilinear && !fillSkew) return { rects: [bb], simplified: true };
+  // Sneda väggar: hörnet utanför varje sned vägg fylls ut till en fyrkant (taket skärs av där sedan)
+  const corners: Point[][] = [];
+  if (!rectilinear) {
+    // Nästan en rektangel: ett enda tak över alltihop
+    const area = outer.reduce((sum, p) => sum + Math.abs(polygonArea(p)), 0);
+    if (!holes.length && outer.length === 1 && area > 0.8 * (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) return { rects: [bb], simplified: true };
+    for (const poly of outer)
+      poly.forEach((p, i) => {
+        const q = poly[(i + 1) % poly.length];
+        if (Math.abs(p.x - q.x) < EPS || Math.abs(p.y - q.y) < EPS) return;
+        const c1 = { x: p.x, y: q.y }, c2 = { x: q.x, y: p.y };
+        const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+        const l = Math.hypot(c1.x - m.x, c1.y - m.y);
+        const near = { x: m.x + ((c1.x - m.x) / l) * 20, y: m.y + ((c1.y - m.y) / l) * 20 };
+        corners.push([p, pointInPolygon(near, poly) ? c2 : c1, q]);
+      });
+  }
+  const isIn = (c: Point) => (outer.some((p) => pointInPolygon(c, p)) || corners.some((t) => pointInPolygon(c, t))) && !holes.some((h) => pointInPolygon(c, h));
+  const cellIn = (x0: number, x1: number, y0: number, y1: number) => {
+    if (rectilinear && !fillSkew) return isIn({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+    for (let a = 0.5; a < 6; a++) for (let b = 0.4; b < 6; b++) if (isIn({ x: x0 + ((x1 - x0) * a) / 6, y: y0 + ((y1 - y0) * b) / 6 })) return true;
+    return false;
+  };
 
   const uniq = (v: number[]) => [...new Set(v.map((x) => Math.round(x)))].sort((a, b) => a - b);
   const xs = uniq([...all, ...holes.flat()].map((p) => p.x));
@@ -262,8 +290,7 @@ export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[
   for (let i = 0; i < nx; i++) {
     inside.push([]);
     for (let j = 0; j < ny; j++) {
-      const c = { x: (xs[i] + xs[i + 1]) / 2, y: (ys[j] + ys[j + 1]) / 2 };
-      inside[i].push(outer.some((p) => pointInPolygon(c, p)) && !holes.some((h) => pointInPolygon(c, h)));
+      inside[i].push(cellIn(xs[i], xs[i + 1], ys[j], ys[j + 1]));
     }
   }
   const full = (i0: number, i1: number, j0: number, j1: number) => {
@@ -315,7 +342,7 @@ export function wingsFor(outerIn: Point[][], holesIn: Point[][]): { rects: Rect[
     rects.push({ minX: xs[best[0]], maxX: xs[best[1] + 1], minY: ys[best[2]], maxY: ys[best[3] + 1] });
   }
   // Ignorera smala remsor (t.ex. där två våningars väggar ligger några cm isär)
-  return { rects: rects.filter((r) => Math.min(r.maxX - r.minX, r.maxY - r.minY) >= 800), simplified: false };
+  return { rects: rects.filter((r) => Math.min(r.maxX - r.minX, r.maxY - r.minY) >= 800), simplified: !rectilinear };
 }
 
 /**
@@ -327,21 +354,29 @@ export function roofModel(house: House): RoofModel | null {
   const elev = floorElevations(house);
   const floors = sortedFloors(house).filter((f) => f.level >= 0 && f.walls.filter((w) => isOuterKind(w.kind)).length >= 3);
   if (!floors.length) return null;
-  const prints = floors.map((f) => buildingFootprint(f));
+  const world = floors.map((f) => buildingFootprint(f));
+  const higherOf = (ps: typeof world, i: number) => ps.slice(i + 1).flatMap((p) => p.outer);
+  // Sneda väggar: allt räknas i ett system vridet efter husets huvudriktning och skärs av mot husets form
+  const skew = world.some((p, i) => p.outer.length > 0 && wingsFor(p.outer, [...p.holes, ...higherOf(world, i)]).simplified);
+  const rot = skew ? mainAngle(world.flatMap((p) => p.outer)) : 0;
+  const loc = (p: Point) => rotate(p, -rot);
+  // En sned vägg i ett innerhörn får ett eget litet takfall – flyglarna räknas som om hörnet vore rätvinkligt
+  const facets = skew && (s.type === 'sadel' || s.type === 'valm');
+  const inner = (poly: Point[]) => {
+    const cuts = innerCuts(poly);
+    return cuts.length ? removeCollinear(poly).flatMap((p) => [p, ...cuts.filter((c) => c.p === p || (c.p.x === p.x && c.p.y === p.y)).map((c) => c.c)]) : poly;
+  };
+  const turned = rot ? world.map((p) => ({ outer: p.outer.map((x) => x.map(loc)), holes: p.holes.map((x) => x.map(loc)) })) : world;
+  const prints = facets ? turned.map((p) => ({ ...p, outer: p.outer.map(inner) })) : turned;
+  const ridgesSet = (s.ridges ?? []).map((r) => ({ ...r, at: loc(r.at) }));
+  const shiftsSet = (s.ridgeShift ?? []).map((r) => ({ ...r, at: loc(r.at) }));
   const wings: Wing[] = [];
   const polys: RoofPoly[] = [];
   const dormers: DormerInfo[] = [];
-  let simplified = false;
   const per = floors.map((f, i) => {
     if (!prints[i].outer.length) return null;
-    const higher = prints.slice(i + 1).flatMap((p) => p.outer);
-    const r = wingsFor(prints[i].outer, [...prints[i].holes, ...higher]);
-    // En förenklad (rektangulär) lägre våning skulle täcka över den högre – hoppa över den
-    if (r.simplified && higher.length) {
-      simplified = true;
-      return null;
-    }
-    simplified ||= r.simplified;
+    const higher = higherOf(prints, i);
+    const r = wingsFor(prints[i].outer, [...prints[i].holes, ...higher], skew);
     // Vindsvåning: taket vilar på knäväggarna
     const eave = (elev.get(f.id) ?? 0) + (kneeOf(f) ?? floorHeight(f));
     const base: Wing[] = r.rects.map((rect) => ({
@@ -354,9 +389,10 @@ export function roofModel(house: House): RoofModel | null {
       key: { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 },
       core: { ...rect },
       joinedTo: [null, null] as [Wing | null, Wing | null],
+      ...(rot ? { rot } : {}),
     }));
     // Egen nockriktning: gäller den flygel vars mitt ligger närmast den sparade punkten (och som innehåller den)
-    for (const ov of s.ridges ?? []) {
+    for (const ov of ridgesSet) {
       const cands = base.filter((w) => ov.at.x >= w.rect.minX && ov.at.x <= w.rect.maxX && ov.at.y >= w.rect.minY && ov.at.y <= w.rect.maxY);
       const best = cands.sort((a, b) => Math.hypot(a.key.x - ov.at.x, a.key.y - ov.at.y) - Math.hypot(b.key.x - ov.at.x, b.key.y - ov.at.y))[0];
       if (best) {
@@ -366,7 +402,7 @@ export function roofModel(house: House): RoofModel | null {
     }
     // Flyttad nock (osymmetriskt sadeltak)
     if (s.type === 'sadel')
-      for (const ov of s.ridgeShift ?? []) {
+      for (const ov of shiftsSet) {
         const cands = base.filter((w) => ov.at.x >= w.rect.minX && ov.at.x <= w.rect.maxX && ov.at.y >= w.rect.minY && ov.at.y <= w.rect.maxY);
         const best = cands.sort((a, b) => Math.hypot(a.key.x - ov.at.x, a.key.y - ov.at.y) - Math.hypot(b.key.x - ov.at.x, b.key.y - ov.at.y))[0];
         if (best && ov.mm) best.shiftWanted = ov.mm;
@@ -380,7 +416,7 @@ export function roofModel(house: House): RoofModel | null {
   // ett rum i dubbel höjd) får alltid det övre taket – ett räcke kan aldrig bära ett tak.
   if (s.type !== 'platt') {
     const TOL = 400;
-    const railsAbove = (i: number) => floors.slice(i + 1).flatMap((f) => f.walls.filter((w) => w.kind === 'racke'));
+    const railsAbove = (i: number) => floors.slice(i + 1).flatMap((f) => f.walls.filter((w) => w.kind === 'racke').map((w) => (rot ? { ...w, a: loc(w.a), b: loc(w.b) } : w)));
     const railEdge = (i: number, r: Rect) =>
       railsAbove(i).some((w) => {
         const vert = Math.abs(w.a.x - w.b.x) < 50;
@@ -451,7 +487,7 @@ export function roofModel(house: House): RoofModel | null {
     if (higher.length && s.type !== 'platt') {
       const upperElev = elev.get(floors[i + 1].id) ?? eave;
       for (const w of base) {
-        const t = touchingSides(w, higher);
+        const t = touchingSides(w, higher, skew);
         const r = w.rect;
         const lx = r.maxX - r.minX;
         const ly = r.maxY - r.minY;
@@ -494,6 +530,10 @@ export function roofModel(house: House): RoofModel | null {
     }
     wings.push(...ws);
     const knee = kneeOf(f);
+    if (skew) {
+      polys.push(...skewPolys(ws, i));
+      return;
+    }
     for (const w of ws) {
       const wp = wingPolys(w, eave, s).map((p) => ({ ...p, wing: w }));
       if (knee && !w.lean) {
@@ -503,15 +543,115 @@ export function roofModel(house: House): RoofModel | null {
     }
   });
   if (!wings.length) return null;
+  if (rot) for (const w of wings) w.key = rotate(w.key, rot);
+
+  /** Takytor och gavlar för våningens flyglar, avskurna mot husets form */
+  function skewPolys(ws: Wing[], i: number): RoofPoly[] {
+    const f = floors[i];
+    const o = s.type === 'platt' ? Math.min(s.overhang, 300) : s.overhang;
+    const knee = kneeOf(f);
+    const elevF = elev.get(f.id) ?? 0;
+    const foot = world[i];
+    const higher = higherOf(world, i);
+    const minus = [...higher, ...foot.holes.map((h) => offsetPolygon(h, -o))].filter((p) => p.length >= 3).flatMap(convexParts);
+    const own = foot.outer.map((p) => offsetPolygon(p, o));
+    const ownParts = own.flatMap(convexParts);
+    const out: RoofPoly[] = [];
+    const raw: RoofPoly[] = [];
+    // Valmat tak på en enkel form: lika lutning från alla väggar, även de sneda
+    const w0 = ws[0];
+    const hip = s.type === 'valm' && ws.length === 1 && !w0.lean && !w0.extended?.length && !higher.length && !foot.holes.length && foot.outer.length === 1 && isConvex(removeCollinear(foot.outer[0]));
+    for (const w of ws) {
+      if (knee && !w.lean) w.collar = elevF + floorHeight(f);
+      const full = (hip ? hipRoof(foot.outer[0], w.eave, o, Math.tan((s.pitch * Math.PI) / 180)) : wingPolys(w, w.eave, s).filter((p) => p.kind === 'roof')).map((p) => ({ ...p, wing: w }));
+      raw.push(...full);
+      let clipped: RoofPoly[];
+      if (!w.extended?.length) clipped = full.flatMap((p) => clipRoof(p, ownParts, minus));
+      else {
+        // Taket förlängt över lägre delar: varje del skärs av mot sin egen vånings form
+        const c = w.core!;
+        const B = 1e6;
+        const box = (r: Rect) => rectCorners(w, r);
+        const me = { minX: -B, maxX: B, minY: -B, maxY: B };
+        const zones = new Map<string, { rect: Rect; floorId: string }>();
+        for (const e of w.extended) {
+          const side = e.rect.maxX <= c.minX + 400 ? 'minX' : e.rect.minX >= c.maxX - 400 ? 'maxX' : e.rect.maxY <= c.minY + 400 ? 'minY' : 'maxY';
+          me[side] = c[side];
+          const zone = { minX: -B, maxX: B, minY: -B, maxY: B };
+          zone[({ minX: 'maxX', maxX: 'minX', minY: 'maxY', maxY: 'minY' } as const)[side]] = c[side];
+          zones.set(side + e.floorId, { rect: zone, floorId: e.floorId });
+        }
+        const inBox = (parts: Point[][], r: Rect) => parts.map((p) => clipToConvex(p, box(r))).filter((p) => p.length >= 3);
+        const within = [...inBox(ownParts, me)];
+        for (const zn of zones.values()) {
+          const k = floors.findIndex((x) => x.id === zn.floorId);
+          within.push(...inBox(world[k].outer.map((p) => offsetPolygon(p, o)).flatMap(convexParts), zn.rect));
+        }
+        clipped = full.flatMap((p) => clipRoof(p, within, minus));
+      }
+      out.push(...(knee && !w.lean ? kneeRoof(w, clipped, f, w.eave, knee, s, dormers) : clipped));
+    }
+    if (hip || !ws.length) return out;
+    if (facets)
+      for (const poly of turned[i].outer)
+        for (const c0 of innerCuts(poly)) {
+          const cut = { p: rotate(c0.p, rot), q: rotate(c0.q, rot), c: rotate(c0.c, rot) };
+          const m = { x: (cut.p.x + cut.q.x) / 2, y: (cut.p.y + cut.q.y) / 2 };
+          const l = Math.hypot(cut.c.x - m.x, cut.c.y - m.y) || 1;
+          const pin = { x: cut.c.x + ((cut.c.x - m.x) / l) * 150, y: cut.c.y + ((cut.c.y - m.y) / l) * 150 };
+          const near = raw.filter((r) => r.wing && !r.wing.lean && pointInPolygon(pin, r.pts)).map((r) => ({ poly: r, half: wingFrame(r.wing!).W / 2 }));
+          const facet = near.length ? innerFacet(cut, near, near[0].poly.wing!.eave, 20000) : null;
+          if (!facet) continue;
+          const fp = { ...facet, facet: true, wing: near[0].poly.wing };
+          out.push(...clipRoof(fp, ownParts, minus));
+        }
+
+    // Väggar upp till taket längs alla kanter
+    const inHigher = (p: Point) => higher.some((h) => pointInPolygon(p, h));
+    const edges = (polyIn: Point[], each: (p: Point, q: Point, inn: Point) => void) => {
+      const poly = removeCollinear(polyIn);
+      const sg = polygonArea(poly) > 0 ? 1 : -1;
+      poly.forEach((p, k) => {
+        const q = poly[(k + 1) % poly.length];
+        const l = Math.hypot(q.x - p.x, q.y - p.y);
+        if (l > 1) each(p, q, { x: (-(q.y - p.y) / l) * sg, y: ((q.x - p.x) / l) * sg });
+      });
+    };
+    if (s.type === 'platt') {
+      // Takkant (fasadmaterial) runt om
+      for (const poly of own)
+        edges(poly, (p, q, inn) => out.push(...wallUpToRoof(p, q, inn, raw, w0.eave, (m) => inHigher({ x: m.x - inn.x * 50, y: m.y - inn.y * 50 })).map((x) => ({ ...x, wing: w0 }))));
+      return out;
+    }
+    const topOf = (p: Point, q: Point) => {
+      // Väggen längs kanten (gavlar på en vindsvåning är högre än knäväggarna)
+      const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+      if (!knee) return w0.eave;
+      const tops = f.walls.filter((w) => isOuterKind(w.kind) && projectOnSegment(m, w.a, w.b).dist < w.thickness / 2 + 60).map((w) => elevF + w.height);
+      return tops.length ? Math.max(w0.eave, ...tops) : w0.eave;
+    };
+    for (const poly of foot.outer)
+      edges(poly, (p, q, inn) => {
+        const skip = (m: Point) => inHigher({ x: m.x - inn.x * 100, y: m.y - inn.y * 100 }) || inHigher({ x: m.x + inn.x * 20, y: m.y + inn.y * 20 }) || ws.some((w) => (w.extended ?? []).some((e) => inWingRect(w, e.rect, { x: m.x - inn.x * 400, y: m.y - inn.y * 400 })));
+        out.push(...wallUpToRoof(p, q, inn, raw, topOf(p, q), skip).map((x) => ({ ...x, wing: w0 })));
+      });
+    for (const w of ws)
+      for (const e of w.extended ?? []) {
+        const k = floors.findIndex((x) => x.id === e.floorId);
+        for (const poly of world[k].outer)
+          edges(poly, (p, q, inn) => out.push(...wallUpToRoof(p, q, inn, raw.filter((r) => r.wing === w), 'lowest', (m) => !inWingRect(w, e.rect, { x: m.x + inn.x * 100, y: m.y + inn.y * 100 })).map((x) => ({ ...x, wing: w }))));
+      }
+    return out;
+  }
   const eave = Math.max(...wings.map((w) => w.eave));
   const ridge = Math.max(eave, ...polys.flatMap((p) => p.pts.map((q) => q.z)));
-  return { settings: s, wings, eave, polys, ridge, simplified, dormers };
+  return { settings: s, wings, eave, polys, ridge, skew, dormers };
 }
 
 /**
  * Hur mycket av flygelns sidor som ligger mot fasader på våningarna ovanför (mm).
  */
-function touchingSides(w: Wing, higher: Point[][]) {
+function touchingSides(w: Wing, higher: Point[][], skew = false) {
   const r = w.rect;
   const TOL = 150;
   const overlap = (horiz: boolean, at: number, lo: number, hi: number) => {
@@ -519,7 +659,11 @@ function touchingSides(w: Wing, higher: Point[][]) {
     for (const poly of higher)
       poly.forEach((p, k) => {
         const q = poly[(k + 1) % poly.length];
-        if (horiz ? Math.abs(p.y - q.y) > 1 || Math.abs(p.y - at) > TOL : Math.abs(p.x - q.x) > 1 || Math.abs(p.x - at) > TOL) return;
+        const [u0, u1, v0, v1] = horiz ? [p.y, q.y, p.x, q.x] : [p.x, q.x, p.y, q.y];
+        if (skew) {
+          // Även en sned vägg, om den går mest längs sidan och når fram till den
+          if (Math.abs(u0 - u1) > 0.6 * Math.abs(v0 - v1) || at < Math.min(u0, u1) - TOL || at > Math.max(u0, u1) + TOL) return;
+        } else if (Math.abs(u0 - u1) > 1 || Math.abs(u0 - at) > TOL) return;
         const a0 = horiz ? Math.min(p.x, q.x) : Math.min(p.y, q.y);
         const a1 = horiz ? Math.max(p.x, q.x) : Math.max(p.y, q.y);
         sum += Math.max(0, Math.min(hi, a1) - Math.max(lo, a0));
@@ -533,13 +677,31 @@ function touchingSides(w: Wing, higher: Point[][]) {
   return { minY: sMinY, maxY: sMaxY, minX: sMinX, maxX: sMaxX };
 }
 
+/** En punkt i ritningen i flygelns system, där rect gäller (samma punkt om huset står rakt) */
+export const wingLocal = (w: Wing, p: Point): Point => rotate(p, -(w.rot ?? 0));
+
+/** Ligger punkten i rektangeln r (i flygelns system), med marginalen m utanför? */
+export const inWingRect = (w: Wing, r: Rect, p: Point, m = 0) => {
+  const q = wingLocal(w, p);
+  return q.x >= r.minX - m && q.x <= r.maxX + m && q.y >= r.minY - m && q.y <= r.maxY + m;
+};
+
+/** Rektangelns hörn i ritningen */
+export const rectCorners = (w: Wing, r: Rect, m = 0): Point[] =>
+  [
+    { x: r.minX - m, y: r.minY - m },
+    { x: r.maxX + m, y: r.minY - m },
+    { x: r.maxX + m, y: r.maxY + m },
+    { x: r.minX - m, y: r.maxY + m },
+  ].map((p) => rotate(p, w.rot ?? 0));
+
 /** Lokalt system för en flygel: a = längs nocken, c = tvärs */
 export function wingFrame(w: Wing) {
   const r = w.rect;
-  const cx = (r.minX + r.maxX) / 2;
-  const cy = (r.minY + r.maxY) / 2;
-  const a = w.alongX ? { x: 1, y: 0 } : { x: 0, y: 1 };
-  const c = w.alongX ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  const rot = w.rot ?? 0;
+  const { x: cx, y: cy } = rotate({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 }, rot);
+  const a = rotate(w.alongX ? { x: 1, y: 0 } : { x: 0, y: 1 }, rot);
+  const c = rotate(w.alongX ? { x: 0, y: 1 } : { x: 1, y: 0 }, rot);
   const L = w.alongX ? r.maxX - r.minX : r.maxY - r.minY;
   const W = w.alongX ? r.maxY - r.minY : r.maxX - r.minX;
   const P = (al: number, ac: number, z: number): P3 => ({ x: cx + a.x * al + c.x * ac, y: cy + a.y * al + c.y * ac, z });
@@ -712,9 +874,7 @@ function clipAboveZ(pts: P3[], z: number): P3[] {
  */
 function kneeRoof(w: Wing, wp: RoofPoly[], f: Floor, H: number, knee: number, s: RoofSettings, dormers: DormerInfo[]): RoofPoly[] {
   const { a, c, L, W, P } = wingFrame(w);
-  const r = w.rect;
-  const cx = (r.minX + r.maxX) / 2;
-  const cy = (r.minY + r.maxY) / 2;
+  const { x: cx, y: cy } = P(0, 0, 0);
   const toAl = (p: Point) => (p.x - cx) * a.x + (p.y - cy) * a.y;
   const toAc = (p: Point) => (p.x - cx) * c.x + (p.y - cy) * c.y;
   const L2 = L / 2;
@@ -856,13 +1016,12 @@ export function extendedWallTop(model: RoofModel | null, floorId: string, a: Poi
   if (!model) return 0;
   const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   // Väggar under en övre flygel (t.ex. mellan den lägre delen och huset) står inne i huset
-  const inCore = (w: Wing) => !!w.core && w.extended?.length && m.x > w.core.minX + 20 && m.x < w.core.maxX - 20 && m.y > w.core.minY + 20 && m.y < w.core.maxY - 20;
+  const inCore = (w: Wing) => !!w.core && w.extended?.length && inWingRect(w, w.core, m, -20);
   if (model.wings.some(inCore)) return 0;
   for (const w of model.wings)
     for (const e of w.extended ?? []) {
       if (e.floorId !== floorId) continue;
-      const r = e.rect;
-      if (m.x < r.minX - 250 || m.x > r.maxX + 250 || m.y < r.minY - 250 || m.y > r.maxY + 250) continue;
+      if (!inWingRect(w, e.rect, m, 250)) continue;
       const zs = [a, b, m].map((p) => roofZAt(model, p, wallTop - 1)).filter((z): z is number => z !== null);
       if (!zs.length) return 0;
       return Math.max(0, Math.min(...zs) - wallTop);

@@ -153,7 +153,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Filterlista i 3D: välj fritt vilka delar som syns (ytterväggar, innerväggar – av = även ytterväggens insida bort så stommen syns inifrån, fönster/dörrar, golv, trappor, möbler, yttertak, grund, regelverk, bjälklag, takstolar) + snabbval Färdigt hus/Stomme/Allt. Plats för VA, El och Ventilation (5b–5d) som egna element
 - [x] Vinklar mellan flyglar: kall vind får pålagda takstolar (ränndalssats); saxtakstol/inredningsbar vind avväxlas med bärande dubbla takstolar, avkortade takstolar, ränndalssparrar, nockbalk och kortsparrar
 - [x] Valbart hur vinklar byggs: genomgående takstolar + pålagda (standard för fackverk) eller öppen vinkel (standard för sax: klippta takstolar längs ränndalen; vind: avväxling)
-- [ ] Hus med väggar som är sneda med flit får fortfarande ett förenklat tak
+- [x] Hus med väggar som är sneda med flit får ett tak som följer väggarna (2026-12-12)
 
 ### Kvar i fas 5
 - [x] 5b VA och avlopp: tappställen ur porslinet (WC, handfat, dusch, badkar, tvätt-/diskmaskin, diskbänk), golvbrunnar i badrum/tvätt, spillvatten med fall 1:100 under plattan och i bjälklaget, stam + luftning, rensbrunn, rör-i-rör KV/VV från fördelarskåp med VVB (placeras på ledig vägg, helst teknikrum), servisledning, stuprör + dagvattenledning runt huset, tätskikt, materiallista och varningar. Eget element i filterlistan
@@ -417,3 +417,10 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Plåt (`flash` i `rooftrim.ts`): i ränndalar (även där flyglars tak bara korsar varandra), där takkupans tak möter huvudtaket och längs kupans sidor med uppvik.
 - Takbjälkar på nockbalk börjar ovanför takkupans öppning i stället för att gå igenom kupan.
 - Rättat: ett lägre tak mot väggens utsida (uterum, lägre del) skar bort väggen och fönstren ovanför i 3D. `roofOverWall` i `roof.ts` räknar bara husets eget tak.
+
+### Tak för hus med sneda väggar (2026-12-12)
+- Ny `src/model/roofskew.ts`. Huset delas i flyglar som om de sneda hörnen vore rätvinkliga, sedan klipps takfallen mot husets riktiga form plus takfoten och väggarna byggs upp till taket. Används bara när minst en yttervägg är sned (`RoofModel.skew`) – rätvinkliga hus räknas exakt som förut.
+- Hus som är vridna i ritningen får taket vridet lika mycket (`Wing.rot`). Valmat tak på hus med bara utåtgående hörn får samma lutning från varje vägg. En sned vägg i ett innerhörn får ett eget litet takfall med ränndalar.
+- Takstolar, nockbalk och pelare kapas vid den sneda väggen. Notisen säger hur många som måste specialtillverkas.
+- Hörnbitar i sneda vägghörn slutar under taket.
+- Begränsningar: sektionsritningen skriver inte ut nocken på vridna hus. Valmat tak på hus med sneda väggar får förenklade takstolar.

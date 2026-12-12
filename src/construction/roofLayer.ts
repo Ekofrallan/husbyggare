@@ -1,17 +1,18 @@
 // Takstolar och tak för alla takformer och takstolstyper.
 import { getMaterial } from '../model/materials';
-import { polygonArea } from '../model/geometry';
+import { pointInPolygon, polygonArea } from '../model/geometry';
 import { buildingFootprint } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
-import { isBeamTruss, junctionMode, polyArea3, roofModel, roofZAt, sadelProfile, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
+import { inWingRect, isBeamTruss, junctionMode, polyArea3, roofModel, roofZAt, sadelProfile, TRUSS_TYPES, wingFrame, type P3, type Wing } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { COLORS, r1, sv, sv2, type CPart, type LayerResult, type QtyLine } from './types';
 import { wallInfills } from '../model/ceiling';
 import { studDepth } from './framing';
+import { planeOfPoly } from '../model/roofskew';
+import { roofTrim } from '../model/rooftrim';
 import { ABOVE_ROOF, chimneys, FIRE_GAP } from '../model/chimney';
 
-const inRect = (p: { x: number; y: number }, w: Wing, m = 1) =>
-  p.x > w.rect.minX + m && p.x < w.rect.maxX - m && p.y > w.rect.minY + m && p.y < w.rect.maxY - m;
+const inRect = (p: { x: number; y: number }, w: Wing, m = 1) => inWingRect(w, w.rect, p, -m);
 
 export function buildRoofLayer(house: House): LayerResult {
   const res: LayerResult = { id: 'tak', title: 'Takstolar och tak', summary: 'Rita ytterväggar för att få ett tak', parts: [], qty: [], notes: [], steps: [] };
@@ -58,6 +59,7 @@ export function buildRoofLayer(house: House): LayerResult {
   let ceilingValleys = 0;
   let leanCount = 0;
   let slideRafters = 0;
+  let skewCut = 0;
   const leanPitches = new Set<number>();
   const shifted: { d: number; steep: number }[] = [];
 
@@ -129,6 +131,7 @@ export function buildRoofLayer(house: House): LayerResult {
     openings.set(j.A, list);
   }
 
+  const prints = roof.skew ? house.floors.flatMap((f) => buildingFootprint(f).outer) : [];
   roof.wings.forEach((wing, wi) => {
     const H = wing.eave; // varje flygel har sin egen takfotshöjd
     const { a, c, L, W, P } = wingFrame(wing);
@@ -244,6 +247,8 @@ export function buildRoofLayer(house: House): LayerResult {
         )
       )
         continue;
+      // Sned vägg: ingen takstol där hela spannet hamnar utanför huset
+      if (roof.skew && !Array.from({ length: 21 }, (_, k) => P(t, -half + (k * W) / 20, 0)).some((p) => prints.some((x) => pointInPolygon(p, x)))) continue;
       count++;
       if (s.type === 'platt') {
         add('Takbalk I-balk 400', P(t, -half, H + 200), P(t, half, H + 200), 400, a, COLORS.limtra);
@@ -467,6 +472,77 @@ export function buildRoofLayer(house: House): LayerResult {
     }
   }
 
+  // ---------- Sneda väggar: delarna kapas där huset eller taket slutar ----------
+  if (roof.skew) {
+    const top = roof.polys.filter((p) => p.kind === 'roof').map((p) => ({ flat: p.pts.map((v) => ({ x: v.x, y: v.y })), z: planeOfPoly(p.pts) }));
+    const cutAt = new Set<string>();
+    const kept: CPart[] = [];
+    for (const part of res.parts) {
+      const sh = part.shape;
+      if (sh.t !== 'beam') {
+        kept.push(part);
+        continue;
+      }
+      const { a, b } = sh;
+      const outside = /Överram|Takbjälke|Takbalk|Nock$|sparr/i.test(part.name); // får sticka ut i takfoten
+      const ok = (t: number) => {
+        const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        // Utanför huset bara i takfoten, inte utanför en sned gavel
+        if (!prints.some((x) => pointInPolygon(p, x)) && (!outside || (part.name !== 'Nock' && roof.wings.some((w) => inRect(p, w, 160))))) return false;
+        let z = -Infinity;
+        for (const r of top) if (pointInPolygon(p, r.flat)) z = Math.max(z, r.z(p));
+        return a.z + (b.z - a.z) * t <= z + 90;
+      };
+      const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      const n = Math.max(4, Math.ceil(len / 40));
+      // Längsta sammanhängande biten (ändarna provas en liten bit in)
+      let best: [number, number] | null = null;
+      let from = -1;
+      for (let i = 0; i <= n + 1; i++) {
+        const good = i <= n && ok(Math.min(0.999, Math.max(0.001, i / n)));
+        if (good && from < 0) from = i;
+        if (!good && from >= 0) {
+          if (!best || i - 1 - from > best[1] - best[0]) best = [from, i - 1];
+          from = -1;
+        }
+      }
+      const post = /^(Pelare|Mittpelare)/.test(part.name);
+      const main = /Överram|^Takbjälke|^Takbalk/.test(part.name);
+      const keep = best ? ((best[1] - best[0]) / n) * len : 0;
+      if (!best || keep < 150) {
+        if (post) posts--;
+        continue;
+      }
+      if (len - keep < 80) {
+        kept.push(part);
+        continue;
+      }
+      const at = (i: number): P3 => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n, z: a.z + ((b.z - a.z) * i) / n });
+      const A1 = at(best[0]), B1 = at(best[1]);
+      kept.push({ ...part, shape: { ...sh, a: A1, b: B1 } });
+      if (main) cutAt.add(`${Math.round(a.x * sh.side.x + a.y * sh.side.y)}`);
+      // Nockbalken slutar vid den sneda väggen: ny pelare där
+      if (/^Nockbalk (stål|limträ GL)/.test(part.name)) {
+        const rb = ridgeBeams.find((x) => x.name === part.name && Math.abs(x.len - len) < 5);
+        if (rb) rb.len = keep;
+        for (const [e, cutHere, dir] of [[A1, best[0] > 0, 1], [B1, best[1] < n, -1]] as const) {
+          if (!cutHere) continue;
+          const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+          const p = { x: e.x + u.x * 150 * dir, y: e.y + u.y * 150 * dir };
+          const w = roof.wings.find((x) => inRect(p, x, -10));
+          if (!w) continue;
+          const pw = truss === 'stal' ? 120 : 140;
+          const nm = truss === 'stal' ? 'Pelare stål VKR 120 (i gavel)' : 'Pelare limträ 140 × 140 (i gavel)';
+          kept.push({ layer: 'tak', name: nm, color: part.color, shape: { t: 'beam', a: { ...p, z: w.base }, b: { ...p, z: e.z - sh.thick / 2 }, across: pw, thick: pw, side: sh.side } } as CPart);
+          posts++;
+        }
+      }
+    }
+    res.parts = kept;
+    skewCut = cutAt.size;
+    gutter = roofTrim(house, roof).eaves.reduce((sum, e) => sum + Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y), 0);
+  }
+
   // ---------- Mängder ----------
   const A = roof.polys.filter((p) => p.kind === 'roof').reduce((sum, p) => sum + polyArea3(p.pts), 0) / 1e6;
   const top = sortedFloors(house).at(-1)!;
@@ -641,7 +717,8 @@ export function buildRoofLayer(house: House): LayerResult {
   if (s.type === 'pulpet' && s.pitch < 6) res.notes.push({ level: 'warn', text: 'Takpannor kräver normalt minst ca 14–22° lutning. Vid låg lutning: välj plåt eller papp.' });
   if (!metal && !papp && s.pitch < 14 && s.type !== 'platt') res.notes.push({ level: 'warn', text: `Takpannor på ${s.pitch}° är för flackt – de flesta pannor kräver minst 14–22°. Välj plåt eller papp, eller öka lutningen.` });
   if (maxSpan > 12000 && s.type !== 'platt' && !beam) res.notes.push({ level: 'warn', text: `Spännvidden ${sv2(maxSpan / 1000)} m är stor – kontrollera med takstolstillverkaren eller planera en bärande innervägg.` });
-  if (roof.simplified) res.notes.push({ level: 'warn', text: 'Huset har sneda ytterväggar – taket är förenklat till en rektangel runt huset.' });
+  if (roof.skew)
+    res.notes.push({ level: 'warn', text: `Huset har sneda ytterväggar. Taket skärs av längs dem och väggarna byggs upp till taket. ${skewCut ? `${skewCut} takstolar eller bjälkar blir kortare än de andra och måste specialtillverkas. ` : ''}Låt takstolsfabriken eller en konstruktör rita den delen.` });
   if (shifted.length) {
     const steep = Math.round(Math.max(...shifted.map((x) => x.steep)));
     res.notes.push({
