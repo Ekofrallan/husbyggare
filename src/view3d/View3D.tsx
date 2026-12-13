@@ -28,6 +28,7 @@ import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } fr
 import { FilmBar, FilmRecorder, useSunFilm } from './SunFilm';
 import { SunDialog } from '../ui/SunDialog';
 import { GlassEnv, reflective } from './GlassEnv';
+import { PlotLine } from './PlotLine';
 import { terrain } from '../model/terrain';
 import { PhotoDialog, PhotoRenderer } from './Photo';
 import { Ceilings } from './Ceilings';
@@ -314,6 +315,7 @@ export default function View3D() {
 
         <Ground house={house} center={b.center} visible={floor.level >= 0 && !show.grund && !show.va && !show.vent} />
         {floor.level >= 0 && !show.grund && !show.va && !show.vent && <PavingMeshes house={house} selection={selection} />}
+        {floor.level >= 0 && !show.grund && !show.va && !show.vent && <PlotLine house={house} />}
 
         {construction && (
           <>

@@ -1346,3 +1346,11 @@ button.tool.active {
 .day-bar .up { background: #ebe7dd; }
 .day-bar .lit { background: #f0b429; }
 .day-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+/* ---------- Tomten ---------- */
+.plot-h { margin: 14px 0 6px; font-size: 13px; }
+.plot-rect { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 2px; }
+.plot-rect > .muted { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.plot-rect > button { align-self: flex-start; }
+.row.wrap { flex-wrap: wrap; }
+.plot-turn { margin-top: 12px; }

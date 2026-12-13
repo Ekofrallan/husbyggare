@@ -31,7 +31,7 @@ Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.
 
 ## Nya funktioner för att planera bygget (2026-12-12)
 Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
-- [ ] **Tomt och situationsplan:** rita tomtgränsen och placera huset på tomten. Visa mått till gränserna, varna när huset står för nära (ofta 4,5 m) och räkna byggd yta mot vad detaljplanen tillåter. Situationsplan som ritning – den till bygglovet ska bygga på kommunens karta.
+- [x] **Tomt och situationsplan:** klart 2026-12-13 (se PLAN.md). Kvar som idé: högsta nockhöjd och prickmark ur detaljplanen, och grannhus som skymmer solen.
 - [ ] **Hela budgeten och månadskostnaden:** tomt, lagfart, pantbrev, bygglovsavgift, anslutning av el och vatten, kontrollansvarig och reserv utöver själva bygget. Lån, ränta och driftkostnad räknas om till en summa per månad.
 - [ ] **Jämför två varianter:** kopiera huset, ändra något och se skillnaden i yta, pris och energi sida vid sida.
 - [ ] **Kontroll av planlösningen:** påpeka trånga passager, för lite förvaring, mörka rum och sovrum vägg i vägg med tvättstugan. Även tillgänglighet, t.ex. plats för rullstol.

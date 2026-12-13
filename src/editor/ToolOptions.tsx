@@ -66,12 +66,16 @@ export function ToolOptions() {
       </button>
     ));
   }
-  else if (tool === 'uppfart') {
+  else if (tool === 'uppfart' || tool === 'tomt') {
     title = 'Tomt';
     body = (
       <>
+        <button className={tool === 'tomt' ? 'active' : ''} onClick={() => s().setTool('tomt')} title="Rita tomtgränsen och se husets avstånd till gränserna">
+          Tomtgräns
+        </button>
+        <span className="tool-options-title">Yta</span>
         {PAVING_KINDS.map((k) => (
-          <button key={k.id} className={pavingKind === k.id ? 'active' : ''} onClick={() => s().setPavingKind(k.id)} title={k.hint}>
+          <button key={k.id} className={tool === 'uppfart' && pavingKind === k.id ? 'active' : ''} onClick={() => s().setPavingKind(k.id)} title={k.hint}>
             {k.label}
           </button>
         ))}

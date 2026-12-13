@@ -330,7 +330,7 @@ function stairPrims(house: House, floor: Floor, P: (n: number) => number): Prim[
 }
 
 /** Möbler som tunna konturer (som i en möblerad planritning) */
-function furniturePrims(floor: Floor, plantsOnly = false): Prim[] {
+export function furniturePrims(floor: Floor, plantsOnly = false): Prim[] {
   const out: Prim[] = [];
   for (const f of floor.furniture ?? []) {
     const plant = furnDef(f.type)?.plant;

@@ -440,3 +440,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Räknas med siktlinjer mot solen: tak, ytterväggar, balkonger, träd, häckar, bilar och markens lutning skymmer. Solen räknas från 3° över horisonten. Ett rum har sol när den når in genom minst en tredjedel av något fönster.
 - Kontrollerat mot 3D-modellen med strålar: 98 % lika i 1 270 slumpade punkter (resten vid kanter).
 - Inte med: grannhus, skog utanför tomten, moln, sol genom uterum eller via innerfönster. Lövträd räknas som täta även på vintern.
+
+### Tomt och situationsplan (2026-12-13)
+- **Tomtgränsen** (`house.plot`, räknas i `src/model/plot.ts`): verktyget Tomt → "Tomtgräns". Klicka i hörnen och stäng på första hörnet, med dubbelklick eller Enter. Dra i hörn och linjer, dubbelklicka för att lägga till eller ta bort hörn. Under Hus går det även att skapa en rektangulär tomt runt huset och vrida tomten 1° eller 5° i taget. Ritas i `src/editor/PlotLayer.tsx`.
+- **Avstånd till gränserna:** kortaste avståndet från väggarnas utsida (alla våningar ovan mark) till varje tomtsida. De visas i ritytan när Tomt-verktyget är valt och i panelen med väderstreck. De blir röda när huset står närmare än minsta avståndet (4,5 m om inget annat anges).
+- **Byggnadsarea (BYA):** husets yta sett uppifrån, med våningar som sticker ut, utan innergårdar. Den räknas i rader om 5 cm, så att överlapp bara räknas en gång. Den jämförs med detaljplanens byggrätt, som anges i m² eller i % av tomten. Varningar (utanför tomten, för nära, för stor byggnadsarea) finns i panelen och i Resultat.
+- **Situationsplan** (`src/drawing/site.ts`): första bladet i Ritningar när tomtgränsen finns. Bladet visar takets delar, streckat fasadliv, uppfarter, träd och bilar, tomtgränsen med sidlängder, avstånden i meter, fastighetsbeteckningen och en norrpil. Skalan väljs bland 1:200–1:2000. I titelrutan står tomtarea, BYA och byggrätt. Bladet påpekar att situationsplanen till bygglovet ska ritas på kommunens nybyggnadskarta.
+- **3D:** tomtgränsen syns som ett smalt band på marken som följer lutningen, med en gränspinne i varje hörn (`src/view3d/PlotLine.tsx`).
+- Inte med: nybyggnadskartan själv (höjder, ledningar, grannhus), avstånd till gata, högsta nockhöjd och prickmark.

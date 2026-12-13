@@ -35,6 +35,8 @@ import { equipCorners, equipInfo, toPlace, clearCorners, equipCheck, type Equip 
 import { projectOnSegment } from '../model/geometry';
 import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
+import { PlotDraft, PlotLayer } from './PlotLayer';
+import { plotCheck, plotPoly } from '../model/plot';
 import { StairSymbol } from './StairSymbol';
 import { shiftedWall } from '../model/wallshift';
 import { northDeg } from '../model/north';
@@ -90,6 +92,8 @@ type Drag =
   | { kind: 'paving'; id: string; start: Point; pts: Point[]; moved: boolean }
   | { kind: 'equip'; e: Equip; start: Point; moved: boolean }
   | { kind: 'pavePt'; id: string; index: number; moved: boolean }
+  | { kind: 'plotPt'; index: number; moved: boolean }
+  | { kind: 'plot'; start: Point; pts: Point[]; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
   | { kind: 'furnRotate'; id: string; center: Point; moved: boolean }
   | { kind: 'zoneEnd'; id: string; end: 'a' | 'b'; moved: boolean };
@@ -121,6 +125,8 @@ const HINTS: Record<string, string> = {
   uppfartUpper: 'Uppfart och trädgård ritas på våningen i marknivå – byt våning med PgUp/PgDn.',
   zon: 'Klicka på en vägg där zongränsen ska börja och sedan på väggen mitt emot. Gränsen delar rummet i två zoner som får egen typ, area och golv – men det blir ingen vägg.',
   zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
+  tomt: 'Klicka i tomtgränsens hörn ett i taget. Klicka på första hörnet, dubbelklicka eller tryck Enter för att stänga gränsen. Måtten finns på kommunens karta.',
+  tomtEdit: 'Dra i ett hörn för att flytta det, eller i en gränslinje för att flytta hela tomten. Dubbelklicka på en linje för ett nytt hörn och på ett hörn för att ta bort det. Vrid tomten i panelen under Hus.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
 
@@ -246,6 +252,9 @@ export function PlanEditor() {
   const pavingKind = useStore((s) => s.pavingKind);
   const pavingMatSel = useStore((s) => s.pavingMat);
   const [pavePts, setPavePts] = useState<Point[]>([]);
+  const [plotPts, setPlotPts] = useState<Point[]>([]);
+  const plot = plotPoly(house);
+  const plotInfo = plotCheck(house);
   const groundLevel = floor.level === 0;
   const lowestFloor = sortedFloors(house)[0]?.id === floor.id;
   const [typed, setTyped] = useState('');
@@ -335,6 +344,20 @@ export function PlanEditor() {
     }
     setPavePts([]);
   };
+
+  // ---------- Tomtgräns ----------
+  const roundPlot = (p: Point) => ({ x: Math.round(p.x / 100) * 100, y: Math.round(p.y / 100) * 100 });
+  const finishPlot = (pts: Point[] = plotPts) => {
+    const clean = pts.filter((p, i) => i === 0 || dist(p, pts[i - 1]) > 200);
+    if (clean.length > 3 && dist(clean[0], clean[clean.length - 1]) <= 200) clean.pop();
+    if (clean.length >= 3) st().applyHouse((h) => ({ ...h, plot: { ...(h.plot ?? {}), pts: clean } }));
+    setPlotPts([]);
+  };
+  /** Hörn i tomtgränsen nära punkten */
+  const hitPlotPt = (p: Point) => (plot ? plot.findIndex((q) => dist(q, p) < px(9)) : -1);
+  /** Sida i tomtgränsen nära punkten */
+  const hitPlotSide = (p: Point) =>
+    plot ? plot.findIndex((a, i) => projectOnSegment(p, a, plot[(i + 1) % plot.length]).dist < px(6)) : -1;
 
   // ---------- Väggritning ----------
   const endChain = () => {
@@ -439,6 +462,7 @@ export function PlanEditor() {
     switch (e.key) {
       case 'Enter':
         if (st().tool === 'uppfart') finishPave();
+        else if (st().tool === 'tomt') finishPlot();
         else commitTyped();
         break;
       case 'Backspace':
@@ -479,6 +503,7 @@ export function PlanEditor() {
         else if (rectStart) setRectStart(null);
         else if (grundStart) setGrundStart(null);
         else if (pavePts.length) setPavePts([]);
+        else if (plotPts.length) setPlotPts([]);
         else if (zoneStart) setZoneStart(null);
         else if (st().selection) st().setSelection(null);
         else st().setTool('select');
@@ -555,6 +580,7 @@ export function PlanEditor() {
     }
     if (e.button === 2) {
       if (tool === 'uppfart') finishPave();
+      if (tool === 'tomt') finishPlot();
       endChain();
       setRectStart(null);
       setZoneStart(null);
@@ -566,6 +592,25 @@ export function PlanEditor() {
     if (tool === 'wall') {
       if (!chain) setChain({ start: sn.p, last: sn.p });
       else placeWallTo(sn.p);
+      return;
+    }
+    if (tool === 'tomt') {
+      if (plot) {
+        const hi = hitPlotPt(raw);
+        if (hi >= 0) {
+          st().beginTransient();
+          drag.current = { kind: 'plotPt', index: hi, moved: false };
+          return;
+        }
+        if (hitPlotSide(raw) >= 0) {
+          st().beginTransient();
+          drag.current = { kind: 'plot', start: raw, pts: plot, moved: false };
+        }
+        return;
+      }
+      const p = roundPlot(raw);
+      if (plotPts.length >= 3 && dist(plotPts[0], raw) < px(10)) return finishPlot();
+      setPlotPts((pts) => [...pts, p]);
       return;
     }
     if (tool === 'uppfart') {
@@ -932,6 +977,19 @@ export function PlanEditor() {
       if (d.moved) st().transient((f) => updatePaving(f, d.id, { pts: d.pts.map((q) => ({ x: q.x + dx, y: q.y + dy })) }));
       return;
     }
+    if (d?.kind === 'plotPt') {
+      const q = roundPlot(raw);
+      d.moved = true;
+      st().transientHouse((h) => (h.plot ? { ...h, plot: { ...h.plot, pts: h.plot.pts.map((p, i) => (i === d.index ? q : p)) } } : h));
+      return;
+    }
+    if (d?.kind === 'plot') {
+      const dx = Math.round((raw.x - d.start.x) / 100) * 100;
+      const dy = Math.round((raw.y - d.start.y) / 100) * 100;
+      d.moved = d.moved || dx !== 0 || dy !== 0;
+      if (d.moved) st().transientHouse((h) => (h.plot ? { ...h, plot: { ...h.plot, pts: d.pts.map((q) => ({ x: q.x + dx, y: q.y + dy })) } } : h));
+      return;
+    }
     if (d?.kind === 'pavePt') {
       const pv = (activeFloorOf(st().transientBase).paving ?? []).find((x) => x.id === d.id);
       if (!pv) return;
@@ -1007,7 +1065,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1049,6 +1107,8 @@ export function PlanEditor() {
               ? !groundLevel
                 ? HINTS.uppfartUpper
                 : (PAVING_KINDS.find((k) => k.id === pavingKind)?.hint ?? HINTS.uppfart)
+            : tool === 'tomt'
+              ? plot ? HINTS.tomtEdit : HINTS.tomt
             : tool === 'grund'
               ? !lowestFloor
                 ? HINTS.grundUpper
@@ -1074,6 +1134,18 @@ export function PlanEditor() {
         onDoubleClick={(e) => {
           if (tool === 'wall') return endChain();
           if (tool === 'uppfart') return finishPave();
+          if (tool === 'tomt') {
+            if (!plot) return finishPlot();
+            const raw = toWorld(e.clientX, e.clientY);
+            const hi = hitPlotPt(raw);
+            if (hi >= 0 && plot.length > 3) st().applyHouse((h) => (h.plot ? { ...h, plot: { ...h.plot, pts: h.plot.pts.filter((_, i) => i !== hi) } } : h));
+            else if (hi < 0) {
+              const si = hitPlotSide(raw);
+              const q = roundPlot(raw);
+              if (si >= 0) st().applyHouse((h) => (h.plot ? { ...h, plot: { ...h.plot, pts: [...h.plot.pts.slice(0, si + 1), q, ...h.plot.pts.slice(si + 1)] } } : h));
+            }
+            return;
+          }
           if (tool !== 'select') return;
           // Dubbelklick på en vägg bryter den, på en brytpunkt tar bort den
           const raw = toWorld(e.clientX, e.clientY);
@@ -1143,6 +1215,9 @@ export function PlanEditor() {
         <rect width={viewport.w} height={viewport.h} fill="url(#gridMajor)" />
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
+          {/* Tomtgränsen (under allt annat) */}
+          {plot && <PlotLayer pts={plot} info={plotInfo} px={px} edit={tool === 'tomt'} dims={tool === 'tomt' || tool === 'uppfart'} />}
+          {tool === 'tomt' && !plot && plotPts.length > 0 && <PlotDraft pts={plotPts} hover={hover ? roundPlot(hover.raw) : null} px={px} />}
           {/* Uppfart och hårdgjorda ytor (under rummen) */}
           {pavingSorted(floor.paving).map((pv) => {
             const sel = selection?.kind === 'paving' && selection.id === pv.id;

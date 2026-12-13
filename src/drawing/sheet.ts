@@ -8,6 +8,8 @@ import { northDeg, rotateCW } from '../model/north';
 import { buildPlanDrawing } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { buildSection, sectionLines, sectionMarkPrims } from './section';
+import { buildSitePlan } from './site';
+import { plotCheck } from '../model/plot';
 
 export type Paper = 'A3' | 'A4';
 export const PAPER: Record<Paper, { w: number; h: number }> = { A3: { w: 420, h: 297 }, A4: { w: 297, h: 210 } };
@@ -41,6 +43,8 @@ export interface SheetOptions {
 }
 
 const M = 10; // marginal
+const fitsIn = (d: Drawing, s: number, aw: number, ah: number) =>
+  (d.bbox.maxX - d.bbox.minX) / s <= aw && (d.bbox.maxY - d.bbox.minY) / s <= ah;
 const TB = 26; // titelrutans höjd
 
 export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
@@ -51,6 +55,48 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
   const areaOf = (id: string) => roomsBy.get(id)!.filter((r) => r.type !== 'ute').reduce((s, r) => s + r.area, 0);
   const houseArea = floors.reduce((s, f) => s + areaOf(f.id), 0);
   const sheets: Sheet[] = [];
+
+  // --- Situationsplan, när tomtgränsen är ritad ---
+  const info = plotCheck(house);
+  if (info) {
+    const SITE = [200, 400, 500, 1000, 2000];
+    let siteScale = opt.scale && opt.scale >= 200 ? opt.scale : SITE[SITE.length - 1];
+    let site = buildSitePlan(house, siteScale)!;
+    if (!opt.scale || opt.scale < 200)
+      for (const s of SITE) {
+        const d = buildSitePlan(house, s)!;
+        if (fitsIn(d, s, area.w - 30, area.h - 22)) {
+          siteScale = s;
+          site = d;
+          break;
+        }
+      }
+    const sw = (site.bbox.maxX - site.bbox.minX) / siteScale;
+    const sh = (site.bbox.maxY - site.bbox.minY) / siteScale;
+    const a1 = (info.area / 1e6).toFixed(0), b1 = (info.bya / 1e6).toFixed(0);
+    const extra = [
+      `${house.plot?.name ? 'Fastighet ' + house.plot.name + ' · ' : ''}Tomtarea ${a1} m² · Byggnadsarea ${b1} m² (${info.pct.toFixed(0)} %)`,
+      info.maxBya != null ? `Byggrätt enligt detaljplan ${(info.maxBya / 1e6).toFixed(0)} m² byggnadsarea` : 'Byggrätt: kontrollera detaljplanen',
+    ];
+    const lx = area.x + 2;
+    const legend = (y: number, text: string, bold = false): Extract<Prim, { t: 'text' }> => ({ t: 'text', p: { x: lx, y }, text, size: 2.4, bold, layer: 'TEXT' });
+    sheets.push({
+      w,
+      h,
+      paper: opt.paper,
+      title: 'Situationsplan',
+      views: [{ drawing: site, scale: siteScale, x: area.x + (area.w - sw) / 2, y: area.y + 12 + (area.h - 22 - sh) / 2 }],
+      overlay: [
+        ...titleBlock(w, h, house.name, 'Situationsplan', siteScale, opt, extra),
+        ...northArrow(area.x + area.w - 12, area.y + 14, house),
+        ...scaleBar(area.x + 2, area.y + area.h - 4, siteScale),
+        { t: 'line', a: { x: lx, y: area.y + 3 }, b: { x: lx + 12, y: area.y + 3 }, width: LW.wall, dash: true, layer: 'TEXT' },
+        legend(area.y + 4, '               Tomtgräns'),
+        legend(area.y + 8.5, `Avstånd från fasadliv till tomtgräns i meter${info.sides.some((s) => s.tooClose) ? ' (rött = närmare än ' + (info.minDist / 1000).toFixed(1).replace('.', ',') + ' m)' : ''}`),
+        { ...legend(area.y + 13, 'Underlag: egen skiss. Till bygglovet ska situationsplanen ritas på kommunens nybyggnadskarta.'), color: '#b03a2e' },
+      ],
+    });
+  }
 
   // --- Planritningar, ett blad per våning (samma skala på alla) ---
   const fits = (d: Drawing, s: number, aw: number, ah: number) =>

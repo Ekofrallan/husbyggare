@@ -6,7 +6,7 @@ import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingM
 export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -99,6 +99,8 @@ interface State {
   /** För drag: ändringar räknas från ett utgångsläge och hamnar som ett enda ångra-steg */
   beginTransient: () => void;
   transient: (fn: (f: Floor) => Floor) => void;
+  /** Som transient, men för hela huset (t.ex. tomtgränsen) */
+  transientHouse: (fn: (h: House) => House) => void;
   endTransient: (fn?: (f: Floor) => Floor) => void;
   cancelTransient: () => void;
 
@@ -185,7 +187,8 @@ export const useStore = create<State>((set, get) => ({
   },
   setWallDisplay: (wallDisplay) => set({ wallDisplay }),
   // Ritverktygen behöver 2D-vyn
-  setTool: (tool) =>
+  setTool: (tool) => {
+    const was = get().tool;
     set((s) => ({
       tool,
       pasting: false,
@@ -193,7 +196,10 @@ export const useStore = create<State>((set, get) => ({
       placeEl: tool === 'el' ? s.placeEl : null,
       selection: tool !== s.tool && (tool === 'el' || s.tool === 'el') ? null : s.selection,
       viewMode: tool !== 'select' && s.viewMode === '3d' ? 'split' : s.viewMode,
-    })),
+    }));
+    // Tomtgränsen: visa hela tomten när verktyget väljs
+    if (tool === 'tomt' && was !== 'tomt' && get().house.plot) get().fitView();
+  },
   placeEl: null,
   setPlaceEl: (placeEl) => set((s) => ({ placeEl, tool: 'el', selection: null, viewMode: s.viewMode === '3d' ? 'split' : s.viewMode })),
   setSelection: (selection) => set({ selection }),
@@ -241,9 +247,10 @@ export const useStore = create<State>((set, get) => ({
   setView: (view) => set({ view }),
   setViewport: (w, h) => set({ viewport: { w, h } }),
   fitView: () => {
-    const { house, floorId, viewport } = get();
+    const { house, floorId, viewport, tool } = get();
     const floor = house.floors.find((f) => f.id === floorId)!;
     const pts = floor.walls.flatMap((w) => [w.a, w.b]);
+    if (tool === 'tomt' && house.plot) pts.push(...house.plot.pts);
     if (!pts.length) {
       set({ view: { scale: 0.08, ox: viewport.w / 2, oy: viewport.h / 2 } });
       return;
@@ -277,6 +284,10 @@ export const useStore = create<State>((set, get) => ({
   transient: (fn) => {
     const s = get();
     if (s.transientBase) set({ house: mapFloor(s.transientBase, s.floorId, fn) });
+  },
+  transientHouse: (fn) => {
+    const s = get();
+    if (s.transientBase) set({ house: fn(s.transientBase) });
   },
   endTransient: (fn) => {
     const s = get();

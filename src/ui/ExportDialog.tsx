@@ -112,14 +112,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {sheets[page]?.title !== 'Fasader' && <SectionPlacement />}
+        {sheets[page]?.title !== 'Fasader' && sheets[page]?.title !== 'Situationsplan' && <SectionPlacement />}
 
         <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[Math.min(page, svgs.length - 1)] }} />
 
         <p className="note">
-          PDF:en innehåller planritningar, fasader och sektioner i skala – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
+          PDF:en innehåller situationsplan (när tomtgränsen är ritad), planritningar, fasader och sektioner i skala – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
           papperet. DXF-filen innehåller planritningen i skala 1:1 (millimeter) och kan öppnas i arkitektens CAD-program.
-          Planens uppåt antas vara norr.
+          {house.north === undefined && ' Planens uppåt antas vara norr – ställ in var norr är under Hus.'}
         </p>
       </div>
     </div>

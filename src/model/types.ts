@@ -431,6 +431,8 @@ export interface House {
   north?: number;
   /** Markens lutning runt huset: procent och åt vilket håll det sluttar ner (grader medurs från uppåt i planen) */
   slope?: { pct: number; dir: number };
+  /** Tomten: tomtgränsen och detaljplanens krav */
+  plot?: Plot;
   /** Uteplatsen, vald i Sol och skugga (punkt i planen) */
   sunSpot?: Point;
   /** Bockade punkter i checklistan för bygglov, startbesked och kontrollplan (id → klar) */
@@ -442,4 +444,18 @@ export interface House {
    * b = B–B, en linje upp–ner på detta x. Saknas = automatiskt nära husets mitt.
    */
   sections?: { a?: number; b?: number };
+}
+
+/** Tomten och vad detaljplanen tillåter */
+export interface Plot {
+  /** Tomtgränsens hörn (mm, i samma koordinater som huset) */
+  pts: Point[];
+  /** Fastighetsbeteckning, t.ex. Björken 1:23 */
+  name?: string;
+  /** Minsta avstånd till tomtgräns (mm), saknas = 4,5 m */
+  minDist?: number;
+  /** Största byggnadsarea enligt detaljplanen (m²) */
+  maxBya?: number;
+  /** Eller: största byggnadsarea i procent av tomtens area */
+  maxPct?: number;
 }
