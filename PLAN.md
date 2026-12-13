@@ -451,3 +451,18 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 
 ### Undervalen under verktygsraden (2026-12-13)
 - Raden med verktygets underval (väggtyp, dörrsort, grund, tomt och material) ligger nu direkt under verktygsraden i stället för längst ner i ritytan (`src/editor/ToolOptions.tsx`, visas från `App.tsx`). Valen börjar under det valda verktyget, så långt det får plats, och en liten pil pekar upp mot knappen. När verktygsraden är utrullad på smal skärm och knappen inte syns visas ingen pil.
+
+### Budget och månadskostnad (2026-12-13)
+- Ny flik **Budget och månadskostnad** i Resultat (`src/ui/BudgetTab.tsx`, räknas i `src/result/budget.ts`, val i `house.budget`).
+- **Engångskostnader:**
+  - Huset enligt kalkylen, tomten (skrivs in), lagfart (1,5 % + 825 kr) och pantbrev (2 % av nytt pantbelopp + 375 kr, minus pantbrev som redan finns).
+  - Arkitekt och konstruktör, nybyggnadskarta och utstakning, bygglov, kontrollansvarig, anslutning av VA, el och fiber, byggström och bodar.
+  - Trädgård utöver kalkylen, vitvaror och flytt, ränta under byggtiden (halva lånet uttaget i snitt under byggtiden) och reserv (10 % av bygget och avgifterna).
+  - Förslagen går att ändra (blått = eget belopp, tomt fält = tillbaka till förslaget). Vissa poster kan väljas bort.
+- **Lånet:** kontantinsats (förslag: minst 10 % enligt bolånetaket från 1 april 2026), ränta (förslag 3,5 %) och husets värde. Appen räknar belåningsgrad och amorteringskrav (2 % över 70 %, 1 % över 50 %). Den varnar om kontantinsatsen är för liten.
+- **Per månad:**
+  - Ränta, ränteavdrag (30 %, 21 % över 100 000 kr per år) och amortering.
+  - Drift: energin från husets energiberäkning (fjärrvärme ca 1 kr/kWh, annars elpriset), hushållsel, elnät, vatten och avlopp, sopor, försäkring, sotning med eldstad, sparande till underhåll (100 kr/m²) och fastighetsavgift (0 kr de första 15 åren).
+  - Summan visas med och utan amortering.
+- Budgeten finns med i Skriv ut / PDF. Ventilationslagret lämnar nu köpt energi per år (`LayerResult.energy`).
+- Inte med: skuldkvot mot inkomst och bankens kvar att leva på-kalkyl, olika räntor för olika delar av lånet, och kalkylen för ett typhus.

@@ -390,6 +390,32 @@ export interface PhaseOverride {
   own?: boolean;
 }
 
+/** Budget och månadskostnad: egna belopp och val. Det som saknas får ett förslag (se src/result/budget.ts). */
+export interface BudgetSettings {
+  /** Tomtens pris (kr) */
+  plotPrice?: number;
+  /** Egna belopp för engångsposterna (post-id → kr) */
+  items?: Record<string, number>;
+  /** Poster som inte ska med (post-id → true) */
+  off?: Record<string, boolean>;
+  /** Pantbrev som redan finns på tomten (kr) */
+  oldDeeds?: number;
+  /** Reserv i procent av bygget och avgifterna */
+  reserve?: number;
+  /** Kontantinsats (kr) */
+  cash?: number;
+  /** Bolåneränta i procent */
+  rate?: number;
+  /** Vad huset är värt när det är klart (kr), saknas = vad det kostar */
+  value?: number;
+  /** Elpris allt inräknat (kr/kWh) */
+  elPrice?: number;
+  /** Hushållsel per år (kWh) */
+  householdKwh?: number;
+  /** Egna driftkostnader per år (post-id → kr) */
+  run?: Record<string, number>;
+}
+
 /** En egen rad i kostnadskalkylen: ett fast belopp i kronor inkl. moms */
 export interface CostExtra {
   id: Id;
@@ -427,6 +453,8 @@ export interface House {
   equipment?: Record<string, EquipPlace>;
   /** Kostnadskalkylens egna priser och marginal */
   cost?: CostSettings;
+  /** Hela budgeten (tomt, avgifter, anslutningar) och lånet */
+  budget?: BudgetSettings;
   /** Var norr är: grader medurs från uppåt i planen (0 eller saknas = uppåt är norr) */
   north?: number;
   /** Markens lutning runt huset: procent och åt vilket håll det sluttar ner (grader medurs från uppåt i planen) */

@@ -4,6 +4,24 @@ import type { House } from '../model/types';
 import { CHECK_PHASES, checklistFor, type Warning } from './checks';
 import { kr, krRound, type CostSummary } from './prices';
 import { fmtDate, weekDate, type Phase } from './schedule';
+import type { Budget } from './budget';
+
+/** Budget och månadskostnad för utskriften */
+function budgetHtml(b: Budget): string {
+  const pct = (n: number) => n.toFixed(1).replace('.', ',') + ' %';
+  return `<h2>Budget och månadskostnad</h2>
+<table><tr><th>Engångskostnad</th><th class="n">Belopp</th></tr>
+${b.items.filter((i) => !i.off).map((i) => `<tr><td>${esc(i.label)}</td><td class="n">${kr(i.amount)}</td></tr>`).join('')}
+<tr class="tot"><td>Hela budgeten</td><td class="n">${kr(b.total)}</td></tr></table>
+<p>Kontantinsats ${kr(b.cash)} · bolån ${kr(b.loan)} (${pct(b.ltv * 100)} av värdet) · ränta ${b.rate.toString().replace('.', ',')} % · amortering ${b.amortPct} % per år</p>
+<table><tr><th>Per månad</th><th class="n">Belopp</th></tr>
+<tr><td>Ränta</td><td class="n">${kr(b.interest)}</td></tr>
+<tr><td>Ränteavdrag</td><td class="n">−${kr(b.deduction)}</td></tr>
+<tr><td>Amortering</td><td class="n">${kr(b.amort)}</td></tr>
+${b.run.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${kr(r.year / 12)}</td></tr>`).join('')}
+<tr class="tot"><td>Totalt per månad (utan amortering ${kr(b.monthNoAmort)})</td><td class="n">${kr(b.month)}</td></tr></table>
+<p class="note">Förslagen är ungefärliga belopp för 2026. Regler från 1 april 2026: högst 90 % bolån, amortering 2 % över 70 % belåning och 1 % över 50 %.</p>`;
+}
 
 const csvCell = (v: string | number) => {
   const s = typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : v;
@@ -41,7 +59,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const num = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
 
 /** Hela resultatet som en HTML-sida för utskrift */
-export function resultHtml(house: House, cost: CostSummary, phases: Phase[], warnings: Warning[]): string {
+export function resultHtml(house: House, cost: CostSummary, phases: Phase[], warnings: Warning[], bud?: Budget): string {
   const date = new Date().toISOString().slice(0, 10);
   const sections = new Map<string, typeof cost.rows>();
   for (const r of cost.rows) sections.set(r.line.sectionTitle, [...(sections.get(r.line.sectionTitle) ?? []), r]);
@@ -68,6 +86,7 @@ ${cost.bySection.map((s) => `<tr><td>${esc(s.title)}</td><td class="n">${kr(s.ma
 <tr class="tot"><td>Totalt</td><td class="n">${kr(cost.mat)}</td><td class="n">${kr(cost.arb)}</td><td class="n">${kr(cost.total)}</td></tr></table>
 <p><b>Troligt spann (± ${cost.margin} %): ${krRound(cost.low)} – ${krRound(cost.high)}</b>${noLabor ? ' · arbetskostnad ej medräknad (egen insats)' : ''}${cost.unknown ? ` · ${cost.unknown} rader saknar pris` : ''}</p>
 
+${bud ? budgetHtml(bud) : ''}
 <h2>Byggordning och tidslinje</h2>
 <table>${phases
     .map(

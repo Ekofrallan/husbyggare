@@ -32,7 +32,7 @@ Första lyftet (ljus, skuggor, himmel) och knappen Fotobild är gjorda (se PLAN.
 ## Nya funktioner för att planera bygget (2026-12-12)
 Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [x] **Tomt och situationsplan:** klart 2026-12-13 (se PLAN.md). Kvar som idé: högsta nockhöjd och prickmark ur detaljplanen, och grannhus som skymmer solen.
-- [ ] **Hela budgeten och månadskostnaden:** tomt, lagfart, pantbrev, bygglovsavgift, anslutning av el och vatten, kontrollansvarig och reserv utöver själva bygget. Lån, ränta och driftkostnad räknas om till en summa per månad.
+- [x] **Hela budgeten och månadskostnaden:** klart 2026-12-13 (se PLAN.md). Kvar som idé: bankens kvar att leva på-kalkyl med inkomst och hushåll.
 - [ ] **Jämför två varianter:** kopiera huset, ändra något och se skillnaden i yta, pris och energi sida vid sida.
 - [ ] **Kontroll av planlösningen:** påpeka trånga passager, för lite förvaring, mörka rum och sovrum vägg i vägg med tvättstugan. Även tillgänglighet, t.ex. plats för rullstol.
 - [x] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum. Klart 2026-12-12. Grannhus och skog utanför tomten skymmer inte ännu (kan komma med tomten).

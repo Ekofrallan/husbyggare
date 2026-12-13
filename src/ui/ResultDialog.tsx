@@ -12,8 +12,10 @@ import { buildSchedule, fmtDate, OWN_FACTOR, weekDate } from '../result/schedule
 import type { House, PhaseOverride, PriceOverride } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
+import { BudgetTab } from './BudgetTab';
+import { budget } from '../result/budget';
 
-type Tab = 'kostnad' | 'material' | 'tid' | 'varningar' | 'checklista';
+type Tab = 'kostnad' | 'budget' | 'material' | 'tid' | 'varningar' | 'checklista';
 
 const fmt = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
 const setCost = (fn: (c: NonNullable<House['cost']>) => NonNullable<House['cost']>) =>
@@ -105,6 +107,7 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
   const schedule = useMemo(() => buildSchedule(house, layers, lines), [house, layers, lines]);
   const warnings = useMemo(() => allWarnings(house, layers), [house, layers]);
   const area = useMemo(() => livingArea(house), [house]);
+  const bud = useMemo(() => budget({ house, cost, energy: layers.vent.energy, buildWeeks: schedule.buildWeeks, area }), [house, cost, layers, schedule, area]);
   const empty = !house.floors.some((f) => f.walls.length);
   const fileBase = house.name.replace(/[\\/:*?"<>|]/g, '') || 'hus';
   const warnCount = warnings.filter((w) => w.level === 'warn').length;
@@ -119,6 +122,7 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'kostnad', label: 'Kostnad' },
+    { id: 'budget', label: 'Budget och månadskostnad' },
     { id: 'material', label: 'Materiallista' },
     { id: 'tid', label: 'Byggordning och tid' },
     { id: 'varningar', label: `Att kontrollera${warnCount ? ` (${warnCount})` : ''}` },
@@ -134,7 +138,7 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
             <button disabled={empty} onClick={() => downloadText(resultCsv(house, cost), `${fileBase} – materiallista och kalkyl.csv`, 'text/csv;charset=utf-8')} title="Materiallista med priser – öppnas i Excel">
               Ladda ner Excel (CSV)
             </button>
-            <button disabled={empty} onClick={() => printHtml(resultHtml(house, cost, schedule.phases, warnings))} title="Skriv ut allt – eller välj Spara som PDF i utskriftsdialogen">
+            <button disabled={empty} onClick={() => printHtml(resultHtml(house, cost, schedule.phases, warnings, bud))} title="Skriv ut allt – eller välj Spara som PDF i utskriftsdialogen">
               Skriv ut / PDF
             </button>
             <button onClick={onClose}>Stäng</button>
@@ -175,6 +179,8 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
             <p className="note">Rita huset först – då räknas materiallista, kostnad och tidslinje fram här.</p>
           ) : tab === 'kostnad' ? (
             <CostTab cost={cost} house={house} />
+          ) : tab === 'budget' ? (
+            <BudgetTab b={bud} house={house} />
           ) : tab === 'material' ? (
             <MaterialTab cost={cost} />
           ) : tab === 'tid' ? (

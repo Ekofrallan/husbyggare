@@ -56,6 +56,8 @@ export interface LayerResult {
   steps: string[];
   /** Teknik som går att flytta (fördelarskåp, elcentral, aggregat …) */
   equipment?: import('./equipment').Equip[];
+  /** Köpt energi per år (bara ventilation och energi): värme och varmvatten, och el till fläktar och pumpar (kWh) */
+  energy?: { heat: number; el: number; atemp: number; system: import('../model/types').HeatSystem };
 }
 
 export const LAYER_TITLES: Record<LayerId, string> = {
