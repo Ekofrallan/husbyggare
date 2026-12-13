@@ -239,7 +239,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - [x] Zongränser (`floor.zones`, verktyget Zon, tangent Z): en osynlig streckad linje från vägg till vägg delar ett stort rum i zoner. Varje zon blir ett eget rum med typ, area och golv och får egna regler för el, VA och ventilation (t.ex. frånluft i köksdelen). Ingen vägg byggs, och inga uttag eller don hamnar längs gränsen. Omkretsen räknas bara längs riktiga väggar
 - [x] Zongränsen följer med när väggarna flyttas, ändarna kan dras när gränsen är markerad, och den syns streckad på planritningen
 - [x] Verktygen grupperade (Rita · Öppningar · Inredning) med egna ikoner, och ångra, gör om och visa allt som små ikonknappar
-- [x] Verktygets underval (väggtyp, dörrtyp, grundtyp) i en list längst ner i ritytan i stället för i verktygsraden
+- [x] Verktygets underval (väggtyp, dörrtyp, grundtyp) i en egen list i stället för i verktygsraden – sedan 2026-12-13 direkt under verktygsraden (se nedan)
 - [x] Högerpanelen i flikar: Hus, Våning, Tak och Bygg. Markerade saker visas med en knapp tillbaka till fliken. Bygg öppnas av sig själv när stommen slås på i 3D. Kortkommandona ligger hopfällda under Hus
 
 ### Öppen trappa med vangstycken (2026-12-08)
@@ -448,3 +448,6 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - **Situationsplan** (`src/drawing/site.ts`): första bladet i Ritningar när tomtgränsen finns. Bladet visar takets delar, streckat fasadliv, uppfarter, träd och bilar, tomtgränsen med sidlängder, avstånden i meter, fastighetsbeteckningen och en norrpil. Skalan väljs bland 1:200–1:2000. I titelrutan står tomtarea, BYA och byggrätt. Bladet påpekar att situationsplanen till bygglovet ska ritas på kommunens nybyggnadskarta.
 - **3D:** tomtgränsen syns som ett smalt band på marken som följer lutningen, med en gränspinne i varje hörn (`src/view3d/PlotLine.tsx`).
 - Inte med: nybyggnadskartan själv (höjder, ledningar, grannhus), avstånd till gata, högsta nockhöjd och prickmark.
+
+### Undervalen under verktygsraden (2026-12-13)
+- Raden med verktygets underval (väggtyp, dörrsort, grund, tomt och material) ligger nu direkt under verktygsraden i stället för längst ner i ritytan (`src/editor/ToolOptions.tsx`, visas från `App.tsx`). Valen börjar under det valda verktyget, så långt det får plats, och en liten pil pekar upp mot knappen. När verktygsraden är utrullad på smal skärm och knappen inte syns visas ingen pil.

@@ -76,7 +76,6 @@ import { activeFloor, useStore } from '../store';
 import { electricPoints, type ElPoint } from '../construction/electrical';
 import { addElDevice, moveElPoint, removeElPoint, snapElPoint } from '../model/elops';
 import { hitNode, hitOpening, hitWall, openingPlacement, snapOpeningOffset } from './hit';
-import { ToolOptions } from './ToolOptions';
 import { addZone, deleteZone, hitZone, updateZone, zoneEndOnWall } from '../model/zones';
 import { snap, type SnapResult } from './snap';
 import { formatArea, formatM } from './format';
@@ -111,17 +110,17 @@ const HINTS: Record<string, string> = {
   wallNext: 'Klicka för nästa hörn · skriv längd i meter + Enter · Esc, högerklick eller dubbelklick avslutar.',
   rect: 'Klicka i ett hörn och sedan i motsatt hörn – fyra väggar skapas.',
   rectNext: 'Klicka i motsatt hörn. Esc avbryter.',
-  door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj sort nere till vänster.',
+  door: 'Klicka på en vägg för att sätta en dörr. Peka på den sida dörren ska öppnas mot. Välj sort i raden under verktygen.',
   window: 'Klicka på en vägg för att sätta ett fönster.',
   paste: 'Klicka på en vägg för att klistra in kopian – klicka igen för fler. Peka på den sida en dörr ska öppnas mot. Esc avslutar.',
   furniture: 'Klicka för att ställa ut möbeln. Den fäster mot närmaste vägg (håll Alt för att ställa fritt). Q/E vrider 90°, Shift+Q/E 15°.',
   furniturePick: 'Välj en möbel i katalogen till höger.',
   el: 'Dra i en elpunkt för att flytta den (väggapparater fäster mot väggen). Delete tar bort. Välj Vägguttag, Strömbrytare eller Taklampa i panelen för att lägga till.',
   elPlace: 'Klicka för att sätta ut. Uttag och strömbrytare fäster mot närmaste vägg på den sida du pekar. Esc avbryter.',
-  grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort nere till vänster.',
+  grund: 'Klicka i ett hörn och sedan i motsatt hörn för att lägga ut en grund. Klicka på en grund för att markera och dra den. Välj sort i raden under verktygen.',
   grundNext: 'Klicka i motsatt hörn. Esc avbryter.',
   grundUpper: 'Grund läggs på nedersta våningen – byt våning med PgDn.',
-  uppfart: 'Välj sort och material nere till vänster. Markera en uppfart med Markera-verktyget för att dra den, forma om den i handtagen eller ändra den i panelen.',
+  uppfart: 'Välj sort och material i raden under verktygen. Markera en uppfart med Markera-verktyget för att dra den, forma om den i handtagen eller ändra den i panelen.',
   uppfartUpper: 'Uppfart och trädgård ritas på våningen i marknivå – byt våning med PgUp/PgDn.',
   zon: 'Klicka på en vägg där zongränsen ska börja och sedan på väggen mitt emot. Gränsen delar rummet i två zoner som får egen typ, area och golv – men det blir ingen vägg.',
   zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
@@ -1727,7 +1726,6 @@ export function PlanEditor() {
         </div>
       )}
 
-      <ToolOptions />
       <div className="statusbar">
         <span className="hint">{hint}</span>
         {typed && <span className="typed">Längd: {typed} m ⏎</span>}

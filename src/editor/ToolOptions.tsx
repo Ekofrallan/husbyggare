@@ -1,11 +1,12 @@
-// Verktygets underval (väggtyp, dörrtyp, grundtyp) – en list längst ner i ritytan, ovanför
-// hjälptexten, så att verktygsraden överst inte växer när man byter verktyg.
+// Verktygets underval (väggtyp, dörrtyp, grundtyp) – en egen rad direkt under verktygsraden, med
+// valen under det valda verktyget och en liten pil upp mot knappen, så att det syns var de hör hemma.
 import { WALL_PRESETS } from '../model/defaults';
 import { FOUNDATION_KINDS } from '../model/foundations';
 import { PAVING_KINDS, PAVING_MATS } from '../model/paving';
 import { isBasement } from '../model/levels';
 import type { WallKind } from '../model/types';
 import { activeFloor, useStore } from '../store';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 export function ToolOptions() {
   const tool = useStore((s) => s.tool);
@@ -17,6 +18,33 @@ export function ToolOptions() {
   const pavingKind = useStore((s) => s.pavingKind);
   const pavingMat = useStore((s) => s.pavingMat);
   const s = useStore.getState;
+  const barRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ pad: number; arrow: number | null } | null>(null);
+  // Lägg valen under det valda verktyget (så långt det får plats) och pilen mitt under knappen
+  useLayoutEffect(() => {
+    const place = () => {
+      const bar = barRef.current, inner = innerRef.current;
+      const btn = document.querySelector('.toolbar button.tool.active');
+      if (!bar || !inner || !btn) return setPos(null);
+      // Mät valens naturliga bredd (utan förskjutning) innan de placeras
+      inner.style.marginLeft = '0px';
+      const b = bar.getBoundingClientRect(), r = btn.getBoundingClientRect();
+      const pad = Math.max(10, Math.min(r.left - b.left - 4, b.width - inner.offsetWidth - 12));
+      inner.style.marginLeft = `${pad - 10}px`;
+      const arrow = r.left - b.left + r.width / 2;
+      // Knappen kan vara utrullad ur bild i en smal verktygsrad – då ingen pil
+      setPos({ pad, arrow: arrow > 8 && arrow < b.width - 8 ? arrow : null });
+    };
+    place();
+    const tb = document.querySelector('.toolbar');
+    window.addEventListener('resize', place);
+    tb?.addEventListener('scroll', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      tb?.removeEventListener('scroll', place);
+    };
+  }, [tool, wallKind, doorKind, foundationKind, pavingKind, pavingMat, basement]);
 
   let title = '';
   let body: React.ReactNode = null;
@@ -90,9 +118,12 @@ export function ToolOptions() {
   }
   if (!body) return null;
   return (
-    <div className="tool-options">
-      <span className="tool-options-title">{title}</span>
-      {body}
+    <div className="tool-options" ref={barRef}>
+      {pos?.arrow != null && <span className="tool-options-arrow" style={{ left: pos.arrow }} />}
+      <div className="tool-options-inner" ref={innerRef} style={{ marginLeft: pos ? pos.pad - 10 : 0 }}>
+        <span className="tool-options-title">{title}</span>
+        {body}
+      </div>
     </div>
   );
 }
