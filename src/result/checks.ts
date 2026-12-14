@@ -6,6 +6,7 @@ import { crookedWalls } from '../model/ops';
 import { roofModel } from '../model/roof';
 import { detectRooms } from '../model/rooms';
 import { plotWarnings } from '../model/plot';
+import { planCheck } from '../model/plancheck';
 import type { House } from '../model/types';
 
 export interface Warning {
@@ -26,6 +27,7 @@ export function allWarnings(house: House, layers: Record<LayerId, LayerResult>):
   }
   if (roofModel(house)?.skew) out.push({ source: 'Tak', level: 'info', text: 'Huset har sneda ytterväggar. Taket är avskuret längs dem, och takstolarna där måste specialtillverkas. Kontrollera taket med konstruktör.' });
   for (const t of plotWarnings(house)) out.push({ source: 'Tomten', level: 'warn', text: t });
+  for (const i of planCheck(house)) out.push({ source: 'Planlösningen', level: i.level, text: i.text });
   for (const id of LAYER_ORDER) for (const n of layers[id].notes) out.push({ source: layers[id].title, level: n.level, text: n.text });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));
 }

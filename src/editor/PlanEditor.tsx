@@ -78,6 +78,8 @@ import { addElDevice, moveElPoint, removeElPoint, snapElPoint } from '../model/e
 import { hitNode, hitOpening, hitWall, openingPlacement, snapOpeningOffset } from './hit';
 import { addZone, deleteZone, hitZone, updateZone, zoneEndOnWall } from '../model/zones';
 import { snap, type SnapResult } from './snap';
+import { PlanCheckLayer } from './PlanCheckLayer';
+import { usePlanIssues } from '../ui/usePlanIssues';
 import { formatArea, formatM } from './format';
 
 type Drag =
@@ -140,6 +142,8 @@ export function PlanEditor() {
       return !v;
     });
   const floor = useStore(activeFloor);
+  const planMarks = useStore((s) => s.planMarks);
+  const planIssues = usePlanIssues(planMarks);
   const tool = useStore((s) => s.tool);
   const selection = useStore((s) => s.selection);
   const wallKind = useStore((s) => s.wallKind);
@@ -1695,6 +1699,7 @@ export function PlanEditor() {
           </g>
         )}
         {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
+        {planIssues && <PlanCheckLayer issues={planIssues} floorId={floor.id} toScreen={toScreen} />}
       </svg>
 
       <button className={`dims-toggle${showDims ? ' active' : ''}`} onClick={toggleDims} title="Visa eller dölj måttkedjorna utanför huset (hörn, öppningar och totalmått, i mm)">

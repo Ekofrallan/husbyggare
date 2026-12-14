@@ -52,6 +52,12 @@ interface State {
   show: Show;
 
   setViewMode: (m: ViewMode) => void;
+  /** Kontroll av planlösningen: visa markeringar på ritningen, och vilken anmärkning som är vald */
+  planMarks: boolean;
+  planFocus: string | null;
+  setPlanMarks: (on: boolean) => void;
+  /** Visa en anmärkning: byt våning, centrera ritytan på stället och markera den */
+  focusPlanIssue: (key: string, floorId?: string, at?: Point) => void;
   panelTab: PanelTab;
   setPanelTab: (t: PanelTab) => void;
   toggleShow: (id: ShowId) => void;
@@ -172,6 +178,21 @@ export const useStore = create<State>((set, get) => ({
   show: loadShow(),
 
   setViewMode: (viewMode) => set({ viewMode }),
+  planMarks: false,
+  planFocus: null,
+  setPlanMarks: (planMarks) => set({ planMarks, planFocus: planMarks ? get().planFocus : null }),
+  focusPlanIssue: (key, floorId, at) => {
+    const s = get();
+    const patch: Partial<State> = { planMarks: true, planFocus: key };
+    if (floorId && floorId !== s.floorId) Object.assign(patch, { floorId, selection: null });
+    if (s.viewMode === '3d') patch.viewMode = 'split';
+    set(patch);
+    if (at) {
+      const { viewport } = get();
+      const scale = Math.max(get().view.scale, 0.1);
+      set({ view: { scale, ox: viewport.w / 2 - at.x * scale, oy: viewport.h / 2 - at.y * scale } });
+    } else if (floorId && floorId !== s.floorId) get().fitView();
+  },
   panelTab: 'hus',
   setPanelTab: (panelTab) =>
     set((s) => ({ panelTab, selection: null, tool: s.tool === 'el' || s.tool === 'furniture' ? 'select' : s.tool, placeType: null, placeEl: null })),

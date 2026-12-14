@@ -39,6 +39,7 @@ import type { ZoneLine } from '../model/types';
 import { NumberField, TextField } from './fields';
 import { compassName, northDeg, planBearing } from '../model/north';
 import { PlotSection } from './PlotSection';
+import { PlanCheckSection } from './PlanCheckSection';
 import { SunDialog } from './SunDialog';
 import { SLOPE_DIRS } from '../model/terrain';
 import { FurnitureCatalog } from './FurnitureCatalog';
@@ -1321,6 +1322,7 @@ function HouseTab() {
         <dt>Våningar</dt>
         <dd>{house.floors.length} st</dd>
       </dl>
+      <PlanCheckSection />
       <PlotSection />
       <h3>Utsida</h3>
       <MaterialPicker

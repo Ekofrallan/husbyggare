@@ -1393,3 +1393,26 @@ button.tool.active {
   .result-sum b { font-size: 13.5px; }
   .budget .result-options .field { width: 100%; }
 }
+
+/* Kontroll av planlösningen */
+.plan-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 8px; font-weight: 600; }
+.plan-dot::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.plan-dot.warn::before { background: #c0392b; }
+.plan-dot.info::before { background: #2f6fa8; }
+.plan-cat h4 { margin: 12px 0 4px; font-size: 13px; }
+.plan-cat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.plan-issue {
+  display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; font: inherit; font-size: 12.5px;
+  line-height: 1.35; padding: 5px 6px; border: 1px solid transparent; border-radius: 5px; background: none; cursor: pointer;
+  white-space: normal; min-width: 0; height: auto; color: inherit; box-shadow: none;
+}
+.plan-issue:hover { background: rgba(0, 0, 0, 0.04); }
+.plan-issue.active { border-color: #b9c3cd; background: #f3f6f9; }
+.plan-ico {
+  flex: none; width: 17px; height: 17px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 11px;
+  display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+}
+.plan-issue.warn .plan-ico { background: #c0392b; }
+.plan-issue.info .plan-ico { background: #2f6fa8; }
+.plan-mark-pulse { animation: plan-pulse 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes plan-pulse { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }

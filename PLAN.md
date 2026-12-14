@@ -466,3 +466,16 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
   - Summan visas med och utan amortering.
 - Budgeten finns med i Skriv ut / PDF. Ventilationslagret lämnar nu köpt energi per år (`LayerResult.energy`).
 - Inte med: skuldkvot mot inkomst och bankens kvar att leva på-kalkyl, olika räntor för olika delar av lånet, och kalkylen för ett typhus.
+
+### Kontroll av planlösningen (2026-12-14)
+- `src/model/plancheck.ts` räknar fram anmärkningar ur ritningen (sparas inte, cachas per hus). Visas under **Hus** (`src/ui/PlanCheckSection.tsx`), som markeringar på ritningen (`src/editor/PlanCheckLayer.tsx`, "Visa på ritningen") och under Resultat → Att kontrollera (källa "Planlösningen").
+- **Att ta sig mellan rummen:** graf över dörrar, öppningar, zongränser och trappor. Rum utan väg in, och rum som bara nås genom sovrum, badrum, wc eller klädkammare (klädkammare via sovrum och badrum i sovrum är okej om det finns ett annat badrum/wc).
+- **Trånga passager:** rutnät 5 cm per fysiskt rum (zongränser borttagna), avstånd till väggar, trappor, trapphål och möbler (inte mattor, stolar, överskåp, speglar). Bredaste vägen mellan rummets dörrar och trappor; smalaste stället mäts exakt tvärs över. Under 60 cm = se över, under 80 cm = tips. Möbel i vägen för en dörr.
+- **Dörrar:** dörrbladets svep mot möbler, väggar och andra dörrar.
+- **Plats framför möbler:** strålar från framsidan (sängar: långsidorna som inte står mot vägg). Kök 1,2 m/minst 1 m, garderob/bad 70 cm, säng 60 cm.
+- **Dagsljus:** fönsterglas (karmmått minus karm och bågar, glasade skjutdörrar) minst 10 % av golvarean i vardagsrum, kök, sovrum, kontor och namngivna Övrigt-rum ≥ 7 m² (BBR 6:322). Öppen planlösning räknas som ett rum.
+- **Brand:** sovrum utan fönster som går att ta sig ut genom (fri öppning ≥ 0,5 × 0,6 m, summa ≥ 1,5 m, underkant ≤ 1,2 m) eller dörr ut.
+- **Ljud:** sovrum vägg i vägg med tvätt, teknikrum eller garage, eller under tvätt/teknik.
+- **Förvaring:** garderob i sovrum (eller klädkammare intill), garderob/klädkammare vid entrén, något förråd i huset. Kräver att huset är möblerat.
+- **Tillgänglighet (entréplanet):** vändyta Ø 1,3 m nåbar med 80 cm passage i kök, vardagsrum, något sovrum och något badrum/wc; dörr ≥ 9M dit; ytterdörr 10M; wc/badrum på varje våning med sovrum.
+- Drömhuset ca 0,1 s. Räknas om 0,4 s efter sista ändringen och inte under pågående drag.
