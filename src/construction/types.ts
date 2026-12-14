@@ -57,7 +57,15 @@ export interface LayerResult {
   /** Teknik som går att flytta (fördelarskåp, elcentral, aggregat …) */
   equipment?: import('./equipment').Equip[];
   /** Köpt energi per år (bara ventilation och energi): värme och varmvatten, och el till fläktar och pumpar (kWh) */
-  energy?: { heat: number; el: number; atemp: number; system: import('../model/types').HeatSystem };
+  energy?: {
+    heat: number;
+    el: number;
+    atemp: number;
+    system: import('../model/types').HeatSystem;
+    /** Primärenergital (kWh/m²·år) och BBR-kravet för husets storlek */
+    ep?: number;
+    epLimit?: number;
+  };
 }
 
 export const LAYER_TITLES: Record<LayerId, string> = {

@@ -1416,3 +1416,24 @@ button.tool.active {
 .plan-issue.info .plan-ico { background: #2f6fa8; }
 .plan-mark-pulse { animation: plan-pulse 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes plan-pulse { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }
+
+/* Jämför varianter */
+.compare h3 { margin: 18px 0 6px; font-size: 14px; }
+.compare h4 { margin: 10px 0 4px; font-size: 13px; }
+.compare .result-options { align-items: flex-end; }
+.compare .result-options .field { width: 300px; max-width: 100%; }
+.cmp-table th.num, .cmp-table td.num { width: 22%; }
+.cmp-good { color: #2e7d32; font-weight: 600; }
+.cmp-bad { color: #c0392b; font-weight: 600; }
+.cmp-neutral { color: var(--text, #222); }
+.cmp-same { color: var(--muted); }
+.cmp-plans { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.cmp-plans figure { margin: 0; flex: 1 1 280px; min-width: 0; }
+.cmp-plans figcaption { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.cmp-plan { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px; box-sizing: border-box; }
+.cmp-plan svg { display: block; height: auto; }
+@media (max-width: 600px) {
+  .cmp-table { table-layout: fixed; width: 100%; font-size: 12px; }
+  .cmp-table td, .cmp-table th { overflow-wrap: anywhere; padding-left: 3px; padding-right: 3px; }
+  table.cmp-table th.num, table.cmp-table td.num { width: 24%; white-space: normal; }
+}

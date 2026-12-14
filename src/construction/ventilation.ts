@@ -575,9 +575,9 @@ export function buildVentilation(house: House): LayerResult {
   const delivHeat = heatNeed / scop;
   const delivTvv = tvv / heat.scopHw;
   const bought = delivHeat + delivTvv + fastEl;
-  res.energy = { heat: delivHeat + delivTvv, el: fastEl, atemp, system: heat.id };
   const ep = ((delivHeat / clim.fgeo + delivTvv) * heat.pef + fastEl * 1.8) / Math.max(1, atemp);
   const epLimit = atemp > 130 ? 90 : atemp > 90 ? 95 : atemp > 50 ? 100 : Infinity;
+  res.energy = { heat: delivHeat + delivTvv, el: fastEl, atemp, system: heat.id, ep, epLimit: Number.isFinite(epLimit) ? epLimit : undefined };
 
   // ---------- Mängder ----------
   const q = (group: string, item: string, unit: QtyLine['unit'], qty: number, note?: string) => {

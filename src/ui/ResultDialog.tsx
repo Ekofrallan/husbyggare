@@ -13,9 +13,10 @@ import type { House, PhaseOverride, PriceOverride } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
 import { BudgetTab } from './BudgetTab';
+import { CompareTab } from './CompareTab';
 import { budget } from '../result/budget';
 
-type Tab = 'kostnad' | 'budget' | 'material' | 'tid' | 'varningar' | 'checklista';
+type Tab = 'kostnad' | 'budget' | 'jamfor' | 'material' | 'tid' | 'varningar' | 'checklista';
 
 const fmt = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
 const setCost = (fn: (c: NonNullable<House['cost']>) => NonNullable<House['cost']>) =>
@@ -123,6 +124,7 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'kostnad', label: 'Kostnad' },
     { id: 'budget', label: 'Budget och månadskostnad' },
+    { id: 'jamfor', label: 'Jämför varianter' },
     { id: 'material', label: 'Materiallista' },
     { id: 'tid', label: 'Byggordning och tid' },
     { id: 'varningar', label: `Att kontrollera${warnCount ? ` (${warnCount})` : ''}` },
@@ -181,6 +183,8 @@ export function ResultDialog({ onClose }: { onClose: () => void }) {
             <CostTab cost={cost} house={house} />
           ) : tab === 'budget' ? (
             <BudgetTab b={bud} house={house} />
+          ) : tab === 'jamfor' ? (
+            <CompareTab house={house} />
           ) : tab === 'material' ? (
             <MaterialTab cost={cost} />
           ) : tab === 'tid' ? (

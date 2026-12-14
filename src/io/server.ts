@@ -147,6 +147,13 @@ export async function openFromServer(id: string) {
   setTimeout(() => useStore.getState().fitView(), 0);
 }
 
+/** Hämta ett hus från servern utan att öppna det (t.ex. för att jämföra) */
+export async function fetchHouse(id: string): Promise<{ house: House; name: string; savedAt: string }> {
+  const { status, data } = await call<{ house: House; savedAt: string; error?: string }>('GET', `/api/houses/${id}`);
+  if (status !== 200 || !isHouse(data.house)) throw new Error(data.error ?? 'Kunde inte hämta huset.');
+  return { house: data.house, name: data.house.name, savedAt: data.savedAt };
+}
+
 export async function listHouses(): Promise<ServerHouse[]> {
   const { status, data } = await call<ServerHouse[]>('GET', '/api/houses');
   if (status !== 200) throw new Error('Kunde inte hämta husen från servern.');
@@ -164,13 +171,16 @@ export const unlinkHouse = () => setLink(null);
 
 type SaveResult = { id: string; rev: number; savedAt: string; error?: string };
 
-/** Spara: till servern om den finns (samma hus igen, eller ett nytt), annars som fil */
-export async function saveHouse(asCopy = false) {
+/**
+ * Spara: till servern om den finns (samma hus igen, eller ett nytt), annars som fil.
+ * asCopy sparar som ett nytt hus – med en text som namn på kopian. Ger det nya husets id.
+ */
+export async function saveHouse(asCopy: boolean | string = false): Promise<string | null> {
   const r = useRemote.getState();
-  if (r.busy) return;
+  if (r.busy) return null;
   if (!r.available) {
     saveHouseToFile(useStore.getState().house);
-    return;
+    return null;
   }
   useRemote.setState({ busy: true });
   try {
@@ -189,7 +199,7 @@ export async function saveHouse(asCopy = false) {
     let saved: SaveResult;
     if (asCopy || !r.link) {
       if (asCopy) {
-        house = { ...house, name: `${house.name} (kopia)` };
+        house = { ...house, name: typeof asCopy === 'string' ? asCopy : `${house.name} (kopia)` };
         useStore.setState({ house });
       }
       saved = await post(house);
@@ -213,8 +223,10 @@ export async function saveHouse(asCopy = false) {
       saved = res.data;
     }
     setLink({ id: saved.id, rev: saved.rev, savedAt: saved.savedAt, hash: houseHash(house) });
+    return saved.id;
   } catch (err) {
     alert(`Kunde inte spara på servern: ${(err as Error).message}\n\nHuset finns kvar i webbläsaren. Du kan också välja Spara som fil.`);
+    return null;
   } finally {
     useRemote.setState({ busy: false });
   }

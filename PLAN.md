@@ -479,3 +479,11 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - **Förvaring:** garderob i sovrum (eller klädkammare intill), garderob/klädkammare vid entrén, något förråd i huset. Kräver att huset är möblerat.
 - **Tillgänglighet (entréplanet):** vändyta Ø 1,3 m nåbar med 80 cm passage i kök, vardagsrum, något sovrum och något badrum/wc; dörr ≥ 9M dit; ytterdörr 10M; wc/badrum på varje våning med sovrum.
 - Drömhuset ca 0,1 s. Räknas om 0,4 s efter sista ändringen och inte under pågående drag.
+
+### Jämför två varianter (2026-12-14)
+- Ny flik **Jämför varianter** i Resultat (`src/ui/CompareTab.tsx`, räknas i `src/result/compare.ts`). A är det hus som är öppet, B väljs i en lista: senast sparade versionen av samma hus (förvalt när huset finns på servern), ett annat hus på servern eller en husfil från datorn. Valet av B gäller tills sidan laddas om.
+- **Spara som ny variant …** sparar det öppna huset som ett nytt hus på servern med namnet "… – variant N" och väljer originalet som B. `saveHouse` tar nu ett namn på kopian och ger tillbaka det nya id:t. `fetchHouse` hämtar ett hus utan att öppna det.
+- **Byt till B** öppnar B (frågar om osparade ändringar), och det hus man kom från blir B.
+- Tabell med A, B och skillnaden (grönt = bättre för A, rött = sämre, svart = bara annorlunda; "samma" när talen är lika avrundade): boyta, byggnadsarea, våningar, rum, sovrum, badrum/wc, fönster, dörrar, kalkyl, kr/m², hela budgeten, lån, månadskostnad med och utan amortering, byggtid, köpt energi, primärenergital, anmärkningar på planlösningen och varningar.
+- Kostnad per del av bygget där varianterna skiljer, rum som är nya, borttagna eller har ändrad storlek (paras på våning och namn), och planerna bredvid varandra i samma skala med de ändrade rummen markerade i gult.
+- Budgeten räknas med varje variants egna val för tomt, lån och avgifter. Ventilationslagret lämnar nu även primärenergitalet (`energy.ep`, `energy.epLimit`).
