@@ -518,3 +518,18 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
   - Skuldkvoten (alla lån delat med årsinkomsten före skatt), med varning över 5,5.
   - Största lån som kalkylen klarar, största lån med skuldkvot 5,5, och bolånet som behövs.
 - Inte med: CSN och underhållsbidrag som egna rader (läggs in under andra lån), olika schabloner per bank, och utskrift av kalkylen i Skriv ut / PDF.
+
+### Trappor i kontrollen av planlösningen (2026-12-15)
+- Ny grupp **Trappor** i Kontroll av planlösningen (`src/model/plancheck.ts`).
+- **Steghöjden:** varning om den är över ca 190 mm.
+- **Stegdjupet:** varning om det är under 250 mm i gånglinjen (Boverkets riktvärde inomhus).
+- **Bekvämlighetsregeln:** 2 × steghöjd + stegdjup ska ligga mellan 600 och 630 mm. Brant ger en varning, flack ett tips.
+- **Bredden:** varning under 80 cm och tips under 90 cm.
+- **Spiraltrappor:** tips om diametern är under 140 cm, varning om takhöjden under varvet ovanför är under 2,0 m, och tips om spiraltrappan är enda vägen upp till sovrummen.
+- **Öppna steg** utan sättsteg: tips om det är mer än 10 cm mellan stegen och barn kan vistas där.
+- **Fri yta vid trappan:** varning om det är mindre än 80 cm framför nedersta steget, eller där trappan kommer upp. Det mäts med tre strålar mot väggar och möbler.
+- **Dörrar:** varning om en dörr slår upp precis framför nedersta eller översta steget.
+- Takhöjden över trappan kontrolleras inte. Väggar ovanför trappan får automatiskt en öppning (`stairpass.ts`), så det blir alltid minst 2,1 m.
+- I era hus hittas följande:
+  - **Drömhuset:** de öppna stegen.
+  - **Vårt hus:** trappan börjar 25 cm från ytterväggen och kommer upp 50 cm från en vägg.

@@ -5,21 +5,22 @@
 // Måtten är tumregler och Boverkets allmänna råd (BBR), inte ett intyg. Passagerna mäts i ett rutnät
 // med 5 cm rutor: för varje ruta räknas avståndet till närmaste vägg eller möbel, och sedan söks den
 // bredaste vägen mellan rummets dörrar. Det smalaste stället på den vägen är passagens bredd.
-import { roomTypeInfo } from './defaults';
+import { roomTypeInfo, STAIR_RULES } from './defaults';
 import { furnCorners, furnDef, toPlan } from './furniture';
 import { add, cross, dist, dot, leftNormal, mul, normalize, pointInPolygon, projectOnSegment, sub } from './geometry';
-import { floorToFloor, stairGeometry } from './levels';
+import { floorToFloor, isSpiral, spiralHeadroom, stairBuild, stairGeometry, treadT, type StairGeom } from './levels';
 import { wallDir } from './ops';
 import { detectRooms, roomAt, type Room } from './rooms';
-import type { Floor, Furniture, House, Opening, Point, RoomType, Wall } from './types';
+import type { Floor, Furniture, House, Opening, Point, RoomType, Stair, Wall } from './types';
 import { isOuterKind } from './types';
 import { wallHalves } from './wallshift';
 
-export type PlanCat = 'vag' | 'passage' | 'dorr' | 'mobler' | 'ljus' | 'brand' | 'ljud' | 'forvaring' | 'tillganglighet';
+export type PlanCat = 'vag' | 'passage' | 'trappa' | 'dorr' | 'mobler' | 'ljus' | 'brand' | 'ljud' | 'forvaring' | 'tillganglighet';
 
 export const PLAN_CATS: { id: PlanCat; label: string }[] = [
   { id: 'vag', label: 'Att ta sig mellan rummen' },
   { id: 'passage', label: 'Trånga passager' },
+  { id: 'trappa', label: 'Trappor' },
   { id: 'dorr', label: 'Dörrar' },
   { id: 'mobler', label: 'Plats framför möblerna' },
   { id: 'ljus', label: 'Dagsljus' },
@@ -372,7 +373,7 @@ interface FloorCtx {
   faces: Seg[];
   obst: Obstacle[];
   /** Trappor upp från våningen: konturen, nedre och övre änden */
-  stairs: { outline: Point[]; bottom: Point; top: Point }[];
+  stairs: { outline: Point[]; bottom: Point; top: Point; s: Stair; g: StairGeom }[];
 }
 
 const cache = new WeakMap<House, PlanIssue[]>();
@@ -405,7 +406,7 @@ function runCheck(house: House): PlanIssue[] {
     const f2f = floorToFloor(floor);
     const stairs = (floor.stairs ?? []).map((s) => {
       const g = stairGeometry(s, f2f);
-      return { outline: g.outline, bottom: sub(g.bottom, mul(g.dir, 350)), top: add(g.top, mul(normalize(g.topDir), 350)) };
+      return { outline: g.outline, bottom: sub(g.bottom, mul(g.dir, 350)), top: add(g.top, mul(normalize(g.topDir), 350)), s, g };
     });
     const obst: Obstacle[] = [];
     for (const f of floor.furniture ?? []) {
@@ -750,6 +751,93 @@ function runCheck(house: House): PlanIssue[] {
               at: z.label,
               text: `${cap(NOISY[o.type]!)} på ${up.name.toLowerCase()} ligger ovanför ${z.name}. Stomljud från maskinerna hörs genom bjälklaget – ställ dem på ljuddämpande underlag eller flytta rummet.`,
             });
+    }
+  }
+
+  // --- Trappor (tumregler och Boverkets råd i BBR 8:232)
+  for (const floor of floors) {
+    const c = ctx.get(floor.id)!;
+    const above = floorAboveOf(floor);
+    const ca = above ? ctx.get(above.id) : undefined;
+    for (const st of c.stairs) {
+      const { s, g } = st;
+      const spiral = isSpiral(s);
+      const T = `${spiral ? 'Spiraltrappan' : 'Trappan'}${onFloor(floor)}`;
+      const t_ = T.charAt(0).toLowerCase() + T.slice(1);
+      const at = g.path[Math.floor(g.path.length / 2)];
+      const note = (level: 'warn' | 'info', text: string, p: Point = at, fid = floor.id, width?: number) =>
+        add_({ cat: 'trappa', level, floorId: fid, at: p, text, width });
+      // Steghöjd och stegdjup
+      const [lo, hi] = STAIR_RULES.stepRule;
+      if (g.rise > STAIR_RULES.maxRise + 0.5)
+        note('warn', `${T} har ${Math.round(g.rise)} mm steghöjd. Högre än ca ${STAIR_RULES.maxRise} mm blir brant och tröttsamt.`);
+      if (g.going < 250 - 0.5)
+        note('warn', `${T} har ${Math.round(g.going)} mm stegdjup${spiral ? ' i gånglinjen' : ''}. Boverket räknar med minst ca 250 mm inomhus, annars får foten inte plats.`);
+      else if (g.stepRule < lo - 0.5)
+        note('warn', `${T} blir brant: 2 × steghöjd + stegdjup är ${Math.round(g.stepRule)} mm (bekvämt är ${lo}–${hi} mm). ${spiral ? 'Välj mer vridning eller större diameter.' : 'Gör trappan längre.'}`);
+      else if (g.stepRule > hi + 20)
+        note('info', `${T} blir flack: 2 × steghöjd + stegdjup är ${Math.round(g.stepRule)} mm (bekvämt är ${lo}–${hi} mm). Stegen blir ojämna att gå i.`);
+      // Bredd
+      if (spiral) {
+        if (s.width < 1400) note('info', `${T} är ${cm(s.width)} i diameter. Under ca 140 cm blir den trång att gå i och svår att bära saker i.`);
+        const hr = spiralHeadroom(s, g);
+        if (hr != null && hr < 2000) note('warn', `${T} ger bara ${cm(hr)} fri höjd där man går under varvet ovanför (minst 2,0 m). Välj mindre vridning.`);
+        const bedrooms = ca?.rooms.some((r) => r.type === 'sovrum');
+        const other = c.stairs.some((x) => x !== st && !isSpiral(x.s));
+        if (bedrooms && !other)
+          note('info', `${T} är enda vägen upp till sovrummen på ${above!.name.toLowerCase()}. Sängar, garderober och tvättkorgar är svåra att bära i en spiraltrappa – kontrollera att möblerna går att få upp.`);
+      } else if (s.width < 800) note('warn', `${T} är ${cm(s.width)} bred. Under ca 80 cm blir den trång och det är svårt att bära upp möbler.`, at, floor.id, s.width);
+      else if (s.width < 900) note('info', `${T} är ${cm(s.width)} bred. 90 cm eller mer gör det lättare att mötas och att bära möbler.`, at, floor.id, s.width);
+      // Öppna steg där barn kan klättra eller fastna
+      if (stairBuild(s) !== 'massiv' && !s.risers) {
+        const open = g.rise - treadT(s);
+        if (open > 100) note('info', `${T} har öppna steg med ${cm(open)} mellan stegen. Där barn kan vistas bör öppningarna vara högst 10 cm – välj sättsteg eller en list.`);
+      }
+      // Fri yta framför nedersta och översta steget
+      const free = (fc: FloorCtx, p0: Point, d: Point, own: Point[]) => {
+        const n = { x: -d.y, y: d.x };
+        const half = spiral ? 0 : Math.max(0, s.width / 2 - 150);
+        const segs = [...fc.faces, ...fc.obst.filter((o) => o.poly !== own).flatMap((o) => polySegs(o.poly))];
+        let best = Infinity;
+        let what = '';
+        for (const off of half ? [-half, 0, half] : [0]) {
+          const o = add(p0, mul(n, off));
+          for (const sg of segs) {
+            const t = rayHit(o, d, sg);
+            if (t < best) best = t;
+          }
+          for (const ob of fc.obst) {
+            if (ob.poly === own) continue;
+            if (polySegs(ob.poly).some((sg) => rayHit(o, d, sg) <= best + 1)) what = ob.name;
+          }
+        }
+        const doorAt = (() => {
+          for (const gp of fc.gaps.filter((x) => x.o.kind === 'dorr')) {
+            const sec = doorSector(gp);
+            for (let t = 100; t <= 800; t += 100) {
+              const p = add(p0, mul(d, t));
+              if (inSector(p, sec)) return p;
+            }
+          }
+          return null;
+        })();
+        return { best, what, doorAt };
+      };
+      const d0 = normalize(sub(g.path[0], g.path[1]));
+      const lo0 = free(c, g.path[0], d0, g.outline);
+      if (lo0.best < 800)
+        note('warn', `Framför nedersta steget i ${t_} är det bara ${cm(lo0.best)} till ${lo0.what && lo0.best < Infinity ? lo0.what : 'väggen'}. Det behövs minst ca 80 cm fritt, gärna en trappbredd.`, add(g.path[0], mul(d0, Math.min(lo0.best, 800) / 2)), floor.id, lo0.best);
+      if (lo0.doorAt) note('warn', `En dörr slår upp framför nedersta steget i ${t_}.`, lo0.doorAt);
+      if (ca) {
+        const last = g.path.length - 1;
+        const d1 = normalize(sub(g.path[last], g.path[last - 1]));
+        const up = free(ca, g.path[last], d1, g.outline);
+        const UP = `Där ${t_} kommer upp på ${above!.name.toLowerCase()}`;
+        if (up.best < 800)
+          note('warn', `${UP} är det bara ${cm(up.best)} till ${up.what || 'väggen'}. Det behövs minst ca 80 cm fritt.`, add(g.path[last], mul(d1, Math.min(up.best, 800) / 2)), above!.id, up.best);
+        if (up.doorAt) note('warn', `${UP} slår en dörr upp precis vid översta steget – risk att ramla.`, up.doorAt, above!.id);
+        // (Väggar ovanför trappan får automatiskt en öppning, se stairpass.ts – takhöjden blir alltid minst 2,1 m)
+      }
     }
   }
 
