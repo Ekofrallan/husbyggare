@@ -34,7 +34,7 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [x] **Tomt och situationsplan:** klart 2026-12-13 (se PLAN.md). Kvar som idé: högsta nockhöjd och prickmark ur detaljplanen, och grannhus som skymmer solen.
 - [x] **Hela budgeten och månadskostnaden:** klart 2026-12-13 (se PLAN.md). Bankens kvar att leva på-kalkyl klar 2026-12-15, och den kommer med i Skriv ut / PDF.
 - [x] **Jämför två varianter:** klart 2026-12-14 (se PLAN.md). Kvar som idé: jämföra fler än två varianter samtidigt, och soltimmar i jämförelsen.
-- [x] **Kontroll av planlösningen:** klart 2026-12-14 (se PLAN.md). Kvar som idé: knapp som flyttar en möbel eller dörr så att anmärkningen försvinner. Trappornas mått ingår sedan 2026-12-15.
+- [x] **Kontroll av planlösningen:** klart 2026-12-14 (se PLAN.md). Trappornas mått och knappen som flyttar möbeln eller vänder dörren ingår sedan 2026-12-15. Kvar som idé: prova också att vrida möbler och flytta flera möbler i taget.
 - [x] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum. Klart 2026-12-12. Grannhus och skog utanför tomten skymmer inte ännu (kan komma med tomten).
 - [x] **Höjder på tomten:** klart 2026-12-15 (se PLAN.md). Kvar som idé: mark som lutar åt två håll eller ritas med egna höjdpunkter, stödmurar, och slänter runt husets gavlar (idag räknas marken i ett tvärsnitt).
 

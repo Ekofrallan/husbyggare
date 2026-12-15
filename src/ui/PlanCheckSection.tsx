@@ -1,6 +1,8 @@
 // Kontroll av planlösningen i panelen under Hus: anmärkningarna i grupper. Klick på en anmärkning
-// visar stället på ritningen.
+// visar stället på ritningen. Knappen Åtgärda provar att flytta möbeln eller vända dörren.
+import { useState } from 'react';
 import { PLAN_CATS, type PlanIssue } from '../model/plancheck';
+import { findPlanFix } from '../model/planfix';
 import { useStore } from '../store';
 import { usePlanIssues } from './usePlanIssues';
 
@@ -14,6 +16,21 @@ export function PlanCheckSection() {
   const warns = issues?.filter((i) => i.level === 'warn').length ?? 0;
   const tips = (issues?.length ?? 0) - warns;
   const show = (i: PlanIssue) => focusPlanIssue(i.key, i.floorId, i.at);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ key: string; text: string; ok: boolean } | null>(null);
+  const canFix = (i: PlanIssue) => !!(i.fix && ((i.fix.furn?.length ?? 0) + (i.fix.door?.length ?? 0)));
+  const fixLabel = (i: PlanIssue) => (i.fix?.furn?.length ? (i.fix.door?.length ? 'Prova att flytta möbeln eller vända dörren' : 'Prova att flytta möbeln') : 'Prova att vända dörren');
+  const runFix = async (i: PlanIssue) => {
+    const start = useStore.getState().house;
+    setBusy(i.key);
+    setMsg(null);
+    const res = await findPlanFix(start, i);
+    setBusy(null);
+    if (useStore.getState().house !== start) return;
+    if (!res) return setMsg({ key: i.key, ok: false, text: 'Hittade ingen enkel flytt som tar bort anmärkningen utan att något annat blir sämre.' });
+    useStore.getState().applyHouse(() => res.house);
+    setMsg({ key: i.key, ok: true, text: `${res.text} Ångra med ↶ om du inte vill ha det så.` });
+  };
 
   return (
     <>
@@ -40,6 +57,7 @@ export function PlanCheckSection() {
               Visa på ritningen
             </label>
           )}
+          {msg && <p className={msg.ok ? 'tip' : 'note'}>{msg.text}</p>}
           {PLAN_CATS.map((c) => {
             const list = issues.filter((i) => i.cat === c.id);
             if (!list.length) return null;
@@ -56,6 +74,11 @@ export function PlanCheckSection() {
                           {i.at && floorName(i.floorId) && !i.text.includes(`(${floorName(i.floorId)})`) && <span className="muted"> · {floorName(i.floorId)}</span>}
                         </span>
                       </button>
+                      {canFix(i) && (
+                        <button className="plan-fix" disabled={!!busy} onClick={() => runFix(i)}>
+                          {busy === i.key ? 'Provar …' : `${fixLabel(i)}`}
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -533,3 +533,24 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - I era hus hittas följande:
   - **Drömhuset:** de öppna stegen.
   - **Vårt hus:** trappan börjar 25 cm från ytterväggen och kommer upp 50 cm från en vägg.
+
+### Åtgärda-knapp i kontrollen av planlösningen (2026-12-15)
+- **Vilka anmärkningar får knappen:** anmärkningar som gäller en möbel eller en dörr får en knapp under sig: **Prova att flytta möbeln**, **Prova att vända dörren** eller båda. Det gäller:
+  - en dörr som slår i en möbel, en vägg eller en annan dörr
+  - en möbel som står i vägen för en dörr
+  - trånga passager
+  - för lite plats framför en möbel
+  - en möbel eller dörr vid trappans början och slut
+- **Koppling i koden:** `PlanIssue.fix` säger vilka möbler och dörrar som får ändras (`src/model/plancheck.ts`).
+- **Sökningen** finns i `src/model/planfix.ts`:
+  - **Flytt:** möbeln flyttas längs sina egna axlar 10–80 cm.
+  - **Följe:** mindre möbler som står tätt intill följer med, till exempel nattduksbord och stolar.
+  - **Var möbeln får stå:** den måste rymmas i samma rum, utan att överlappa andra möbler eller trappan.
+  - **Dörrar:** vänds åt andra hållet, och/eller gångjärnen flyttas till andra sidan. Ytterdörrar får bara gångjärnen flyttade, så att de fortsätter slå utåt.
+  - **Ordning:** de minsta ändringarna provas först. En dörr "kostar" som en flytt på 45 cm.
+  - **Kontroll:** varje förslag kontrolleras med hela kontrollen för våningen och grannvåningarna, högst 40 försök. Förslaget godtas bara om anmärkningen försvinner och summan av anmärkningar blir mindre, där en varning väger tyngre än ett tips.
+- **Efter klicket:** ändringen görs som ett vanligt ångra-steg, och en ruta säger vad som flyttades.
+- **Resultat i Drömhuset:**
+  - **Wc:n:** gick att flytta 10 cm.
+  - **Sängen:** gick inte att lösa, eftersom en flytt skulle ge en trång passage vid dörren på andra sidan.
+  - **Påhittade byråer framför dörrarna:** gav rätt förslag.

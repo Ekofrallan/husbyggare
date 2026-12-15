@@ -1443,3 +1443,6 @@ button.tool.active {
 .kalp .result-options .field { width: 150px; }
 .kalp table.kalp-income { max-width: 420px; }
 .kalp td.num input.price { text-align: right; }
+
+/* Knappen Åtgärda under en anmärkning i kontrollen av planlösningen */
+.plan-cat button.plan-fix { margin: 2px 0 6px 26px; padding: 2px 8px; font-size: 12px; }

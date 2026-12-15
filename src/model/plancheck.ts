@@ -40,7 +40,25 @@ export interface PlanIssue {
   at?: Point;
   /** Uppmätt fri bredd (mm) – visas vid markeringen */
   width?: number;
+  /** Möbler och dörrar som knappen Åtgärda får prova att flytta eller vända */
+  fix?: PlanFix;
 }
+
+export interface PlanFix {
+  floorId: string;
+  furn?: string[];
+  door?: string[];
+}
+
+/** Möbler (id) närmast en punkt, högst n stycken */
+const furnNear = (obst: Obstacle[], p: Point, within: number, n = 3) =>
+  obst
+    .filter((o) => o.f)
+    .map((o) => ({ id: o.f!.id, d: dist(p, nearestOnPoly(p, o.poly)) }))
+    .filter((x) => x.d < within)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, n)
+    .map((x) => x.id);
 
 /** Tumregler och Boverkets råd (mm) */
 export const PLAN_RULES = {
@@ -564,6 +582,7 @@ function runCheck(house: House): PlanIssue[] {
             floorId: floor.id,
             at: e.p,
             text: `${blocker ? cap(blocker.name) : 'Något'} står i vägen för ${e.label} i ${physName(c, P)}.`,
+            fix: blocker?.f ? { floorId: floor.id, furn: [blocker.f.id] } : undefined,
           });
         }
         return s;
@@ -585,6 +604,7 @@ function runCheck(house: House): PlanIssue[] {
               floorId: floor.id,
               at: mul(add(a.p, b.p), 0.5),
               text: `I ${physName(c, P)} går det inte att ta sig från ${a.label} till ${b.label} – möbler står i vägen.`,
+              fix: { floorId: floor.id, furn: furnNear(c.obst, mul(add(a.p, b.p), 0.5), 1500) },
             });
             return;
           }
@@ -605,6 +625,7 @@ function runCheck(house: House): PlanIssue[] {
             floorId: floor.id,
             at,
             width,
+            fix: { floorId: floor.id, furn: furnNear(c.obst, at, width / 2 + 150) },
             text: tight
               ? `Trångt i ${physName(c, P)}: bara ${cm(width)} fri bredd mellan ${a.label} och ${b.label}.`
               : `Smalt i ${physName(c, P)}: ${cm(width)} mellan ${a.label} och ${b.label}. En rullstol eller rollator behöver minst 80 cm.`,
@@ -627,19 +648,19 @@ function runCheck(house: House): PlanIssue[] {
       for (const o of c.obst) {
         const p = s.pts.find((q) => q.x >= o.minX && q.x <= o.maxX && q.y >= o.minY && q.y <= o.maxY && pointInPolygon(q, o.poly));
         if (p) {
-          add_({ cat: 'dorr', level: 'warn', floorId: floor.id, at: p, text: `${to}${onFloor(floor)} slår i ${o.name} när den öppnas.` });
+          add_({ cat: 'dorr', level: 'warn', floorId: floor.id, at: p, text: `${to}${onFloor(floor)} slår i ${o.name} när den öppnas.`, fix: { floorId: floor.id, furn: o.f ? [o.f.id] : [], door: [g.o.id] } });
           break;
         }
       }
       const wallHit = s.pts.find((q) => c.faces.length && insideWall(floor, q, g.w));
-      if (wallHit) add_({ cat: 'dorr', level: 'warn', floorId: floor.id, at: wallHit, text: `${to}${onFloor(floor)} slår i en vägg och går inte att öppna helt.` });
+      if (wallHit) add_({ cat: 'dorr', level: 'warn', floorId: floor.id, at: wallHit, text: `${to}${onFloor(floor)} slår i en vägg och går inte att öppna helt.`, fix: { floorId: floor.id, door: [g.o.id] } });
       doors.forEach((g2, j) => {
         if (j <= i) return;
         const p = s.pts.find((q) => inSector(q, sectors[j]));
         if (!p) return;
         const a2 = roomAt(c.rooms, g2.pL), b2 = roomAt(c.rooms, g2.pR);
         const to2 = isOutside(a2) || isOutside(b2) ? 'ytterdörren' : `dörren mellan ${nameOf(a2)} och ${nameOf(b2)}`;
-        add_({ cat: 'dorr', level: 'info', floorId: floor.id, at: p, text: `${to}${onFloor(floor)} och ${to2} slår i varandra om båda står öppna.` });
+        add_({ cat: 'dorr', level: 'info', floorId: floor.id, at: p, text: `${to}${onFloor(floor)} och ${to2} slår i varandra om båda står öppna.`, fix: { floorId: floor.id, door: [g.o.id, g2.o.id] } });
       });
     });
 
@@ -675,6 +696,15 @@ function runCheck(house: House): PlanIssue[] {
           floorId: floor.id,
           at: add(origins[1], mul(sd.dir, free / 2)),
           width: free,
+          fix: {
+            floorId: floor.id,
+            furn: [
+              f.id,
+              ...c.obst
+                .filter((ob) => ob.f && ob.f !== f && polySegs(ob.poly).some((sg) => origins.some((o) => rayHit(o, sd.dir, sg) < free + 5)))
+                .map((ob) => ob.f!.id),
+            ],
+          },
           text: `${cap(what)}${room ? ` i ${room.name}` : ''}: bara ${cm(free)} fritt ${grp === 'sang' ? 'vid sidan' : 'framför'}. ${
             grp === 'kok' ? 'Tumregel 1,2 m mellan bänkar, minst 1 m.' : grp === 'sang' ? 'Tumregel minst 60 cm vid sängens långsida.' : grp === 'bad' ? 'Tumregel minst 70 cm fritt framför.' : 'Tumregel minst 70 cm för att stå och öppna luckor.'
           }`,
@@ -765,8 +795,8 @@ function runCheck(house: House): PlanIssue[] {
       const T = `${spiral ? 'Spiraltrappan' : 'Trappan'}${onFloor(floor)}`;
       const t_ = T.charAt(0).toLowerCase() + T.slice(1);
       const at = g.path[Math.floor(g.path.length / 2)];
-      const note = (level: 'warn' | 'info', text: string, p: Point = at, fid = floor.id, width?: number) =>
-        add_({ cat: 'trappa', level, floorId: fid, at: p, text, width });
+      const note = (level: 'warn' | 'info', text: string, p: Point = at, fid = floor.id, width?: number, fix?: PlanFix) =>
+        add_({ cat: 'trappa', level, floorId: fid, at: p, text, width, fix });
       // Steghöjd och stegdjup
       const [lo, hi] = STAIR_RULES.stepRule;
       if (g.rise > STAIR_RULES.maxRise + 0.5)
@@ -800,6 +830,7 @@ function runCheck(house: House): PlanIssue[] {
         const segs = [...fc.faces, ...fc.obst.filter((o) => o.poly !== own).flatMap((o) => polySegs(o.poly))];
         let best = Infinity;
         let what = '';
+        const furn: string[] = [];
         for (const off of half ? [-half, 0, half] : [0]) {
           const o = add(p0, mul(n, off));
           for (const sg of segs) {
@@ -808,34 +839,41 @@ function runCheck(house: House): PlanIssue[] {
           }
           for (const ob of fc.obst) {
             if (ob.poly === own) continue;
-            if (polySegs(ob.poly).some((sg) => rayHit(o, d, sg) <= best + 1)) what = ob.name;
+            if (polySegs(ob.poly).some((sg) => rayHit(o, d, sg) <= best + 1)) {
+              what = ob.name;
+              if (ob.f && !furn.includes(ob.f.id)) furn.push(ob.f.id);
+            }
           }
         }
+        let doorId = '';
         const doorAt = (() => {
           for (const gp of fc.gaps.filter((x) => x.o.kind === 'dorr')) {
             const sec = doorSector(gp);
             for (let t = 100; t <= 800; t += 100) {
               const p = add(p0, mul(d, t));
-              if (inSector(p, sec)) return p;
+              if (inSector(p, sec)) {
+                doorId = gp.o.id;
+                return p;
+              }
             }
           }
           return null;
         })();
-        return { best, what, doorAt };
+        return { best, what, doorAt, doorId, furn };
       };
       const d0 = normalize(sub(g.path[0], g.path[1]));
       const lo0 = free(c, g.path[0], d0, g.outline);
       if (lo0.best < 800)
-        note('warn', `Framför nedersta steget i ${t_} är det bara ${cm(lo0.best)} till ${lo0.what && lo0.best < Infinity ? lo0.what : 'väggen'}. Det behövs minst ca 80 cm fritt, gärna en trappbredd.`, add(g.path[0], mul(d0, Math.min(lo0.best, 800) / 2)), floor.id, lo0.best);
-      if (lo0.doorAt) note('warn', `En dörr slår upp framför nedersta steget i ${t_}.`, lo0.doorAt);
+        note('warn', `Framför nedersta steget i ${t_} är det bara ${cm(lo0.best)} till ${lo0.what && lo0.best < Infinity ? lo0.what : 'väggen'}. Det behövs minst ca 80 cm fritt, gärna en trappbredd.`, add(g.path[0], mul(d0, Math.min(lo0.best, 800) / 2)), floor.id, lo0.best, lo0.furn.length ? { floorId: floor.id, furn: lo0.furn } : undefined);
+      if (lo0.doorAt) note('warn', `En dörr slår upp framför nedersta steget i ${t_}.`, lo0.doorAt, floor.id, undefined, { floorId: floor.id, door: [lo0.doorId] });
       if (ca) {
         const last = g.path.length - 1;
         const d1 = normalize(sub(g.path[last], g.path[last - 1]));
         const up = free(ca, g.path[last], d1, g.outline);
         const UP = `Där ${t_} kommer upp på ${above!.name.toLowerCase()}`;
         if (up.best < 800)
-          note('warn', `${UP} är det bara ${cm(up.best)} till ${up.what || 'väggen'}. Det behövs minst ca 80 cm fritt.`, add(g.path[last], mul(d1, Math.min(up.best, 800) / 2)), above!.id, up.best);
-        if (up.doorAt) note('warn', `${UP} slår en dörr upp precis vid översta steget – risk att ramla.`, up.doorAt, above!.id);
+          note('warn', `${UP} är det bara ${cm(up.best)} till ${up.what || 'väggen'}. Det behövs minst ca 80 cm fritt.`, add(g.path[last], mul(d1, Math.min(up.best, 800) / 2)), above!.id, up.best, up.furn.length ? { floorId: above!.id, furn: up.furn } : undefined);
+        if (up.doorAt) note('warn', `${UP} slår en dörr upp precis vid översta steget – risk att ramla.`, up.doorAt, above!.id, undefined, { floorId: above!.id, door: [up.doorId] });
         // (Väggar ovanför trappan får automatiskt en öppning, se stairpass.ts – takhöjden blir alltid minst 2,1 m)
       }
     }
