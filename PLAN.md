@@ -517,7 +517,7 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
   - Kvar att leva på per månad, med grön eller röd text.
   - Skuldkvoten (alla lån delat med årsinkomsten före skatt), med varning över 5,5.
   - Största lån som kalkylen klarar, största lån med skuldkvot 5,5, och bolånet som behövs.
-- Inte med: CSN och underhållsbidrag som egna rader (läggs in under andra lån), olika schabloner per bank, och utskrift av kalkylen i Skriv ut / PDF.
+- Inte med: CSN och underhållsbidrag som egna rader (läggs in under andra lån), olika schabloner per bank, (utskriften i Skriv ut / PDF lades till samma dag: en egen del under budgeten när lönerna är ifyllda).
 
 ### Trappor i kontrollen av planlösningen (2026-12-15)
 - Ny grupp **Trappor** i Kontroll av planlösningen (`src/model/plancheck.ts`).

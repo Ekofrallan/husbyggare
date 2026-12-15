@@ -5,9 +5,35 @@ import { CHECK_PHASES, checklistFor, type Warning } from './checks';
 import { kr, krRound, type CostSummary } from './prices';
 import { fmtDate, weekDate, type Phase } from './schedule';
 import type { Budget } from './budget';
+import { kalp, KALP_DEFAULTS } from './kalp';
+
+/** Bankens kalkyl "kvar att leva på" för utskriften (bara om lönerna är ifyllda) */
+function kalpHtml(b: Budget, house: House): string {
+  const s = house.budget?.kalp;
+  if (!s) return '';
+  const k = kalp(b, s);
+  if (!k.gross.some((g) => g > 0) && !k.netOwn.some(Boolean)) return '';
+  const D = KALP_DEFAULTS;
+  const p = (n: number) => String(n).replace('.', ',');
+  const hh = [`${k.adults} vuxn${k.adults > 1 ? 'a' : ''}`, k.children ? `${k.children} barn` : '', `${k.cars} bil${k.cars === 1 ? '' : 'ar'}`].filter(Boolean).join(', ');
+  const max = Math.min(k.maxKalp, k.maxDti);
+  return `<h3>Räcker pengarna? Bankens kalkyl</h3>
+<p>Hushåll: ${hh}. Lön före skatt: ${k.gross.map((g) => kr(g)).join(' + ')} per månad. Kalkylränta ${p(k.stress)} %, kommunalskatt ${p(k.tax)} %.</p>
+<table><tr><th>Per månad</th><th class="n">Belopp</th></tr>
+<tr><td>Inkomster efter skatt${k.netOwn.some(Boolean) ? '' : ' <small>(uppskattad skatt 2026)</small>'}</td><td class="n">${kr(k.income - k.benefit)}</td></tr>
+${k.benefit ? `<tr><td>Barnbidrag</td><td class="n">${kr(k.benefit)}</td></tr>` : ''}
+<tr><td>Levnadskostnader${k.livingOwn ? '' : ' <small>(schablon)</small>'}</td><td class="n">−${kr(k.living)}</td></tr>
+<tr><td>Ränta med ${p(k.stress)} %, efter ränteavdrag</td><td class="n">−${kr(k.interest - k.deduction)}</td></tr>
+<tr><td>Amortering</td><td class="n">−${kr(k.amort)}</td></tr>
+<tr><td>Drift av huset <small>(utan hushållsel och vatten)</small></td><td class="n">−${kr(k.drift)}</td></tr>
+${k.other ? `<tr><td>Andra lån</td><td class="n">−${kr(k.other)}</td></tr>` : ''}
+<tr class="tot"><td>Kvar att leva på</td><td class="n${k.left < 0 ? ' warn' : ''}">${kr(k.left)}</td></tr></table>
+<p>Skuldkvot ${k.dti ? k.dti.toFixed(1).replace('.', ',') + ' gånger' : '–'}${k.dti > D.maxDti ? ` <span class="warn">(över ${p(D.maxDti)})</span>` : ''} · största lån som kalkylen klarar ${krRound(k.maxKalp)}${k.gross.some((g) => g > 0) ? ` · med skuldkvot ${p(D.maxDti)}: ${krRound(k.maxDti)}` : ''} · bolånet som behövs <span class="${k.loan > max ? 'warn' : ''}">${krRound(k.loan)}</span></p>
+<p class="note">${k.left >= 0 ? 'Kalkylen går ihop även med högre ränta.' : '<span class="warn">Kalkylen går inte ihop med kalkylräntan.</span>'} Uppskattning – varje bank har egna schabloner och egen kalkylränta (ofta 6–8 %).</p>`;
+}
 
 /** Budget och månadskostnad för utskriften */
-function budgetHtml(b: Budget): string {
+function budgetHtml(b: Budget, house: House): string {
   const pct = (n: number) => n.toFixed(1).replace('.', ',') + ' %';
   return `<h2>Budget och månadskostnad</h2>
 <table><tr><th>Engångskostnad</th><th class="n">Belopp</th></tr>
@@ -20,7 +46,8 @@ ${b.items.filter((i) => !i.off).map((i) => `<tr><td>${esc(i.label)}</td><td clas
 <tr><td>Amortering</td><td class="n">${kr(b.amort)}</td></tr>
 ${b.run.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${kr(r.year / 12)}</td></tr>`).join('')}
 <tr class="tot"><td>Totalt per månad (utan amortering ${kr(b.monthNoAmort)})</td><td class="n">${kr(b.month)}</td></tr></table>
-<p class="note">Förslagen är ungefärliga belopp för 2026. Regler från 1 april 2026: högst 90 % bolån, amortering 2 % över 70 % belåning och 1 % över 50 %.</p>`;
+<p class="note">Förslagen är ungefärliga belopp för 2026. Regler från 1 april 2026: högst 90 % bolån, amortering 2 % över 70 % belåning och 1 % över 50 %.</p>
+${kalpHtml(b, house)}`;
 }
 
 const csvCell = (v: string | number) => {
@@ -86,7 +113,7 @@ ${cost.bySection.map((s) => `<tr><td>${esc(s.title)}</td><td class="n">${kr(s.ma
 <tr class="tot"><td>Totalt</td><td class="n">${kr(cost.mat)}</td><td class="n">${kr(cost.arb)}</td><td class="n">${kr(cost.total)}</td></tr></table>
 <p><b>Troligt spann (± ${cost.margin} %): ${krRound(cost.low)} – ${krRound(cost.high)}</b>${noLabor ? ' · arbetskostnad ej medräknad (egen insats)' : ''}${cost.unknown ? ` · ${cost.unknown} rader saknar pris` : ''}</p>
 
-${bud ? budgetHtml(bud) : ''}
+${bud ? budgetHtml(bud, house) : ''}
 <h2>Byggordning och tidslinje</h2>
 <table>${phases
     .map(
