@@ -6,6 +6,7 @@ import { kr, krRound } from '../result/prices';
 import type { BudgetSettings, House } from '../model/types';
 import { useStore } from '../store';
 import { NumberField } from './fields';
+import { KalpSection } from './KalpSection';
 
 const setBudget = (fn: (b: BudgetSettings) => BudgetSettings) =>
   useStore.getState().applyHouse((h) => ({ ...h, budget: clean(fn({ ...h.budget })) }));
@@ -252,8 +253,9 @@ export function BudgetTab({ b, house }: { b: Budget; house: House }) {
         Driften blir ca {kr(yearRun)} per år. Elpriset ska vara med nätavgift, energiskatt och moms. Energin kommer från husets
         energiberäkning (ventilation, uppvärmning och klimatort under fliken Bygg). Regler för bolån och skatter gäller från 1 april 2026:
         högst 90 % lån, amortering 2 % över 70 % belåning och 1 % över 50 %. Lagfart 1,5 % och pantbrev 2 %. Banken gör sin egen
-        kalkyl med högre ränta.
+        kalkyl med högre ränta, se nedan.
       </p>
+      <KalpSection b={b} house={house} />
     </div>
   );
 }

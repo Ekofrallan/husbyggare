@@ -506,3 +506,15 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - **Situationsplan:** den befintliga markens höjdkurvor var 0,5 m (1 m om tomten lutar mer än 8 m), markhöjder i tomtens hörn och golvets höjd i huset.
 - Höjderna på ritningarna anges i meter över havet när golvhöjden är ifylld (`levelLabel` i `src/drawing/ground.ts`).
 - **Förenkling:** marken räknas i ett tvärsnitt längs lutningen. Den plana ytan och slänterna går rakt tvärs över, och mängderna räknas med den plana ytans bredd.
+
+### Bankens kalkyl: kvar att leva på (2026-12-15)
+- Ny del längst ner i fliken **Budget och månadskostnad** (`src/ui/KalpSection.tsx`, räknas i `src/result/kalp.ts`, val i `house.budget.kalp`).
+- **Hushållet:** 1–2 vuxna, 0–5 barn och 0–3 bilar.
+- **Inkomster:** lön före skatt per vuxen. Nettolönen uppskattas med 2026 års regler: grundavdrag, jobbskatteavdrag (högst 53 147 kr), statlig skatt över skiktgränsen 643 000 kr, begravningsavgift och public service-avgift. Kommunalskatten är 32,38 % som förslag. Den egna nettolönen från lönebeskedet kan skrivas in i stället. Barnbidraget räknas med (1 250 kr per barn och flerbarnstillägg).
+- **Levnadskostnader:** schablon som går att ändra: 10 000 kr för första vuxna, 7 500 kr för andra, 3 800 kr per barn och 3 500 kr per bil. Den bygger ungefär på Konsumentverket och bankernas schabloner.
+- **Boendet med kalkylränta** (förslag 7 %): ränta efter ränteavdrag, amortering enligt kravet, och driften utan hushållsel och vatten (de ingår i levnadskostnaderna). Därtill andra lån.
+- **Resultat:**
+  - Kvar att leva på per månad, med grön eller röd text.
+  - Skuldkvoten (alla lån delat med årsinkomsten före skatt), med varning över 5,5.
+  - Största lån som kalkylen klarar, största lån med skuldkvot 5,5, och bolånet som behövs.
+- Inte med: CSN och underhållsbidrag som egna rader (läggs in under andra lån), olika schabloner per bank, och utskrift av kalkylen i Skriv ut / PDF.

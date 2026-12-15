@@ -1437,3 +1437,9 @@ button.tool.active {
   .cmp-table td, .cmp-table th { overflow-wrap: anywhere; padding-left: 3px; padding-right: 3px; }
   table.cmp-table th.num, table.cmp-table td.num { width: 24%; white-space: normal; }
 }
+
+/* Bankens kalkyl i budgetfliken */
+.kalp { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 4px; }
+.kalp .result-options .field { width: 150px; }
+.kalp table.kalp-income { max-width: 420px; }
+.kalp td.num input.price { text-align: right; }

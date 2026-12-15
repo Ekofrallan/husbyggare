@@ -426,6 +426,28 @@ export interface BudgetSettings {
   householdKwh?: number;
   /** Egna driftkostnader per år (post-id → kr) */
   run?: Record<string, number>;
+  /** Bankens kalkyl: hushållet, inkomster och andra lån */
+  kalp?: KalpSettings;
+}
+
+/** Bankens kvar att leva på-kalkyl */
+export interface KalpSettings {
+  adults?: number;
+  children?: number;
+  cars?: number;
+  /** Lön före skatt per månad, per vuxen (kr) */
+  gross?: number[];
+  /** Egen nettolön per månad, per vuxen (kr) – annars uppskattas den */
+  net?: (number | null)[];
+  /** Kommunalskatt i procent */
+  tax?: number;
+  /** Andra lån: skuld (kr) och kostnad per månad (kr) */
+  otherDebt?: number;
+  otherMonth?: number;
+  /** Kalkylränta i procent */
+  stress?: number;
+  /** Egna levnadskostnader per månad (kr) i stället för schablonen */
+  living?: number;
 }
 
 /** En egen rad i kostnadskalkylen: ett fast belopp i kronor inkl. moms */
