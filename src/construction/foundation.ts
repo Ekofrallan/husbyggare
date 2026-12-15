@@ -4,6 +4,7 @@ import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { foundationInfo, foundationPoly, foundationSize, plintPoints } from '../model/foundations';
 import type { BasementSettings, House, Point } from '../model/types';
+import { earthworks, SLANT, terrain } from '../model/terrain';
 import { COLORS, r1, sv, type CPart, type LayerResult, type QtyLine } from './types';
 
 /** Förskjut en moturs polygon utåt (positivt d) eller inåt (negativt d) */
@@ -147,6 +148,7 @@ export function buildFoundation(house: House): LayerResult {
     buildBasement(res, house, contours, A, P, base, floorHeight(lowest));
   }
   if (own.length) buildOwnFoundations(res, own, base);
+  addEarthworks(res, house, lowest.level < 0);
   const uncovered = carports.filter((r) => !own.some((f) => pointInPolygon(r.label, foundationPoly(f))));
   if (uncovered.length)
     res.notes.push({
@@ -154,6 +156,51 @@ export function buildFoundation(house: House): LayerResult {
       text: `${uncovered.map((r) => r.name).join(', ')} har ingen grund. Lägg ut en med Grund-verktyget – oisolerad betongplatta eller plintar under stolparna.`,
     });
   return res;
+}
+
+/**
+ * Lutande tomt: schakt uppför och fyllning nedför för den plana ytan runt huset, slänter ut mot den
+ * befintliga marken, och vad det betyder för grunden.
+ */
+function addEarthworks(res: LayerResult, house: House, cellar: boolean) {
+  const T = terrain(house);
+  if (!T) return;
+  const E = earthworks(T);
+  const G = 'Mark och schakt';
+  const q = (item: string, unit: QtyLine['unit'], qty: number, note?: string) => res.qty.push({ layer: 'grund', group: G, item, unit, qty: r1(qty), note });
+  const m = (mm: number) => sv(mm / 1000);
+  const reuse = Math.min(E.cut, E.fill * 1.1);
+  if (E.cut > 0.5) q('Schakt av befintlig mark för den plana ytan och slänterna', 'm³', E.cut, `Upp till ${m(E.maxCut)} m djupt vid kanten uppför`);
+  if (E.fill > 0.5) {
+    q('Fyllning med egna schaktmassor, packas i lager', 'm³', reuse / 1.1, 'Den bortgrävda jorden används där det går');
+    if (E.fill * 1.1 > reuse + 0.5) q('Inköpt fyllnadsmaterial (krossmaterial), packat i lager', 'm³', E.fill * 1.1 - reuse, `Upp till ${m(E.maxFill)} m fyllning vid kanten nedför`);
+  }
+  if (E.cut - reuse > 0.5) q('Bortforsling av schaktmassor (lutande tomt)', 'm³', (E.cut - reuse) * 1.2, 'Massorna sväller ca 20 % när de grävs upp');
+  if (E.slopeArea > 1) q('Slänter 1:2: matjord och gräsådd', 'm²', E.slopeArea);
+  res.steps.unshift(
+    T.suterrang
+      ? 'Marken formas för suterrängen: schakt in i backen för källaren, och marken på dalsidan planas ut i höjd med källarens golv.'
+      : `Den plana ytan för huset görs i ordning: schakt uppför (upp till ${m(E.maxCut)} m) och packad fyllning nedför (upp till ${m(E.maxFill)} m), med slänter 1:2 ut mot den befintliga marken.`,
+  );
+  const slantM = (d: number) => sv(d / 1000);
+  if (E.maxFill > 500 && !cellar)
+    res.notes.push({
+      level: 'warn',
+      text: `På dalsidan står plattan på upp till ${m(E.maxFill)} m fyllning. Fyllningen ska vara krossmaterial som packas i lager om 30 cm, och konstruktören bedömer om grunden behöver nå ner till fast mark (t.ex. en djupare kantbalk eller plintar).`,
+    });
+  if (Math.max(E.slantUp, E.slantDown) > 4000)
+    res.notes.push({
+      level: 'info',
+      text: `Slänterna blir långa (${slantM(E.slantUp)} m uppför och ${slantM(E.slantDown)} m nedför med lutning 1:${1 / SLANT}). En stödmur tar mindre plats men kostar mer.`,
+    });
+  if (!T.suterrang && T.k >= 0.08 && !cellar)
+    res.notes.push({ level: 'info', text: `Tomten lutar ${sv(T.k * 100)} %. Ett suterränghus, med en våning in i backen, kan ge mindre schakt och fyllning än en plan yta.` });
+  if (T.suterrang)
+    res.notes.push({
+      level: 'info',
+      text: 'Suterräng: källarväggen mot dalsidan står ovan mark och byggs som en vanlig yttervägg med fönster och dörr ut. Fuktskydd, isolering och dränering behövs där marken ligger an mot väggen, alltså uppför och längs gavlarna.',
+    });
+  res.notes.push({ level: 'info', text: 'Marken ska luta bort från huset (ca 1:20 de första 3 metrarna), också uppför, så att vatten inte rinner mot grunden. Lägg ett avskärande dike eller dränering vid släntens fot uppför.' });
 }
 
 /** Grunder som användaren lagt ut själv */
@@ -240,7 +287,10 @@ function buildBasement(res: LayerResult, house: House, contours: Point[][], A: n
   const T = BASEMENT_WALL_T[set.wall];
   const ins = set.insulation;
   const wallTop = base + h + 300;
-  const MARK = 0;
+  // Markens medelhöjd runt källaren (lägre än 0 på dalsidan vid lutande mark och suterräng)
+  const land = terrain(house);
+  const ring0 = contours.flatMap((c) => offsetPolygon(c, 1000));
+  const MARK = land && ring0.length ? ring0.reduce((s, p) => s + land.at(p), 0) / ring0.length : 0;
   const sulaTop = base - 100;
   const sulaBot = base - 400;
   const depth = (MARK - sulaBot) / 1000; // m, schaktdjup till grundsulans underkant

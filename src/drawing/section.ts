@@ -12,6 +12,7 @@ import { roofModel } from '../model/roof';
 import { ceilingAt, wallInfills } from '../model/ceiling';
 import { JOIST } from '../model/defaults';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { clipOutside, groundProfile, levelLabel } from './ground';
 import { withStairOpenings } from '../model/stairpass';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
 import { isShaped, shapeSpan } from '../model/windowstyle';
@@ -92,13 +93,15 @@ function cutIntervals(pts: Point[], S: SectionLine): [number, number][] {
   return out;
 }
 
-const fmtLevel = (mm: number) => (Math.abs(mm) < 1 ? '±0,00' : `${mm < 0 ? '−' : '+'}${(Math.abs(mm) / 1000).toFixed(2).replace('.', ',')}`);
 
 export function buildSection(house: House, S: SectionLine, scale: number): Drawing {
   const P = (n: number) => n * scale;
   const prims: Prim[] = [];
   const cutFills: Prim[] = [];
   const elev = floorElevations(house);
+  const fmtLevel = (mm: number) => levelLabel(house, mm);
+  // Där huset står på marken (snittet genom de lägsta våningarnas golv), för att marken inte ska ritas genom huset
+  const houseIv: [number, number][] = [];
   // Med automatiska öppningar (trappor och höga fönster som fortsätter från våningen under)
   const floors = sortedFloors(house)
     .filter((f) => f.walls.length > 0)
@@ -140,6 +143,7 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
     levels.push({ z: base, label: `${fmtLevel(base)} ${f.name}` });
     const foot = buildingFootprint(f);
     const slabs = foot.outer.flatMap((poly) => cutIntervals(poly, S));
+    if (base <= 0) houseIv.push(...slabs);
     for (const [x0, x1] of slabs) {
       minX = Math.min(minX, x0);
       maxX = Math.max(maxX, x1);
@@ -335,10 +339,18 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
   }
 
   prims.push(...cutFills, ...texts);
-  // Mark
-  prims.push({ t: 'line', a: { x: minX - P(12), y: 0 }, b: { x: maxX + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
+  // Mark: följer lutningen utanför huset; den befintliga marken streckad
+  const prof = groundProfile(house, S.at, S.right, minX - Math.max(P(12), 4000), maxX + Math.max(P(12), 4000), houseIv);
+  if (prof) {
+    for (const part of clipOutside(prof.line, houseIv)) prims.push({ t: 'poly', pts: part, closed: false, stroke: '#000', width: LW.wall, layer: 'MARK' });
+    if (prof.natural) {
+      prims.push({ t: 'poly', pts: prof.natural, closed: false, stroke: '#000', width: LW.thin, dash: true, layer: 'MARK' });
+      const lb = prof.label;
+      if (lb) prims.push({ t: 'text', p: { x: lb.p.x, y: lb.p.y + (lb.below ? P(3) : -P(1)) }, text: 'befintlig mark', size: 2, anchor: 'middle', layer: 'MARK' });
+    }
+  } else prims.push({ t: 'line', a: { x: minX - P(12), y: 0 }, b: { x: maxX + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
   // Höjdmarkeringar till höger
-  const lx = maxX + P(14);
+  const lx = prof ? Math.max(maxX + P(14), prof.line[prof.line.length - 1].x + P(3)) : maxX + P(14);
   const seen = new Set<number>();
   for (const l of levels) {
     const k = Math.round(l.z / 10);

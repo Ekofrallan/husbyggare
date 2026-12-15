@@ -36,7 +36,7 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [x] **Jämför två varianter:** klart 2026-12-14 (se PLAN.md). Kvar som idé: jämföra fler än två varianter samtidigt, och soltimmar i jämförelsen.
 - [x] **Kontroll av planlösningen:** klart 2026-12-14 (se PLAN.md). Kvar som idé: knapp som flyttar en möbel eller dörr så att anmärkningen försvinner, och kontroll av trappornas mått i samma lista.
 - [x] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum. Klart 2026-12-12. Grannhus och skog utanför tomten skymmer inte ännu (kan komma med tomten).
-- [ ] **Höjder på tomten:** grund och ritningar följer marklutningen (idag syns den bara i 3D), suterränghus, och hur mycket jord som ska grävas bort eller fyllas på.
+- [x] **Höjder på tomten:** klart 2026-12-15 (se PLAN.md). Kvar som idé: mark som lutar åt två håll eller ritas med egna höjdpunkter, stödmurar, och slänter runt husets gavlar (idag räknas marken i ett tvärsnitt).
 
 ## Bättre grafik – plan i steg (2026-12-10)
 Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ Snygg och ⚡ Snabb bild och i 📷 Fotobild.

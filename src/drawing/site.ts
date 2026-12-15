@@ -8,6 +8,8 @@ import { roofModel } from '../model/roof';
 import type { House, Point } from '../model/types';
 import { furniturePrims } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { levelLabel } from './ground';
+import { terrain } from '../model/terrain';
 
 export function buildSitePlan(house: House, scale: number): Drawing | null {
   const info = plotCheck(house);
@@ -70,11 +72,74 @@ export function buildSitePlan(house: House, scale: number): Drawing | null {
       prims.push({ t: 'text', p: { x: m.x + off.x, y: m.y + off.y }, text: (s.d / 1000).toFixed(1).replace('.', ','), size: 2.6, bold: true, anchor: 'middle', rotate: ang, color: col, layer: 'MATT' });
     }
 
+  // Höjder: den befintliga markens höjdkurvor över tomten, höjden i tomtens hörn och golvets höjd
+  const T = terrain(house);
+  if (T) {
+    const v = { x: -T.u.y, y: T.u.x };
+    const ts = info.pts.map((p) => p.x * T.u.x + p.y * T.u.y);
+    const zs = ts.map((t) => T.naturalAt(t));
+    const [zMin, zMax] = [Math.min(...zs), Math.max(...zs)];
+    const step = zMax - zMin > 8000 ? 1000 : 500;
+    for (let z = Math.ceil(zMin / step) * step; z <= zMax; z += step) {
+      // Var längs lutningen den befintliga marken har höjden z (marken sjunker längs u)
+      let lo = Math.min(...ts) - 1000, hi = Math.max(...ts) + 1000;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if (T.naturalAt(mid) > z) lo = mid;
+        else hi = mid;
+      }
+      const t = (lo + hi) / 2;
+      const o = { x: T.u.x * t, y: T.u.y * t };
+      for (const [a, b] of lineInPolygon(o, v, info.pts)) {
+        // Kurvorna under huset och uppfarterna, texterna ovanpå
+        prims.unshift({ t: 'line', a, b, width: LW.hair, color: '#7a6a4f', dash: true, layer: 'MARK' });
+        const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const p = { x: a.x + ((b.x - a.x) / L) * 7 * scale, y: a.y + ((b.y - a.y) / L) * 7 * scale };
+        let ang = (Math.atan2(v.y, v.x) * 180) / Math.PI;
+        if (ang > 90) ang -= 180;
+        if (ang < -90) ang += 180;
+        prims.push({ t: 'text', p: { x: p.x - T.u.x * 0.7 * scale, y: p.y - T.u.y * 0.7 * scale }, text: levelLabel(house, z), size: 1.8, anchor: 'middle', rotate: ang, color: '#7a6a4f', layer: 'MARK' });
+      }
+    }
+    // Befintlig mark i tomtens hörn
+    info.pts.forEach((p, i) => {
+      const c = { x: p.x, y: p.y };
+      const out = { x: c.x - (info.pts.reduce((s, q) => s + q.x, 0) / info.pts.length), y: c.y - (info.pts.reduce((s, q) => s + q.y, 0) / info.pts.length) };
+      const l = Math.hypot(out.x, out.y) || 1;
+      prims.push({ t: 'text', p: { x: c.x + (out.x / l) * 3 * scale, y: c.y + (out.y / l) * 3 * scale + 0.7 * scale }, text: levelLabel(house, zs[i]), size: 2, anchor: 'middle', color: '#7a6a4f', layer: 'MARK' });
+    });
+    // Golvets höjd mitt i huset
+    const all = fp.outer.flat();
+    if (all.length) {
+      const c = { x: all.reduce((s, p) => s + p.x, 0) / all.length, y: all.reduce((s, p) => s + p.y, 0) / all.length };
+      prims.push({ t: 'text', p: { x: c.x, y: c.y + 1 * scale }, text: `Golv ${levelLabel(house, 0)}`, size: 2.6, bold: true, anchor: 'middle', layer: 'TEXT' });
+    }
+  }
+
   if (house.plot?.name) {
     const c = labelSpot(info.pts, fp.outer);
     prims.push({ t: 'text', p: c, text: house.plot.name, size: 3.2, bold: true, anchor: 'middle', layer: 'TEXT' });
   }
   return { prims, bbox: bboxOf(prims, scale) };
+}
+
+/** Delarna av den oändliga linjen o + v·s som ligger inne i polygonen */
+function lineInPolygon(o: Point, v: Point, poly: Point[]): [Point, Point][] {
+  const ss: number[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const e = { x: b.x - a.x, y: b.y - a.y };
+    const den = v.x * e.y - v.y * e.x;
+    if (Math.abs(den) < 1e-9) continue;
+    const w = { x: a.x - o.x, y: a.y - o.y };
+    const s = (w.x * e.y - w.y * e.x) / den;
+    const r = (w.x * v.y - w.y * v.x) / den;
+    if (r >= 0 && r < 1) ss.push(s);
+  }
+  ss.sort((p, q) => p - q);
+  const out: [Point, Point][] = [];
+  for (let i = 0; i + 1 < ss.length; i += 2) out.push([{ x: o.x + v.x * ss[i], y: o.y + v.y * ss[i] }, { x: o.x + v.x * ss[i + 1], y: o.y + v.y * ss[i + 1] }]);
+  return out;
 }
 
 function circle(c: Point, r: number): Point[] {

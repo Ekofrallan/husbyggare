@@ -67,6 +67,9 @@ const RULES: Rule[] = [
   // Källare
   [/^Spont/i, 900, 600, 'm²'],
   [/^Bortforsling av schaktmassor/i, 250, 100, 'm³'],
+  [/^Fyllning med egna schaktmassor/i, 0, 120, 'm³'],
+  [/^Inköpt fyllnadsmaterial/i, 300, 150, 'm³'],
+  [/^Slänter 1:2: matjord/i, 60, 40, 'm²'],
   [/^Återfyllning/i, 350, 200, 'm³'],
   [/^Källarväggselement/i, 1400, 400, 'm²'],
   [/^Kranhyra/i, 0, 18000],

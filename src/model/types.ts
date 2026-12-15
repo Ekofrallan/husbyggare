@@ -198,6 +198,18 @@ export interface EnergySettings {
 }
 
 /** Källarens byggteknik */
+/** Den befintliga markens lutning och hur huset placeras i den */
+export interface SlopeSettings {
+  pct: number;
+  dir: number;
+  /** plan = huset står på en plan yta (schakt uppför, fyllning nedför); suterrang = källaren är öppen mot dalsidan */
+  mode?: 'plan' | 'suterrang';
+  /** Hur mycket högre (mm) den plana ytan ligger än den befintliga marken mitt under huset. 0 = lika mycket schakt som fyllning. */
+  lift?: number;
+  /** Entréplanets golv i meter över havet (från nybyggnadskartan), för höjderna på ritningarna */
+  ffh?: number;
+}
+
 export interface BasementSettings {
   /** Källarväggarna: platsgjuten betong, prefabricerade betongelement eller lättklinkerblock */
   wall?: 'gjuten' | 'element' | 'leca';
@@ -458,7 +470,7 @@ export interface House {
   /** Var norr är: grader medurs från uppåt i planen (0 eller saknas = uppåt är norr) */
   north?: number;
   /** Markens lutning runt huset: procent och åt vilket håll det sluttar ner (grader medurs från uppåt i planen) */
-  slope?: { pct: number; dir: number };
+  slope?: SlopeSettings;
   /** Tomten: tomtgränsen och detaljplanens krav */
   plot?: Plot;
   /** Uteplatsen, vald i Sol och skugga (punkt i planen) */

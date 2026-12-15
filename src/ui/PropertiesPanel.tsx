@@ -41,7 +41,7 @@ import { compassName, northDeg, planBearing } from '../model/north';
 import { PlotSection } from './PlotSection';
 import { PlanCheckSection } from './PlanCheckSection';
 import { SunDialog } from './SunDialog';
-import { SLOPE_DIRS } from '../model/terrain';
+import { SlopeSection } from './SlopeSection';
 import { FurnitureCatalog } from './FurnitureCatalog';
 import { BuildPanel } from './BuildPanel';
 import { RoofSection } from './RoofSection';
@@ -1279,43 +1279,7 @@ function HouseTab() {
         ☀ Sol och skugga …
       </button>
       {sunOpen && <SunDialog onClose={() => setSunOpen(false)} />}
-      <label className="field">
-        <span>Markens lutning (syns i 3D)</span>
-        <span className="north-row">
-          <input
-            type="range"
-            min={0}
-            max={20}
-            step={1}
-            value={house.slope?.pct ?? 0}
-            onChange={(e) => {
-              const pct = Number(e.target.value);
-              applyHouse((h) => ({ ...h, slope: pct ? { pct, dir: h.slope?.dir ?? 180 } : undefined }));
-            }}
-          />
-          <b>{house.slope?.pct ?? 0} %</b>
-          <span className="muted">{house.slope ? `${house.slope.pct * 10} cm på 10 m` : 'plan mark'}</span>
-        </span>
-      </label>
-      {house.slope && (
-        <label className="field">
-          <span>Marken sluttar ner</span>
-          <select
-            value={house.slope.dir}
-            onChange={(e) => {
-              const dir = Number(e.target.value);
-              applyHouse((h) => ({ ...h, slope: h.slope && { ...h.slope, dir } }));
-            }}
-          >
-            {SLOPE_DIRS.map((d) => (
-              <option key={d.deg} value={d.deg}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-          <span className="muted">Huset och uppfarten står på en plan yta. Grunden och ritningarna räknar med plan mark.</span>
-        </label>
-      )}
+      <SlopeSection />
       <dl className="facts">
         <dt>Golvarea, hela huset</dt>
         <dd>{formatArea(houseTotal)}</dd>

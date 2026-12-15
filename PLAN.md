@@ -487,3 +487,22 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - Tabell med A, B och skillnaden (grönt = bättre för A, rött = sämre, svart = bara annorlunda; "samma" när talen är lika avrundade): boyta, byggnadsarea, våningar, rum, sovrum, badrum/wc, fönster, dörrar, kalkyl, kr/m², hela budgeten, lån, månadskostnad med och utan amortering, byggtid, köpt energi, primärenergital, anmärkningar på planlösningen och varningar.
 - Kostnad per del av bygget där varianterna skiljer, rum som är nya, borttagna eller har ändrad storlek (paras på våning och namn), och planerna bredvid varandra i samma skala med de ändrade rummen markerade i gult.
 - Budgeten räknas med varje variants egna val för tomt, lån och avgifter. Ventilationslagret lämnar nu även primärenergitalet (`energy.ep`, `energy.epLimit`).
+
+### Höjder på tomten (2026-12-15)
+- **Markmodellen** (`src/model/terrain.ts`) är omgjord: den befintliga marken är ett plan med vald lutning genom husets mitt (planar ut 40–60 m bort). Huset och uppfarterna står på en plan yta (2 m utanför), och slänter 1:2 går ut tills de möter den befintliga marken. `terrain()` ger ny mark (`at`, `profile`), befintlig mark (`natural`, `naturalAt`), var slänterna slutar och om huset är i suterräng.
+- **Val under Hus** (`src/ui/SlopeSection.tsx`, sparas i `house.slope`, typ `SlopeSettings`):
+  - Lutning 0–25 % och riktning.
+  - **Huset i backen:** plan yta eller suterräng.
+  - **Den plana ytan mot befintlig mark:** ±1,5 m; 0 = mitt i backen, alltså ungefär lika mycket schakt som fyllning.
+  - **Golvets höjd över havet:** valfritt.
+  - Panelen visar hur mycket som grävs bort, fylls på, köps in eller körs bort, och hur långa slänterna blir.
+- **Suterräng** (kräver en källare): marken ligger på källarens golvnivå vid källarens vägg nedför och i höjd med entréplanet uppför, och sluttar längs gavlarna. Mätt från källarens egen kontur.
+- **Grund** (`foundation.ts`):
+  - Ny grupp *Mark och schakt*: schakt för den plana ytan, fyllning med egna massor, inköpt krossmaterial, bortforsling och slänter med matjord och gräsådd (med priser).
+  - Varning när plattan står på mer än 0,5 m fyllning, och tips om långa slänter, suterräng på brant tomt, ytvatten uppför och dränering.
+  - Källarens schaktdjup räknas från markens medelhöjd runt källaren.
+- **Fasader:** marklinjen följer lutningen längs fasaden (4 m ut åt sidorna), den befintliga marken ritas streckad med texten "befintlig mark", och det som ligger under marken döljs. Källarväggar som syns i suterräng ritas som vanliga väggar med fönster och dörrar, och bara delen under marken streckas.
+- **Sektioner:** ny och befintlig mark utanför huset.
+- **Situationsplan:** den befintliga markens höjdkurvor var 0,5 m (1 m om tomten lutar mer än 8 m), markhöjder i tomtens hörn och golvets höjd i huset.
+- Höjderna på ritningarna anges i meter över havet när golvhöjden är ifylld (`levelLabel` i `src/drawing/ground.ts`).
+- **Förenkling:** marken räknas i ett tvärsnitt längs lutningen. Den plana ytan och slänterna går rakt tvärs över, och mängderna räknas med den plana ytans bredd.

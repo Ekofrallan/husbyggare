@@ -11,6 +11,8 @@ import { detectRooms } from '../model/rooms';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { roofModel, extendedWallTop } from '../model/roof';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
+import { groundProfile, levelLabel } from './ground';
+import { terrain } from '../model/terrain';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
@@ -33,7 +35,6 @@ export function sideLabel(house: House, side: Side) {
   return `Fasad mot ${compassName(planBearing(house, S.toViewer))}`;
 }
 
-const fmtLevel = (mm: number) => `${mm < 0 ? '−' : '+'}${(Math.abs(mm) / 1000).toFixed(2).replace('.', ',')}`;
 
 export function buildElevation(house: House, side: Side, scale: number): Drawing {
   const S = SIDES.find((s) => s.id === side)!;
@@ -41,6 +42,12 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
   const prims: Prim[] = [];
   const h = (p: Point) => dot(p, S.right);
   const elev = floorElevations(house);
+  const fmtLevel = (mm: number) => levelLabel(house, mm);
+  const land = terrain(house);
+  // Husets främre kant mot betraktaren (där marken längs fasaden räknas) och källarväggar som syns
+  let front = -Infinity;
+  const underOutlines: { x0: number; x1: number; base: number; top: number; buried: boolean }[] = [];
+  let lowest = 0;
 
   let minH = Infinity;
   let maxH = -Infinity;
@@ -57,7 +64,8 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
   const under = base < 0; // källare: under mark, ritas streckad
   const rooms = detectRooms(floor);
   const polys = wallPolygons(floor);
-  levels.push({ y: -base, label: `${base === 0 ? '±0,00' : fmtLevel(base)} ${floor.name}` });
+  levels.push({ y: -base, label: `${fmtLevel(base)} ${floor.name}` });
+  lowest = Math.min(lowest, base);
   for (const w of floor.walls) {
     if (w.kind !== 'yttervagg' && w.kind !== 'kallvagg') continue;
     const out = outwardNormal(w, rooms);
@@ -70,6 +78,7 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     minH = Math.min(minH, h0);
     maxH = Math.max(maxH, h1);
     maxWall = Math.max(maxWall, base + w.height);
+    front = Math.max(front, dot(f0, S.toViewer), dot(f1, S.toViewer));
     if (dot(out, S.toViewer) < 0.3 || h1 - h0 < 1) continue;
     const top = -(base + w.height + Math.max(floorAbove(house, floor) ? JOIST : 0, extendedWallTop(roofForWalls, floor.id, w.a, w.b, base + w.height)));
     const pts = [
@@ -78,7 +87,10 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       { x: h1, y: top },
       { x: h0, y: top },
     ];
-    if (under) {
+    // En källarvägg syns om marken framför den ligger lägre än väggens överkant (suterräng)
+    const buried = under && !(land && Math.min(land.at(f0), land.at(f1)) < base + w.height - 400);
+    if (under) underOutlines.push({ x0: h0, x1: h1, base, top: -top, buried });
+    if (buried) {
       wallRects.push({ t: 'poly', pts, closed: true, fill: '#f2f2f2', stroke: '#000', width: LW.thin, dash: true, layer: 'FASAD' });
       continue;
     }
@@ -212,10 +224,40 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     chimneyPrims.push(rect(x - r * 1.3, c.top, x + r * 1.3, c.top + (c.kind === 'stal' ? 120 : 60), '#cfd2d5'));
   }
   prims.push(...wallRects, ...roofPrims, ...chimneyPrims, ...openingPrims);
-  // Mark
-  prims.push({ t: 'line', a: { x: minH - P(12), y: 0 }, b: { x: maxH + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
+  // Mark: följer lutningen längs fasaden. Det som ligger under marken döljs, och källarens väggar ritas streckade.
+  const prof = Number.isFinite(front) ? groundProfile(house, mul(S.toViewer, front), S.right, minH - Math.max(P(12), 4000), maxH + Math.max(P(12), 4000), [[minH, maxH]]) : null;
+  if (prof) {
+    const yb = -lowest + 1500;
+    const L = prof.line;
+    prims.push({ t: 'poly', pts: [...L, { x: L[L.length - 1].x, y: yb }, { x: L[0].x, y: yb }], closed: true, fill: '#fff', layer: 'MARK', cad: false });
+    // Markens höjd längs fasaden i punkten x
+    const gAt = (x: number) => {
+      for (let i = 0; i + 1 < L.length; i++)
+        if (x >= L[i].x && x <= L[i + 1].x) return -(L[i].y + ((L[i + 1].y - L[i].y) * (x - L[i].x)) / Math.max(1e-6, L[i + 1].x - L[i].x));
+      return 0;
+    };
+    const dashed = (a: Point, b: Point): Prim => ({ t: 'line', a, b, width: LW.thin, dash: true, layer: 'FASAD' });
+    for (const o of underOutlines) {
+      if (o.buried) {
+        prims.push({ t: 'poly', pts: [{ x: o.x0, y: -o.base }, { x: o.x1, y: -o.base }, { x: o.x1, y: -o.top }, { x: o.x0, y: -o.top }], closed: true, stroke: '#000', width: LW.thin, dash: true, layer: 'FASAD' });
+        continue;
+      }
+      // Källarvägg som delvis syns: bara det som ligger under marken ritas streckat
+      for (const x of [o.x0, o.x1]) {
+        const g = Math.min(gAt(x), o.top);
+        if (g > o.base + 20) prims.push(dashed({ x, y: -o.base }, { x, y: -g }));
+      }
+      if (Math.max(gAt(o.x0), gAt(o.x1), gAt((o.x0 + o.x1) / 2)) > o.base + 20) prims.push(dashed({ x: o.x0, y: -o.base }, { x: o.x1, y: -o.base }));
+    }
+    prims.push({ t: 'poly', pts: L, closed: false, stroke: '#000', width: LW.wall, layer: 'MARK' });
+    if (prof.natural) {
+      prims.push({ t: 'poly', pts: prof.natural, closed: false, stroke: '#000', width: LW.thin, dash: true, layer: 'MARK' });
+      const lb = prof.label;
+      if (lb) prims.push({ t: 'text', p: { x: lb.p.x, y: lb.p.y + (lb.below ? P(3) : -P(1)) }, text: 'befintlig mark', size: 2, anchor: 'middle', layer: 'MARK' });
+    }
+  } else prims.push({ t: 'line', a: { x: minH - P(12), y: 0 }, b: { x: maxH + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
   // Höjdmarkeringar till höger
-  const lx = maxH + P(14);
+  const lx = prof ? Math.max(maxH + P(14), prof.line[prof.line.length - 1].x + P(3)) : maxH + P(14);
   for (const l of levels) {
     const s = P(1.6);
     prims.push({
