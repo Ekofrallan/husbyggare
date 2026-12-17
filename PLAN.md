@@ -646,3 +646,15 @@ Gäller bara snygg bild. Mellan och Snabb ser ut som förut.
   - Filtrets inlärda värden ligger i `public/oidn/rt_hdr_alb_nrm_small.tza` (0,6 MB, Apache 2.0) och använder ytornas färg och riktning.
   - Inomhus räknas nu högst 2 gånger fler varv. Vardagsrummet tog 52 s i den dolda förhandsvisningen och blev slätt.
   - Om filtret inte går visas den korniga bilden.
+
+## 2026-12-17 – Detaljer på huset: taket med riktig form (grafik steg 11)
+
+Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
+
+- `src/view3d/roofProfile.ts` bygger takytorna med form. Varje takyta delas i ett rutnät i takets plan, med brytlinjer där formen ändrar lutning. Rutorna klipps mot takytan (Sutherland–Hodgman), lyfts längs takets normal och slås ihop för mjuka normaler.
+  - **Betongpannor:** varje rad är 333 mm med en 30 mm tjock nederkant, som ligger på raden under och kastar skugga. Bilden (roof_tiles) är nu 4 m stor, så att dess 12 rader hamnar exakt på pannraderna.
+  - **Tegelpannor:** en mjuk våg (22 cm, 22 mm hög), eftersom bildens rader är ojämna.
+  - **Falsad plåt:** falsarna står upp 30 mm var 60:e cm, på samma ställen som i bilden.
+  - **Takpapp** är plan som förut.
+- Bilden på taket ligger likadant som förut (samma bildaxlar). Formen syns i takfoten, vid gaveln, i skuggorna och i fotoläget.
+- Det mesta av fasadens detaljer fanns redan: fönsterbleck, foder, sockel, knutbrädor, takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör.

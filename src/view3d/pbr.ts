@@ -34,7 +34,7 @@ export const PBR: Record<string, PbrDef> = {
   'fasad-tegel-gult': { dir: 'yellow_bricks', size: 2000 },
   'fasad-puts-vit': puts,
   'fasad-puts-gra': puts,
-  'tak-betong-svart': { dir: 'roof_tiles', size: 2000, tint: true },
+  'tak-betong-svart': { dir: 'roof_tiles', size: 4000, tint: true },
   'tak-tegel-rod': { dir: 'clay_roof_tiles_02', size: 2500 },
   'mark-gras': { dir: 'leafy_grass', size: 3000, tint: true },
   'mark-grus': { dir: 'gravel_floor', size: 2250 },

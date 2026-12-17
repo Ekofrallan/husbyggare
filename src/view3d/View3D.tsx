@@ -38,6 +38,7 @@ import { PLANT_TYPES, PlantMesh, onPlantTexture } from './Trees';
 import { ForestRing, GrassBlades } from './Nature';
 import { loadWeather, saveWeather, type Weather } from './skies';
 import { Ceilings } from './Ceilings';
+import { profiledRoofGeometry, ROOF_PROFILES, type RoofProfile } from './roofProfile';
 import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
 import { clock, eveningHour, lightSetup, loadLight, MONTHS, saveLight, type Daylight } from './daylight';
@@ -378,7 +379,10 @@ export default function View3D() {
 
         {roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id)) && (
           <>
-            <RoofMesh polys={roof.polys} roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
+            <RoofMesh
+              profile={isPbr() ? ROOF_PROFILES[matOf(house, house.roofMat, DEFAULT_MAT.tak).id] : undefined}
+              polys={roof.polys}
+              roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
             {/* Takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör */}
             <RoofTrim house={house} model={roof} roofColor={matOf(house, house.roofMat, DEFAULT_MAT.tak).color} />
           </>
@@ -1415,7 +1419,7 @@ function Chimneys({ house, visible, active, cut, roofShown }: { house: House; vi
 /** Takkupornas väggar inifrån (som innerväggarna) */
 const dormerInsideMat = new THREE.MeshStandardMaterial({ color: '#f3f1ec', roughness: 0.95, side: THREE.DoubleSide });
 
-function RoofMesh({ polys, roofMat, wallMat }: { polys: RoofPoly[]; roofMat: THREE.Material; wallMat: THREE.Material }) {
+function RoofMesh({ polys, roofMat, wallMat, profile }: { polys: RoofPoly[]; roofMat: THREE.Material; wallMat: THREE.Material; profile?: RoofProfile }) {
   const geos = useMemo(() => {
     const make = (kind: RoofPoly['kind']) => {
       const pos: number[] = [];
@@ -1453,8 +1457,8 @@ function RoofMesh({ polys, roofMat, wallMat }: { polys: RoofPoly[]; roofMat: THR
     const inner = new THREE.BufferGeometry();
     inner.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     inner.computeVertexNormals();
-    return { roof: make('roof'), wall: make('wall'), inner };
-  }, [polys]);
+    return { roof: profile ? profiledRoofGeometry(polys, profile) : make('roof'), wall: make('wall'), inner };
+  }, [polys, profile]);
   useEffect(() => () => {
     geos.roof.dispose();
     geos.wall.dispose();
