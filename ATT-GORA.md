@@ -4,6 +4,20 @@ Här samlar vi tankar och idéer som dyker upp, så att ingen behöver minnas de
 Nya idéer läggs till under **Idéer att ta tag i**. När något är klart bockas det av och
 flyttas in i `PLAN.md`.
 
+## Att fixa i 3D (rundtur 2026-12-17)
+
+Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i läget Snygg.
+
+- [ ] **Garageporten:** linjerna mellan portens sektioner ligger snett i stället för vågrätt.
+- [ ] **Gräs på entréplattan:** grässtrån växer upp genom betongplattan vid entrén. Gräset ska hålla sig borta från plattor och altaner.
+- [ ] **Kakel på väggänden:** där tvättstugans vägg slutar mot det stora rummet på plan 1 syns tvättstugans vita kakel som en smal rand.
+- [ ] **Taket på avstånd:** takpannornas bild upprepar sig i ett tydligt rutmönster när man ser taket på håll.
+- [ ] **Trappan saknar ledstång och räcke:** det finns inte i appen alls. Vilplanet står dessutom på ett enda tunt ben.
+- [ ] **Badrummet på plan 2:** golv och väggar är helt släta, utan mönster av klinker eller kakel.
+- [ ] **Rummen inomhus på dagen:** de ser gråa och platta ut, med lite ljus från fönstren och grått tak.
+- [ ] **Fönstren på kvällen:** glaset lyser som en jämn, platt yta i stället för att man ser in i ett upplyst rum.
+- [ ] **Drömhusets entré (tips, inget fel):** den består av två vanliga dörrar bredvid varandra och kan bytas mot en pardörr.
+
 ## Idéer att ta tag i
 
 ### Möbler
