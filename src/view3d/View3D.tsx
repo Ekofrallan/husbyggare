@@ -44,6 +44,7 @@ import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
 import { clock, eveningHour, lightSetup, loadLight, MONTHS, saveLight, type Daylight } from './daylight';
 import { NightLights } from './NightLights';
+import { WindowLight } from './WindowLight';
 import { InteriorTrim } from './InteriorTrim';
 import { compassName } from '../model/north';
 import { anyConstruction, SHOW_GROUPS, SHOW_PRESETS, type Show } from './visibility';
@@ -308,6 +309,10 @@ export default function View3D() {
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         <EyeAdapt house={house} night={night} />
+        {/* Dagsljus genom fönstren när man står inne (bara snygg bild) */}
+        {quality === 'snygg' && show.innervagg && !anyConstruction(show) && (
+          <WindowLight house={house} sky={ls.sky} sun={sun} sunIntensity={ls.sunIntensity} night={night} overcast={overcast} />
+        )}
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}

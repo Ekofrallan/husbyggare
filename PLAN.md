@@ -714,3 +714,8 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - En vägg på en övre våning som vetter mot ett högt rum under får det rummets väggfärg i stället för vit standardfärg.
 - Väggbiten genom bjälklaget hoppas över där en trappa från våningen under går upp, så att trappan har fri höjd.
 - Stommen: kantbalken längs bjälklagets ytterkant bryts där en trappa går upp genom kanten (förut gick den tvärs över trappan där plan 2 slutar mitt i trapphålet). Syllen i en vägg på övervåningen kapas också där trappan kommer upp genom väggen.
+
+## Dagsljus genom fönstren inomhus (2026-12-17)
+- När man står inne i ett rum (läget Snygg) lyser fönstren i rummet in ett mjukt dagsljus snett ner mot golvet (`src/view3d/WindowLight.tsx`). Himlens ljus, plus lite varmare ljus från fönster som solen lyser in genom. Mulet väder ger bara himmelsljus, och på kvällen är det släckt.
+- Högst 4 ljus åt gången: fönster tätt intill varandra på samma vägg slås ihop till ett ljus. Ett fast antal ljus används hela tiden, så att materialen inte behöver byggas om när man går mellan rummen.
+- Provat med ytljus (RectAreaLight), men de gjorde bilden mer än dubbelt så långsam. Strålkastarljusen kostar ungefär en tredjedel extra.
