@@ -1,0 +1,3 @@
+rt_hdr_alb_nrm_small.tza: inlärda värden för brusfiltret Intel Open Image Denoise.
+Källa: https://github.com/RenderKit/oidn-weights (Apache License 2.0). Hämtad 2026-12-17.
+Används av oidn-webgpu (MIT) via three-gpu-pathtracer i fotoläget.

@@ -125,7 +125,11 @@ export async function traceScene(scene: THREE.Scene, camera: THREE.PerspectiveCa
  * markeringar) ska vara dolt innan. Ger en jpeg som data-URL, eller null om den avbröts.
  */
 export async function pathTrace(scene: THREE.Scene, camera: THREE.Camera, job: TraceJob): Promise<string | null> {
-  const [{ WebGPURenderer }, { WebGPUPathTracer }] = await Promise.all([import('three/webgpu'), import('three-gpu-pathtracer/webgpu')]);
+  const [{ WebGPURenderer }, { WebGPUPathTracer, OIDNDenoiser }, { initUNetFromURL }] = await Promise.all([
+    import('three/webgpu'),
+    import('three-gpu-pathtracer/webgpu'),
+    import('oidn-webgpu'),
+  ]);
   const canvas = document.createElement('canvas');
   canvas.width = job.width;
   canvas.height = job.height;
@@ -137,6 +141,15 @@ export async function pathTrace(scene: THREE.Scene, camera: THREE.Camera, job: T
   renderer.toneMappingExposure = job.exposure;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const pt = new WebGPUPathTracer(renderer);
+  // Brusfilter (Open Image Denoise, Intel): tar bort kornen när bilden är färdigräknad. Använder också
+  // ytornas färg och riktning, så att kanter och mönster blir kvar.
+  const denoiser = new OIDNDenoiser({ initUNetFromURL, auxWeightsUrl: import.meta.env.BASE_URL + 'oidn/rt_hdr_alb_nrm_small.tza' });
+  let denoiseFailed = false;
+  denoiser.addEventListener('error', (e: { error?: unknown }) => {
+    denoiseFailed = true;
+    console.warn('Brusfiltret gick inte', e.error);
+  });
+  pt.setDenoiser(denoiser);
   try {
     pt.synchronizeRenderSize = false;
     pt.setSize(job.width, job.height);
@@ -201,7 +214,7 @@ export async function pathTrace(scene: THREE.Scene, camera: THREE.Camera, job: T
           expose();
           const boost = renderer.toneMappingExposure / job.exposure;
           if (boost > 2.5) {
-            total = Math.round(job.samples * Math.min(4, 1 + boost / 6));
+            total = Math.round(job.samples * Math.min(2, 1 + boost / 20));
             pt.maxSamples = total;
           }
         }
@@ -209,14 +222,22 @@ export async function pathTrace(scene: THREE.Scene, camera: THREE.Camera, job: T
         if (c.avg >= total) break;
       } else await frame();
     }
+    // Vänta på brusfiltret (det arbetar en bit i taget)
+    const t0 = performance.now();
+    while (!denoiser.complete && !denoiseFailed && performance.now() - t0 < 120000) {
+      if (job.cancelled()) return null;
+      pt.renderSample();
+      await frame();
+    }
     expose();
-    console.info('Fotoläge:', total, 'varv, exponering', renderer.toneMappingExposure.toFixed(2));
+    console.info('Fotoläge: brusfilter', denoiser.complete ? 'klart' : 'gick inte', Math.round(performance.now() - t0), 'ms;', total, 'varv, exponering', renderer.toneMappingExposure.toFixed(2));
     // Bilden ritas en sista gång och läses ut innan webbläsaren hinner tömma duken
     pt.renderTo(null);
     const url = canvas.toDataURL('image/jpeg', 0.92);
     job.onProgress(1);
     return url;
   } finally {
+    (denoiser as unknown as { dispose?: () => void }).dispose?.();
     pt.dispose?.();
     renderer.dispose();
   }

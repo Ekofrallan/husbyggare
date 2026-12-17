@@ -642,3 +642,7 @@ Gäller bara snygg bild. Mellan och Snabb ser ut som förut.
   | 900 × 600, 128 varv utomhus | ungefär 15 s |
   | 1500 × 1000, 128 varv | ungefär 2 min |
   | Inomhus, 512 varv | 85 s, fortfarande lite kornigt |
+- **Brusfilter** (samma dag): Intel Open Image Denoise via `oidn-webgpu` 0.7.1 (MIT) och `OIDNDenoiser` i three-gpu-pathtracer.
+  - Filtrets inlärda värden ligger i `public/oidn/rt_hdr_alb_nrm_small.tza` (0,6 MB, Apache 2.0) och använder ytornas färg och riktning.
+  - Inomhus räknas nu högst 2 gånger fler varv. Vardagsrummet tog 52 s i den dolda förhandsvisningen och blev slätt.
+  - Om filtret inte går visas den korniga bilden.
