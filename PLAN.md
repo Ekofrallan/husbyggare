@@ -658,3 +658,8 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   - **Takpapp** är plan som förut.
 - Bilden på taket ligger likadant som förut (samma bildaxlar). Formen syns i takfoten, vid gaveln, i skuggorna och i fotoläget.
 - Det mesta av fasadens detaljer fanns redan: fönsterbleck, foder, sockel, knutbrädor, takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör.
+- **Kvällsbilder** (samma dag): när det är mörkt ute (`night` ≥ 0,5) används en egen natthimmel i fotoläget i stället för den fotograferade himlen.
+  - Natthimlen (`nightSky`, 128 × 64) är mörkblå uppe, ljusare vid horisonten och nästan svart under. Månen är det svaga riktade ljuset.
+  - Punktljusen, alltså rummens lampor och lampan vid entrén, får lysa. Lampkuporna lyser också.
+  - Exponeringen siktar på ett mörkare medelljus på kvällen (0,03 i stället för 0,16).
+  - Provat med Drömhuset kl. 18 i december: varma fönster och entréljus utifrån, varmt lampljus inne.

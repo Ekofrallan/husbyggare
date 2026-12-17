@@ -306,7 +306,7 @@ export default function View3D() {
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
         <hemisphereLight ref={hemiRef} args={[night > 0.5 ? '#8fa3cc' : '#ffffff', '#b9c9a3', (nice ? 0.4 : 0.9) * ls.sky]} />
-        <PhotoRenderer sun={sunRef} hemi={hemiRef} center={b.center} size={b.size} />
+        <PhotoRenderer sun={sunRef} hemi={hemiRef} center={b.center} size={b.size} night={night} />
         <directionalLight
           ref={sunRef}
           position={[b.center[0] + sun[0], sun[1], b.center[1] + sun[2]]}

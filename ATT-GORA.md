@@ -53,7 +53,7 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 - [x] **Steg 9 – Riktiga material och himmel:** klart 2026-12-17 (se PLAN.md). 16 fotograferade material och 4 himlar från Poly Haven i snygg bild, val mellan sol och mulet.
 - [x] **Steg 10 – Omgivning:** klart 2026-12-17 (se PLAN.md). Kvar som idé: träd som rör sig i vinden, blommor i gräset, olika trädarter (björk, tall).
 - [x] **Steg 11 – Detaljer på huset:** klart 2026-12-17 (se PLAN.md). Kvar som idé: takpapp med våder och skarvar.
-- [x] **Steg 12 – Fotoläge med verkligt ljus:** klart 2026-12-17 (se PLAN.md). Brusfilter (OIDN) klart samma dag. Kvar som idé: verkligt ljus på natten (lampor som ljuskällor).
+- [x] **Steg 12 – Fotoläge med verkligt ljus:** klart 2026-12-17 (se PLAN.md). Brusfilter (OIDN) och kvällsbilder med lampor klart samma dag.
 - [x] **Steg 8 – Fart:** klart 2026-12-11. 3D-bilden ritas bara om när något ändras, nytt läge "Mellan" mellan Snygg och Snabb, skärpan begränsas och möblernas delar slås ihop. Väggar, karmar, dörrar och trappor slås ihop sedan 2026-12-12.
 
 ## Kvarvarande faser

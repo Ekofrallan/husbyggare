@@ -14,6 +14,8 @@ export interface TraceJob {
   skyIntensity: number;
   /** Ljushet i den färdiga bilden */
   exposure: number;
+  /** Hur mörkt det är ute (0 = dag, 1 = natt). På natten används en natthimmel och lamporna lyser. */
+  night?: number;
   onProgress: (f: number) => void;
   cancelled: () => boolean;
 }
@@ -35,6 +37,28 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
  * Himmelsbilden utan solen: solen finns redan som ett eget ljus (på rätt plats för vald tid), så den
  * ljusaste fläcken i bilden dämpas till samma nivå som de ljusaste molnen. Annars räknas solen två gånger.
  */
+let nightTex: THREE.DataTexture | null = null;
+/** Natthimmel (linjärt ljus): mörkblå uppe, ljusare vid horisonten, nästan svart mark */
+function nightSky(): THREE.DataTexture {
+  if (nightTex) return nightTex;
+  const W = 128, H = 64;
+  const data = new Float32Array(W * H * 4);
+  const top = [0.004, 0.007, 0.018], hor = [0.016, 0.022, 0.04], ground = [0.002, 0.0025, 0.003];
+  for (let y = 0; y < H; y++) {
+    // Rad 0 = rakt ner (bildens v = 0 är nederkanten)
+    const el = ((y + 0.5) / H - 0.5) * Math.PI;
+    const c = el > 0 ? top.map((t, i) => hor[i] + (t - hor[i]) * Math.pow(Math.sin(el), 0.5)) : ground;
+    for (let x = 0; x < W; x++) data.set([c[0], c[1], c[2], 1], (y * W + x) * 4);
+  }
+  nightTex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType);
+  nightTex.mapping = THREE.EquirectangularReflectionMapping;
+  nightTex.flipY = false;
+  nightTex.magFilter = THREE.LinearFilter;
+  nightTex.minFilter = THREE.LinearFilter;
+  nightTex.needsUpdate = true;
+  return nightTex;
+}
+
 const noSunCache = new WeakMap<THREE.Texture, THREE.DataTexture>();
 export function skyWithoutSun(tex: THREE.DataTexture): THREE.DataTexture {
   const hit = noSunCache.get(tex);
@@ -75,22 +99,41 @@ export function skyWithoutSun(tex: THREE.DataTexture): THREE.DataTexture {
  */
 export async function traceScene(scene: THREE.Scene, camera: THREE.PerspectiveCamera, job: TraceJob): Promise<string | null> {
   const bg = scene.background as THREE.DataTexture | null;
-  if (!bg || !(bg as THREE.Texture).isTexture || bg.mapping !== THREE.EquirectangularReflectionMapping) throw new Error('himlen saknas');
+  const photoSky = !!bg && !!(bg as THREE.Texture).isTexture && bg.mapping === THREE.EquirectangularReflectionMapping;
+  const night = job.night ?? 0;
+  if (!photoSky && night < 0.5) throw new Error('himlen saknas');
   const restore: (() => void)[] = [];
   const env = scene.environment, envRot = scene.environmentRotation.clone(), envI = scene.environmentIntensity, bgI = scene.backgroundIntensity;
+  const bgOld = scene.background, bgRot = scene.backgroundRotation.clone(), fog = scene.fog;
   restore.push(() => {
     scene.environment = env;
     scene.environmentRotation.copy(envRot);
     scene.environmentIntensity = envI;
+    scene.background = bgOld;
+    scene.backgroundRotation.copy(bgRot);
     scene.backgroundIntensity = bgI;
+    scene.fog = fog;
   });
-  scene.environment = skyWithoutSun(bg);
-  scene.environmentRotation.copy(scene.backgroundRotation);
-  scene.environmentIntensity = job.skyIntensity;
-  scene.backgroundIntensity = job.skyIntensity;
+  if (photoSky) {
+    scene.environment = skyWithoutSun(bg!);
+    scene.environmentRotation.copy(scene.backgroundRotation);
+    scene.environmentIntensity = job.skyIntensity;
+    scene.backgroundIntensity = job.skyIntensity;
+  } else {
+    // Natt: mörkblå himmel som ljusnar mot horisonten; månen är det svaga riktade ljuset
+    const sky = nightSky();
+    scene.environment = sky;
+    scene.background = sky;
+    scene.environmentRotation.set(0, 0, 0);
+    scene.backgroundRotation.set(0, 0, 0);
+    scene.environmentIntensity = 1;
+    scene.backgroundIntensity = 1;
+    scene.fog = null;
+  }
   scene.traverse((o) => {
     const l = o as THREE.Light;
-    if (l.isLight && !(l as THREE.DirectionalLight).isDirectionalLight && o.visible) {
+    // Lampor (punktljus) lyser på natten; halvklotsljus och andra hjälpljus släcks
+    if (l.isLight && !(l as THREE.DirectionalLight).isDirectionalLight && !(night > 0 && (l as THREE.PointLight).isPointLight) && o.visible) {
       o.visible = false;
       restore.push(() => (o.visible = true));
     }
@@ -188,11 +231,13 @@ export async function pathTrace(scene: THREE.Scene, camera: THREE.Camera, job: T
       }
       return Math.exp(sum / cnt);
     };
+    // Målet för medelljuset: en kvällsbild ska få vara mörkare än en dagsbild
+    const target = 0.16 - 0.13 * Math.min(1, job.night ?? 0);
     const expose = () => {
       for (let k = 0; k < 4; k++) {
         const mid = measure();
         // Målet: medelljuset (geometriskt) ungefär som en solig utomhusbild
-        const f = Math.min(12, Math.max(0.8, 0.16 / mid));
+        const f = Math.min(12, Math.max(0.8, target / mid));
         if (Math.abs(f - 1) < 0.08) break;
         renderer.toneMappingExposure = Math.min(job.exposure * 80, Math.max(job.exposure * 0.8, renderer.toneMappingExposure * f));
       }

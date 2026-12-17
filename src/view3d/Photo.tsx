@@ -62,11 +62,13 @@ export function PhotoRenderer({
   hemi,
   center,
   size,
+  night = 0,
 }: {
   sun: React.RefObject<THREE.DirectionalLight | null>;
   hemi: React.RefObject<THREE.HemisphereLight | null>;
   center: [number, number];
   size: number;
+  night?: number;
 }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -230,7 +232,8 @@ export function PhotoRenderer({
     };
     photoApi.hasSky = () => {
       const bg = scene.background as THREE.Texture | null;
-      return !!bg && !!bg.isTexture && bg.mapping === THREE.EquirectangularReflectionMapping;
+      // På natten används en egen natthimmel
+      return night >= 0.5 || (!!bg && !!bg.isTexture && bg.mapping === THREE.EquirectangularReflectionMapping);
     };
     photoApi.trace = async (job) => {
       const cam = camera as THREE.PerspectiveCamera;
@@ -242,7 +245,7 @@ export function PhotoRenderer({
         // Himlen lika ljus som i 3D-vyn; mulet väder har ingen sol och behöver mer himmel
         const sunL = sun.current;
         const overcast = !!sunL && sunL.intensity < 0.6 && scene.environmentIntensity > 0.4;
-        return await traceScene(scene, cam, { ...job, skyIntensity: overcast ? 1.1 : 0.55, exposure: 1.35 });
+        return await traceScene(scene, cam, { ...job, skyIntensity: overcast ? 1.1 : 0.55, exposure: 1.35, night });
       } finally {
         state.setFrameloop(prevLoop);
         state.invalidate();
@@ -253,7 +256,7 @@ export function PhotoRenderer({
       photoApi.trace = undefined;
       photoApi.hasSky = undefined;
     };
-  }, [gl, scene, camera, get, sun, hemi, center, size]);
+  }, [gl, scene, camera, get, sun, hemi, center, size, night]);
   return null;
 }
 
@@ -299,7 +302,7 @@ export function PhotoDialog({ onClose, prepare }: { onClose: () => void; prepare
         console.warn('Verkligt ljus gick inte', e);
         setInfo('Verkligt ljus gick inte att räkna fram här, så bilden räknades fram på det snabba sättet i stället.');
       }
-    } else if (real) setInfo('Verkligt ljus behöver den fotograferade himlen, som inte finns på natten. Bilden räknades fram på det snabba sättet.');
+    } else if (real) setInfo('Himlen var inte laddad än, så bilden räknades fram på det snabba sättet.');
     const run = photoApi.run;
     if (!run) {
       setErr('3D-vyn är inte redo – försök igen.');
