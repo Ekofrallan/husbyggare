@@ -679,3 +679,10 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   |---|---|---|
   | Ytterdörr, pardörr | 45 000 kr | 6 000 kr |
   | Innerdörr, pardörr | 8 000 kr | 3 500 kr |
+
+## 2026-12-17 – Snabba fel i 3D (från rundturen)
+
+- **Gräs:** grässtråna undviker nu också grundplattor som sticker ut utanför väggarna, till exempel entréplattan (`Nature.tsx`).
+- **Väggändar:** innerväggar förlängs 1 mm mindre i ändarna (`build.ts`). Då hamnar väggänden inte i samma plan som grannväggens sida, och tvättstugans kakel flimrar inte längre fram som en rand i rummet bredvid.
+- **Upprepade mönster:** tak, gräs, grus och asfalt i Snygg har mjuka ljusare och mörkare fläckar (`macro` i `pbr.ts`, `antiTile` i `materials3d.ts`). Då syns det inte på håll att bilden upprepas i ett rutmönster.
+- **Garageporten** var inget fel. Linjerna såg sneda ut på grund av perspektivet.

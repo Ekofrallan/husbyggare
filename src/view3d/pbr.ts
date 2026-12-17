@@ -11,6 +11,8 @@ export interface PbrDef {
   tint?: boolean;
   /** Vrid mönstret (grader), t.ex. liggande panel */
   rot?: number;
+  /** Stora ytor (tak, mark): mjuka ljusare och mörkare fläckar över bilden, så att den inte syns upprepa sig på håll */
+  macro?: boolean;
 }
 
 const panel: PbrDef = { dir: 'white_planks_clean', size: 1800, tint: true };
@@ -34,11 +36,11 @@ export const PBR: Record<string, PbrDef> = {
   'fasad-tegel-gult': { dir: 'yellow_bricks', size: 2000 },
   'fasad-puts-vit': puts,
   'fasad-puts-gra': puts,
-  'tak-betong-svart': { dir: 'roof_tiles', size: 4000, tint: true },
-  'tak-tegel-rod': { dir: 'clay_roof_tiles_02', size: 2500 },
-  'mark-gras': { dir: 'leafy_grass', size: 3000, tint: true },
-  'mark-grus': { dir: 'gravel_floor', size: 2250 },
-  'mark-asfalt': { dir: 'asphalt_02', size: 3000 },
+  'tak-betong-svart': { dir: 'roof_tiles', size: 4000, tint: true, macro: true },
+  'tak-tegel-rod': { dir: 'clay_roof_tiles_02', size: 2500, macro: true },
+  'mark-gras': { dir: 'leafy_grass', size: 3000, tint: true, macro: true },
+  'mark-grus': { dir: 'gravel_floor', size: 2250, macro: true },
+  'mark-asfalt': { dir: 'asphalt_02', size: 3000, macro: true },
   'mark-rabatt': { dir: 'yellow_flower_mulch', size: 2000 },
   'mark-plattor': { dir: 'square_concrete_pavers', size: 1800 },
 };

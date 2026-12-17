@@ -179,7 +179,39 @@ function pbrMaterial(m: MaterialDef, p: PbrDef, rot: number, double: boolean): T
   mat.roughnessMap = arm;
   mat.aoMap = arm;
   mat.aoMapIntensity = 0.8;
+  if (p.macro) antiTile(mat);
   return mat;
+}
+
+/**
+ * Mjuka fläckar (två lager brus i några meters skala) som gör färgen lite ljusare eller mörkare här
+ * och där. Då syns det inte på håll att samma bild upprepas i ett rutmönster.
+ */
+function antiTile(mat: THREE.MeshStandardMaterial) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+float atHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float atNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(atHash(i), atHash(i + vec2(1.0, 0.0)), u.x), mix(atHash(i + vec2(0.0, 1.0)), atHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+#ifdef USE_MAP
+  {
+    float n = atNoise(vMapUv * 0.6) * 0.6 + atNoise(vMapUv * 0.23 + 7.3) * 0.4;
+    diffuseColor.rgb *= 0.84 + 0.32 * n;
+  }
+#endif`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'antiTile';
 }
 
 const colorCache = new Map<string, THREE.MeshStandardMaterial>();

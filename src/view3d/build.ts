@@ -12,6 +12,7 @@ import { wallPolygons } from '../model/wallgeom';
 import { pointKey } from '../model/geometry';
 import { leftNormal } from '../model/geometry';
 import type { Floor, Opening, Point, Stair, Wall } from '../model/types';
+import { isOuterKind } from '../model/types';
 import { isSpiral, OPEN_STAIR, SPIRAL, stairBuild, stairGeometry, treadT } from '../model/levels';
 
 export const MM = 0.001;
@@ -157,7 +158,9 @@ function buildWalls0(floor: Floor, cut: number | undefined, extraTop: number | (
     const H = Math.min(w.height + (typeof extraTop === 'number' ? extraTop : extraTop(w)), cut ?? Infinity) - (w.kind === 'innervagg' ? 2 : 0);
     // Förläng ändarna så att räta hörn fylls. Vid sneda hörn slutar väggen i noden och en hörnbit
     // (gerad som en geringsfog) fyller i stället ut hörnet.
-    const e = w.thickness / 2;
+    // Innerväggar förlängs 1 mm mindre: annars hamnar väggänden exakt i samma plan som grannväggens
+    // sida i ett hörn, och då flimrar ändens material (t.ex. kakel från tvättstugan) fram i rummet bredvid.
+    const e = w.thickness / 2 - (isOuterKind(w.kind) ? 0 : 1);
     const mA = miters.get(`${w.id}:a`);
     const mB = miters.get(`${w.id}:b`);
     const ops = floor.openings

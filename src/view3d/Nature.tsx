@@ -19,7 +19,7 @@ const noRay = () => null;
 function useSiteKey(house: House) {
   return useMemo(() => {
     const ground = house.floors.find((f) => f.level === 0);
-    return JSON.stringify([houseFootprint(house).outer, ground?.paving ?? [], house.slope ?? null]);
+    return JSON.stringify([houseFootprint(house).outer, ground?.paving ?? [], ground?.foundations ?? [], house.slope ?? null]);
   }, [house]);
 }
 
@@ -67,7 +67,12 @@ export function GrassBlades({ house, center }: { house: House; center: [number, 
     const fp = houseFootprint(house).outer;
     const ground = house.floors.find((f) => f.level === 0);
     const hard = (ground?.paving ?? []).filter((p) => p.mat !== 'gras').map((p) => pavingShape(p).outer);
-    const blocked = [...fp, ...hard];
+    // Grundplattor som sticker ut utanför väggarna (t.ex. entréplattan) – där växer inget gräs
+    const slabs = (ground?.foundations ?? []).map((g) => {
+      const x0 = Math.min(g.a.x, g.b.x), x1 = Math.max(g.a.x, g.b.x), y0 = Math.min(g.a.y, g.b.y), y1 = Math.max(g.a.y, g.b.y);
+      return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    });
+    const blocked = [...fp, ...hard, ...slabs];
     // Snabb koll: fyrkanter runt varje yta
     const boxes = blocked.map((poly) => ({
       poly,
