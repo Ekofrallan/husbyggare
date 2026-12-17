@@ -1,4 +1,4 @@
-import { openSidePosts, solidSpans } from '../model/stairpass';
+import { openSidePosts, solidSpans, STAIR_PASS_PREFIX } from '../model/stairpass';
 // Stomme: regelväggar med syll, hammarband, reglar c/c 600 och avväxlingar kring öppningar.
 // Plus väggarnas skikt (panel, vindskydd, isolering, ångspärr, gips) som mängder.
 import { add, dist, leftNormal, mul } from '../model/geometry';
@@ -286,7 +286,15 @@ function wallParts(floor: Floor, w: Wall, base: number): WallResult {
     out.parts.push({ layer: 'stomme', name, color: c, shape: { t: 'beam', a, b, across, thick, side } });
 
   // Syll och hammarband
-  beam(`Syll 45×${D}`, along(0, T / 2), along(L, T / 2), D, T);
+  // Där en trappa kommer upp genom väggen kapas syllen, så att trappan går fritt
+  const sillSpans = solidSpans(
+    L,
+    floor.openings
+      .filter((o) => o.wallId === w.id && o.id.startsWith(STAIR_PASS_PREFIX))
+      .map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as [number, number])
+      .sort((a, b) => a[0] - b[0]),
+  );
+  for (const [p0, p1] of sillSpans) if (p1 - p0 > 20) beam(`Syll 45×${D}`, along(p0, T / 2), along(p1, T / 2), D, T);
   // Höga fönster som går upp genom bjälklaget: hammarbandet bryts där fönstret går igenom
   const through = (o: Opening) => o.kind === 'fonster' && o.sill + o.height > H + 1;
   const plateSpans = solidSpans(

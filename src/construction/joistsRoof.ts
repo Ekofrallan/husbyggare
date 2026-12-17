@@ -169,9 +169,10 @@ export function buildJoists(house: House): LayerResult {
         const d = Math.hypot(nx.x - p.x, nx.y - p.y);
         if (d < 1) return;
         // Trapphål och höga fönster: kantbalk bara på de delar av kanten som ligger i bjälklaget.
-        // Ytterkanten bryts där ett högt fönster går igenom.
-        if ((isHole && stairEdges.has(c)) || strip || (!isHole && strips.length)) {
-          const keep = (q: Point) => (strip ? inSolid(q) && !inStrip(q, strip) : isHole ? inSolid(q) && !inStrip(q) : !inStrip(q));
+        // Ytterkanten bryts där ett högt fönster eller en trappa går igenom (t.ex. där bjälklaget slutar mitt i trapphålet).
+        if ((isHole && stairEdges.has(c)) || strip || (!isHole && (strips.length || stairHoles.length))) {
+          const inStair = (q: Point) => stairHoles.some((h) => pointInPolygon(q, h));
+          const keep = (q: Point) => (strip ? inSolid(q) && !inStrip(q, strip) : isHole ? inSolid(q) && !inStrip(q) : !inStrip(q) && !inStair(q));
           const name = strip ? 'Växel och dubbla bjälkar vid högt fönster' : 'Kantbalk';
           const n = Math.max(1, Math.ceil(d / 50));
           const pt = (f: number) => ({ x: p.x + (nx.x - p.x) * f, y: p.y + (nx.y - p.y) * f });
