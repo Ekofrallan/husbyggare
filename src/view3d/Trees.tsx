@@ -399,7 +399,7 @@ export function plantTexturesReady(): Promise<void> {
  * "Fotografera" ett träd från sidan till en bild med genomskinlig bakgrund. Används för skogen långt
  * bort: en bild på två korslagda skivor i stället för tusentals löv. Ljuset bakas in i bilden.
  */
-export function treeImpostor(gl: THREE.WebGLRenderer, type: 'lovtrad' | 'barrtrad', seed: string): { tex: THREE.Texture; w: number; h: number } {
+export function treeImpostor(gl: THREE.WebGLRenderer, type: 'lovtrad' | 'barrtrad', seed: string): { tex: THREE.DataTexture; w: number; h: number } {
   const f = (type === 'barrtrad'
     ? { id: seed, type, w: 5000, d: 5000, h: 15000 }
     : { id: seed, type, w: 8000, d: 8000, h: 11000 }) as unknown as Furniture;
@@ -427,13 +427,23 @@ export function treeImpostor(gl: THREE.WebGLRenderer, type: 'lovtrad' | 'barrtra
   gl.setClearColor(0x000000, 0);
   gl.clear();
   gl.render(scene, cam);
+  // Bilden läses ut till en vanlig bild, så att den också fungerar i fotoläget (som har en egen ritare)
+  const pw = rt.width, ph = rt.height;
+  const pix = new Uint8Array(pw * ph * 4);
+  gl.readRenderTargetPixels(rt, 0, 0, pw, ph, pix);
   gl.setRenderTarget(prev);
   gl.setClearColor(prevColor, prevAlpha);
+  rt.dispose();
+  const tex = new THREE.DataTexture(pix, pw, ph, THREE.RGBAFormat);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   g.wood?.dispose();
   g.leaves?.dispose();
   g.core?.dispose();
   g.fruit?.dispose();
-  return { tex: rt.texture, w: W, h: H };
+  return { tex, w: W, h: H };
 }
 
 function buildPlant(f: Furniture): PlantGeo {

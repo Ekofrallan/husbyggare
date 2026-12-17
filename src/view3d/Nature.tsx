@@ -223,6 +223,8 @@ export function ForestRing({ house, center, sky = 1 }: { house: House; center: [
           mesh.setColorAt(i, c.setRGB(1, 1, 1).offsetHSL((t.hue - 0.5) * 0.04, 0, (t.light - 0.5) * 0.15));
         });
         mesh.count = list.length;
+        // Fotoläget räknar ljuset själv: där används samma bild som ett vanligt, belyst material
+        mesh.userData.ptMaterial = new THREE.MeshStandardMaterial({ map: im.tex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: '#ffffff' });
         return mesh;
       });
     }
@@ -268,6 +270,7 @@ export function ForestRing({ house, center, sky = 1 }: { house: House; center: [
       for (const m of meshes) {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
+        (m.userData.ptMaterial as THREE.Material | undefined)?.dispose();
         m.dispose();
       }
     };

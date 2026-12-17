@@ -7,6 +7,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import * as THREE from 'three';
+import { hasWebGPU, traceScene, type TraceJob } from './pathtrace';
 
 export interface PhotoJob {
   /** Antal varv (fler = mjukare, tar längre tid) */
@@ -18,7 +19,13 @@ export interface PhotoJob {
 }
 
 /** Fylls i av <PhotoRenderer> inne i 3D-vyn; anropas från knappen */
-export const photoApi: { run?: (job: PhotoJob) => Promise<string | null> } = {};
+export const photoApi: {
+  run?: (job: PhotoJob) => Promise<string | null>;
+  /** Verkligt ljus (path tracing) */
+  trace?: (job: Omit<TraceJob, 'skyIntensity' | 'exposure'>) => Promise<string | null>;
+  /** Finns en fotograferad himmel just nu (behövs för verkligt ljus) */
+  hasSky?: () => boolean;
+} = {};
 
 const QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -221,8 +228,30 @@ export function PhotoRenderer({
         state.invalidate();
       }
     };
+    photoApi.hasSky = () => {
+      const bg = scene.background as THREE.Texture | null;
+      return !!bg && !!bg.isTexture && bg.mapping === THREE.EquirectangularReflectionMapping;
+    };
+    photoApi.trace = async (job) => {
+      const cam = camera as THREE.PerspectiveCamera;
+      if (!cam.isPerspectiveCamera) return null;
+      const state = get();
+      const prevLoop = state.frameloop;
+      state.setFrameloop('never');
+      try {
+        // Himlen lika ljus som i 3D-vyn; mulet väder har ingen sol och behöver mer himmel
+        const sunL = sun.current;
+        const overcast = !!sunL && sunL.intensity < 0.6 && scene.environmentIntensity > 0.4;
+        return await traceScene(scene, cam, { ...job, skyIntensity: overcast ? 1.1 : 0.55, exposure: 1.35 });
+      } finally {
+        state.setFrameloop(prevLoop);
+        state.invalidate();
+      }
+    };
     return () => {
       photoApi.run = undefined;
+      photoApi.trace = undefined;
+      photoApi.hasSky = undefined;
     };
   }, [gl, scene, camera, get, sun, hemi, center, size]);
   return null;
@@ -231,6 +260,14 @@ export function PhotoRenderer({
 /** Fönstret som visar hur långt beräkningen kommit och sedan den färdiga bilden */
 export function PhotoDialog({ onClose, prepare }: { onClose: () => void; prepare: () => Promise<void> }) {
   const [quality, setQuality] = useState<'bra' | 'basta'>('bra');
+  // Verkligt ljus kräver WebGPU i webbläsaren
+  const [gpu, setGpu] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<'verkligt' | 'snabbt'>('verkligt');
+  const [info, setInfo] = useState<string | null>(null);
+  useEffect(() => {
+    hasWebGPU().then(setGpu);
+  }, []);
+  const real = mode === 'verkligt' && gpu === true;
   const [progress, setProgress] = useState<number | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -239,17 +276,36 @@ export function PhotoDialog({ onClose, prepare }: { onClose: () => void; prepare
 
   const start = async () => {
     setErr(null);
+    setInfo(null);
     setUrl(null);
     cancel.current = false;
     setProgress(0);
     await prepare();
+    const t0 = performance.now();
+    if (real && photoApi.trace && photoApi.hasSky?.()) {
+      try {
+        const res = await photoApi.trace({
+          samples: quality === 'basta' ? 320 : 128,
+          width: quality === 'basta' ? 2400 : 1500,
+          height: quality === 'basta' ? 1600 : 1000,
+          onProgress: setProgress,
+          cancelled: () => cancel.current,
+        });
+        if (res) setUrl(res);
+        console.info('Fotobild (verkligt ljus) klar på', Math.round((performance.now() - t0) / 100) / 10, 's');
+        setProgress(null);
+        return;
+      } catch (e) {
+        console.warn('Verkligt ljus gick inte', e);
+        setInfo('Verkligt ljus gick inte att räkna fram här, så bilden räknades fram på det snabba sättet i stället.');
+      }
+    } else if (real) setInfo('Verkligt ljus behöver den fotograferade himlen, som inte finns på natten. Bilden räknades fram på det snabba sättet.');
     const run = photoApi.run;
     if (!run) {
       setErr('3D-vyn är inte redo – försök igen.');
       setProgress(null);
       return;
     }
-    const t0 = performance.now();
     try {
       const res = await run({
         samples: quality === 'basta' ? 400 : 160,
@@ -282,24 +338,47 @@ export function PhotoDialog({ onClose, prepare }: { onClose: () => void; prepare
         ) : (
           <p className="note">
             Bilden tas från kameran precis som 3D-vyn står nu – vrid och zooma först, och välj gärna <b>Hela väggar</b> och
-            översta våningen. Ljuset räknas fram från solen och hela himlen, så skuggorna blir mjuka och hörnen naturligt mörkare.
+            översta våningen.{' '}
+            {real
+              ? 'Med verkligt ljus följs ljusstrålarna som i verkligheten: ljuset studsar mot väggar och mark, solljus genom fönstren lyser upp rummen och glas och blanka ytor speglar omgivningen.'
+              : 'Ljuset räknas fram från solen och hela himlen, så skuggorna blir mjuka och hörnen naturligt mörkare.'}
           </p>
         )}
         {busy && (
           <div className="photo-progress">
             <div style={{ width: `${Math.round(progress * 100)}%` }} />
-            <span>Räknar fram bilden … {Math.round(progress * 100)} %</span>
+            <span>
+              Räknar fram bilden … {Math.round(progress * 100)} %{real && progress < 0.02 ? ' (förbereder scenen)' : ''}
+            </span>
           </div>
         )}
         {err && <p className="note warn">{err}</p>}
+        {info && <p className="note">{info}</p>}
         <div className="photo-actions">
           {!busy && (
             <>
               <label className="field">
+                <span>Ljus</span>
+                <select value={real ? 'verkligt' : 'snabbt'} disabled={gpu !== true} onChange={(e) => setMode(e.target.value as 'verkligt' | 'snabbt')}>
+                  <option value="verkligt">Verkligt ljus (ljuset studsar)</option>
+                  <option value="snabbt">Snabbt (mjuka skuggor)</option>
+                </select>
+                {gpu === false && <small>Verkligt ljus kräver WebGPU, som den här webbläsaren saknar.</small>}
+              </label>
+              <label className="field">
                 <span>Kvalitet</span>
                 <select value={quality} onChange={(e) => setQuality(e.target.value as 'bra' | 'basta')}>
-                  <option value="bra">Bra (1600 px, några sekunder)</option>
-                  <option value="basta">Bästa (2560 px, tar längre tid)</option>
+                  {real ? (
+                    <>
+                      <option value="bra">Bra (1500 px, ungefär en halv minut)</option>
+                      <option value="basta">Bästa (2400 px, några minuter)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="bra">Bra (1600 px, några sekunder)</option>
+                      <option value="basta">Bästa (2560 px, tar längre tid)</option>
+                    </>
+                  )}
                 </select>
               </label>
               <button className="primary" onClick={start}>

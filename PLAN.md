@@ -621,3 +621,24 @@ Gäller bara snygg bild. Mellan och Snabb ser ut som förut.
   - Träden är bilder (`treeImpostor`) som appen själv tar av två granar och två lövträd byggda som ovan. Bilderna sätts på två korslagda skivor, och ljuset är inbakat och mörkare i skymningen.
   - Tills bilderna är klara visas enkla former.
 - **Uppmätt fart:** ungefär 32 bilder per sekund i förhandsvisningen med Drömhuset och sex växter.
+
+## 2026-12-17 – Fotoläge med verkligt ljus (grafik steg 12)
+
+- Fotobild har ett nytt val: **Ljus: Verkligt ljus** (förvalt) eller **Snabbt** (som förut).
+- **Verkligt ljus** (`src/view3d/pathtrace.ts`) använder three-gpu-pathtracer 0.0.31 (MIT). Ljusstrålar följs med upp till 6 studsar, så solljus genom fönstren lyser upp rummen och glas och blanka ytor speglar omgivningen.
+  - Biblioteket kräver **WebGPU** och laddas först när en bild räknas fram. Det har en egen ritare (`WebGPURenderer`) men samma scen som 3D-vyn.
+  - three-mesh-bvh 0.10.1 ligger i roten, medan drei har kvar sin egen 0.8.3. Därför finns `.npmrc` med `legacy-peer-deps=true`, och den kopieras in i Docker-bygget.
+- **Himlen blir ljuskälla.** Solen tas bort ur himmelsbilden (`skyWithoutSun`: allt över 1,5 × de ljusaste molnen dämpas), eftersom solen redan finns som eget ljus på rätt plats för vald tid.
+  - Halvklotsljus och andra hjälpljus släcks under beräkningen.
+  - Material i `userData.ptMaterial` byts in. Skogens bilder blir då vanliga belysta material, och bilderna läses ut till `DataTexture` så att båda ritarna kan använda dem.
+- **Automatisk exponering:** medelljuset (geometriskt) mäts på en liten kopia och lyfts mot 0,16, upp till 80 gånger.
+  - Är bilden mörk (inomhus) räknas upp till 4 gånger fler varv.
+  - `clampIndirect` = 4 dämpar enstaka ljusa prickar.
+- **Utan WebGPU eller på natten** (ingen fotograferad himmel) används det snabba sättet, med en förklaring.
+- **Uppmätt i den dolda förhandsvisningen** (RTX, Chrome):
+
+  | Bild | Tid |
+  |---|---|
+  | 900 × 600, 128 varv utomhus | ungefär 15 s |
+  | 1500 × 1000, 128 varv | ungefär 2 min |
+  | Inomhus, 512 varv | 85 s, fortfarande lite kornigt |
