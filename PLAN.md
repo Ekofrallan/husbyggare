@@ -554,3 +554,27 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
   - **Wc:n:** gick att flytta 10 cm.
   - **Sängen:** gick inte att lösa, eftersom en flytt skulle ge en trång passage vid dörren på andra sidan.
   - **Påhittade byråer framför dörrarna:** gav rätt förslag.
+
+### Färdiga 3D-möbler (2026-12-17)
+- **Modellerna:** 13 modeller från Poly Haven (CC0, 1k-texturer, ungefär 15 MB) ligger i `public/modeller/`. Licensen står i `LICENS.txt`.
+- **Kopplingen:** typerna kopplas till modellerna i `src/model/furnmodels.ts` (`FURN_MODELS`). Där finns också modellens egna mått, vridning och en kort stilbeskrivning.
+- **Typer med modell:**
+  - soffa3 och soffa2
+  - fåtölj, soffbord och bokhylla
+  - matbord och stol
+  - skrivbord och nattduksbord
+  - nya typer: runt soffbord, sidobord, hylla med lådor och bistrogrupp (ute)
+- **De nya typerna** har också enkla versioner byggda i appen.
+- **I 3D-vyn** (`src/view3d/FurnitureModel.tsx`):
+  - **Laddning:** `useGLTF` laddar modellen först när möbeln står i huset.
+  - **Placering och mått:** modellen vrids rätt, ställs på golvet och sträcks till möbelns bredd, djup och höjd.
+  - **Vald möbel:** markeras med en blå ram.
+  - **Under laddningen, och om laddningen misslyckas,** visas den enkla möbeln (`ModelBoundary`).
+- **I panelen:**
+  - **Utseende i 3D:** Verklighetstrogen (standard) eller Enkel (`Furniture.look = 'enkel'`).
+  - **Knappen Modellens mått** ger modellen dess egna proportioner.
+  - **Färgen** gäller bara den enkla möbeln.
+- **Byrån** behåller den enkla modellen. Poly Havens lådmöbel är 1,9 m hög och blev i stället "Hylla med lådor".
+- **Saknas hos Poly Haven:** moderna sängar, kök och badrum, så de är byggda i appen som förut.
+- **Stilen:** flera modeller är klassiska eller slitna, till exempel chesterfieldsoffan, det snidade nattduksbordet och den grå bokhyllan.
+- **I Drömhuset** visas de fyra nattduksborden nu som modellen.

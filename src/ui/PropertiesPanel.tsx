@@ -1,3 +1,4 @@
+import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
 import type { EquipPlace } from '../model/types';
@@ -1634,6 +1635,39 @@ function FurnitureProps({ f }: { f: Furniture }) {
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />
+      {FURN_MODELS[f.type] && (
+        <>
+          <label className="field">
+            <span>Utseende i 3D</span>
+            <select
+              value={f.look ?? 'modell'}
+              onChange={(e) => {
+                e.target.blur();
+                set({ look: e.target.value === 'enkel' ? 'enkel' : undefined });
+              }}
+            >
+              <option value="modell">Verklighetstrogen</option>
+              <option value="enkel">Enkel (byggd i appen)</option>
+            </select>
+          </label>
+          <p className="note">
+            {f.look === 'enkel'
+              ? 'Den enkla möbeln får färgen du väljer nedan.'
+              : `${FURN_MODELS[f.type].style}. Färgen nedan gäller bara den enkla möbeln. Modellen sträcks till måtten ovan.`}
+          </p>
+          {f.look !== 'enkel' && (f.w !== FURN_MODELS[f.type].size[0] || f.d !== FURN_MODELS[f.type].size[1] || f.h !== FURN_MODELS[f.type].size[2]) && (
+            <button
+              onClick={() => {
+                const [w, d, h] = FURN_MODELS[f.type].size;
+                set({ w, d, h });
+              }}
+              title="Så ser modellen ut som den är tänkt, utan att sträckas"
+            >
+              Modellens mått ({FURN_MODELS[f.type].size.map((v) => Math.round(v / 10)).join(' × ')} cm)
+            </button>
+          )}
+        </>
+      )}
       <NumberField label="Vinkel" value={f.rotation} unit="°" min={-360} onCommit={(v) => set({ rotation: ((Math.round(v) % 360) + 360) % 360 })} />
       <div className="field">
         <span>Färg</span>

@@ -1,6 +1,8 @@
 import { OrbitControls } from '@react-three/drei';
+import { GltfFurniture, ModelBoundary } from './FurnitureModel';
+import { furnModel } from '../model/furnmodels';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1275,6 +1277,17 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
     return { merged, mirrors };
   }, [parts, plant, selected, f.color]);
   useEffect(() => () => merged.forEach((x) => x.g.dispose()), [merged]);
+  const model = furnModel(f);
+  const coded = (
+    <>
+      {merged.map((x, i) => (
+        <mesh key={i} geometry={x.g} material={x.m} castShadow={!(x.m as THREE.MeshStandardMaterial).transparent} receiveShadow />
+      ))}
+      {mirrors.map((x, i) => (
+        <MirrorPlane key={'m' + i} w={x.w} h={x.h} pos={x.pos} />
+      ))}
+    </>
+  );
   return (
     <group
       position={[f.center.x * MM, place.y, f.center.y * MM]}
@@ -1288,12 +1301,16 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
         s.setSelection({ kind: 'furniture', id: f.id });
       }}
     >
-      {merged.map((x, i) => (
-        <mesh key={i} geometry={x.g} material={x.m} castShadow={!(x.m as THREE.MeshStandardMaterial).transparent} receiveShadow />
-      ))}
-      {mirrors.map((x, i) => (
-        <MirrorPlane key={'m' + i} w={x.w} h={x.h} pos={x.pos} />
-      ))}
+      {model ? (
+        // Färdig 3D-modell: den byggda möbeln visas medan modellen laddas, och om den inte går att ladda
+        <ModelBoundary fallback={coded}>
+          <Suspense fallback={coded}>
+            <GltfFurniture f={f} m={model} selected={selected} />
+          </Suspense>
+        </ModelBoundary>
+      ) : (
+        coded
+      )}
     </group>
   );
 }

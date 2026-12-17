@@ -256,6 +256,8 @@ export interface Furniture {
   h: number;
   /** Huvudfärg (tyg, lack …) */
   color: string;
+  /** 'enkel' = visa möbeln byggd i appen även om det finns en färdig 3D-modell */
+  look?: 'enkel';
 }
 
 export type StairShape = 'rak' | 'L' | 'U' | 'spiral';

@@ -59,4 +59,4 @@ Klar (se PLAN.md).
 
 ## Mindre förbättringar som noterats tidigare
 - [x] Hus med väggar som är sneda med flit får ett riktigt tak som följer väggarna (2026-12-12, se PLAN.md).
-- [ ] Färdiga 3D-möbelmodeller (t.ex. glTF) för några få möbler, om möblerna byggda i koden inte räcker. Fråga först innan något laddas ner.
+- [x] Färdiga 3D-möbelmodeller: klart 2026-12-17 (se PLAN.md), 13 modeller från Poly Haven. Kvar som idé: moderna sängar, kök och badrum finns inte hos Poly Haven – leta på andra ställen om det behövs, och fråga först.
