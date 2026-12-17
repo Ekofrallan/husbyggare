@@ -1,6 +1,7 @@
 // Three.js-material från materialbiblioteket, med texturer som upprepas i rätt skala.
 import * as THREE from 'three';
 import { materialSurface, materialUrl, type MaterialDef, type Surface } from '../model/materials';
+import { pbrFor, pbrUrl, type PbrDef } from './pbr';
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 const loader = new THREE.TextureLoader();
@@ -87,9 +88,15 @@ export function surfaceMaps(img: CanvasImageSource, s: Surface, S = 256) {
 /** UV-koordinaterna i geometrin är i meter – texturen upprepas en gång per materialets "tile". */
 export function threeMaterial(m: MaterialDef, opts: { double?: boolean; rotation?: number } = {}): THREE.MeshStandardMaterial {
   const rot = Math.round(opts.rotation ?? 0);
-  const key = `${m.id}|${m.tile}|${opts.double ? 2 : 1}|${rot}`;
+  const pbr = pbrFor(m.id);
+  const key = `${m.id}|${m.tile}|${m.color}|${opts.double ? 2 : 1}|${rot}|${pbr ? 'pbr' : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (pbr) {
+    const mat = pbrMaterial(m, pbr, rot, !!opts.double);
+    cache.set(key, mat);
+    return mat;
+  }
   const s = materialSurface(m);
   // Samma upprepning och läggriktning för färg-, relief- och glansbilden
   const place = (t: THREE.Texture) => {
@@ -123,6 +130,55 @@ export function threeMaterial(m: MaterialDef, opts: { double?: boolean; rotation
   tex.colorSpace = THREE.SRGBColorSpace;
   mat.map = tex;
   cache.set(key, mat);
+  return mat;
+}
+
+/** Medelfärg (linjär) för en laddad bild */
+function meanColor(img: CanvasImageSource): THREE.Color {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, 16, 16);
+  const d = ctx.getImageData(0, 0, 16, 16).data;
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) (r += lin(d[i])), (g += lin(d[i + 1])), (b += lin(d[i + 2]));
+  const n = d.length / 4;
+  return new THREE.Color(r / n, g / n, b / n);
+}
+
+/** Fotograferat material: färg, relief och grovhet/skuggor från tre bilder */
+function pbrMaterial(m: MaterialDef, p: PbrDef, rot: number, double: boolean): THREE.MeshStandardMaterial {
+  const place = (t: THREE.Texture) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1000 / p.size, 1000 / p.size);
+    t.rotation = (-(rot + (p.rot ?? 0)) * Math.PI) / 180;
+    t.anisotropy = 8;
+    return t;
+  };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: double ? THREE.DoubleSide : THREE.FrontSide });
+  const color = loader.load(pbrUrl(p, 'farg'), (t) => {
+    if (p.tint) {
+      // Färga om så att medelfärgen blir materialets egen färg
+      const mean = meanColor(t.image as CanvasImageSource);
+      const want = new THREE.Color(m.color);
+      const k = (a: number, b: number) => Math.min(4, a / Math.max(0.002, b));
+      mat.color.setRGB(k(want.r, mean.r), k(want.g, mean.g), k(want.b, mean.b));
+    }
+    mat.needsUpdate = true;
+    textureReady?.();
+  });
+  color.colorSpace = THREE.SRGBColorSpace;
+  mat.map = place(color);
+  mat.normalMap = place(loader.load(pbrUrl(p, 'relief'), () => textureReady?.()));
+  mat.normalScale.set(1, 1);
+  const arm = place(loader.load(pbrUrl(p, 'arm'), () => textureReady?.()));
+  mat.roughnessMap = arm;
+  mat.aoMap = arm;
+  mat.aoMapIntensity = 0.8;
   return mat;
 }
 

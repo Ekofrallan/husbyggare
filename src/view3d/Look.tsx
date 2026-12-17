@@ -2,7 +2,8 @@ import { Sky } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { loadSky, skyFile, type Weather } from './skies';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -51,15 +52,72 @@ export function Stars({ night }: { night: number }) {
   );
 }
 
-export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: Quality; sun?: [number, number, number]; sky?: number; night?: number }) {
+export function Look({
+  quality,
+  sun = SUN_DIR,
+  sky = 1,
+  night = 0,
+  elevation = 45,
+  weather = 'sol',
+}: {
+  quality: Quality;
+  sun?: [number, number, number];
+  sky?: number;
+  night?: number;
+  elevation?: number;
+  weather?: Weather;
+}) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
+  // Fotograferad himmel i snygg bild (inte på natten – då syns stjärnorna)
+  const photoSky = quality === 'snygg' && night <= 0.6;
+  const file = photoSky ? skyFile(weather, elevation) : null;
+  const [hdr, setHdr] = useState<{ file: string; env: THREE.Texture; bg: THREE.Texture; sunAngle: number } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let alive = true;
+    let env: THREE.Texture | null = null;
+    loadSky(file)
+      .then((s) => {
+        if (!alive) return;
+        const pmrem = new THREE.PMREMGenerator(gl);
+        env = pmrem.fromEquirectangular(s.tex).texture;
+        pmrem.dispose();
+        setHdr({ file, env, bg: s.tex, sunAngle: s.sunAngle });
+      })
+      .catch(() => alive && setHdr(null));
+    return () => {
+      alive = false;
+      env?.dispose();
+    };
+  }, [file, gl]);
+  const useHdr = !!(hdr && file && hdr.file === file);
+  // Himlen vrids så att solen i bilden står åt samma håll som solen i scenen
+  const rot = useHdr ? hdr!.sunAngle - Math.atan2(sun[2], sun[0]) : 0;
+  useEffect(() => {
+    if (!useHdr || !hdr) return;
+    scene.background = hdr.bg;
+    scene.backgroundRotation.set(0, rot, 0);
+    scene.backgroundIntensity = 0.55 * sky;
+    scene.environment = hdr.env;
+    scene.environmentRotation.set(0, rot, 0);
+    scene.environmentIntensity = (weather === 'mulet' ? 0.7 : 0.35) * sky;
+    invalidate();
+    return () => {
+      scene.background = null;
+      scene.environment = null;
+      scene.backgroundRotation.set(0, 0, 0);
+      scene.environmentRotation.set(0, 0, 0);
+      scene.backgroundIntensity = 1;
+      invalidate();
+    };
+  }, [useHdr, hdr, rot, sky, weather, scene, invalidate]);
 
   // Himmelsljus: en mjuk, jämn omgivning som lyser upp från alla håll och ger reflexer i glas och golv.
   // Räknas fram i webbläsaren – inga bilder behöver hämtas.
   useEffect(() => {
-    if (quality === 'snabb') return;
+    if (quality === 'snabb' || useHdr) return;
     const pmrem = new THREE.PMREMGenerator(gl);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
@@ -69,17 +127,18 @@ export function Look({ quality, sun = SUN_DIR, sky = 1, night = 0 }: { quality: 
       env.dispose();
       pmrem.dispose();
     };
-  }, [quality, gl, scene, invalidate]);
+  }, [quality, useHdr, gl, scene, invalidate]);
   // Himmelsljusets styrka följer tiden på dygnet
   useEffect(() => {
+    if (useHdr) return;
     scene.environmentIntensity = 0.3 * sky;
     invalidate();
-  }, [scene, sky, quality, invalidate]);
+  }, [scene, sky, quality, useHdr, invalidate]);
 
   if (quality === 'snabb') return null;
   return (
     <>
-      {night > 0.6 ? <color attach="background" args={['#0d1424']} /> : <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />}
+      {night > 0.6 ? <color attach="background" args={['#0d1424']} /> : useHdr ? null : <Sky distance={4000} sunPosition={sun} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />}
       {quality === 'snygg' ? (
         <EffectComposer multisampling={4} enableNormalPass={false}>
           {/* Mjuka skuggor där saker möts: hörn, golvlister, under möbler */}

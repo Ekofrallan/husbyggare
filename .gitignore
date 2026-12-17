@@ -13,3 +13,7 @@ public/_debug_*
 
 # Husen som sparas på servern
 data/
+
+# Fotograferade material och himlar (ca 170 MB) – hämtas med node scripts/hamta-texturer.cjs public
+public/texturer/
+public/himlar/

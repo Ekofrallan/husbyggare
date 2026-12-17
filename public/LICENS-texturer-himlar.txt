@@ -1,0 +1,10 @@
+Materialen i texturer/ och himlarna i himlar/ kommer från Poly Haven (https://polyhaven.com)
+och är släppta under CC0 (fri att använda, ingen namngivning krävs). Hämtade 2026-12-17.
+
+Material (färg, relief och arm-bild): wood_floor, oak_wood_planks, wood_planks_grey,
+large_grey_tiles, smooth_concrete_floor, white_planks_clean, red_brick, yellow_bricks,
+white_plaster_rough_01, roof_tiles, clay_roof_tiles_02 (2k) samt leafy_grass, gravel_floor,
+asphalt_02, yellow_flower_mulch, square_concrete_pavers (1k).
+
+Himlar (4k HDR): kloofendal_48d_partly_cloudy_puresky, qwantani_morning_puresky,
+belfast_sunset_puresky, kloofendal_overcast_puresky.

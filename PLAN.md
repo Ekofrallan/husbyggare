@@ -590,3 +590,18 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - **Panelen (Hus → Tomten → Detaljplanen):** fält för höjderna, takvinkeln och våningarna, husets egna värden (rött om de är för höga) och en lista med prickmark.
 - **Ritytan och situationsplanen** visar prickmarken prickad. Situationsplanen har en rad med husets höjd och vad planen tillåter.
 - **Inte med:** prickmark i 3D, fritt ritad prickmark och byggnadshöjd (PBF:s mätregel mot fasaden).
+
+## 2026-12-17 – Riktiga material och himmel (grafik steg 9)
+
+- **Material:** 16 fotograferade material från Poly Haven (CC0) i `public/texturer/<namn>/`. Varje material har färg (`farg.jpg`), relief (`relief.jpg`, OpenGL-normalbild) och `arm.jpg` (skuggor i skrymslen, grovhet och metall).
+  - `src/view3d/pbr.ts` kopplar appens material-id till bilderna, med hur stor yta en bild täcker (mm).
+  - Material med `tint` färgas om så att medelfärgen blir appens egen färg. Därför räcker en bild för all träpanel (vit, faluröd, gul, grå, svart), för puts och för svarta betongpannor.
+  - `threeMaterial` i `materials3d.ts` använder bilderna bara i snygg bild (`setPbr` från 3D-vyn). Våningarna byggs om när kvaliteten ändras.
+  - Plåt, takpapp, kakel, tapeter, matta, schackrutigt och målade väggar har kvar appens egna bilder.
+- **Himlar:** 4 himlar (4k HDR) i `public/himlar/`, via `src/view3d/skies.ts`.
+  - Himlen väljs efter solens höjd (under 10° solnedgång, under 30° morgon och eftermiddag, annars dag med moln) eller mulet.
+  - Den används som bakgrund och som himmelsljus.
+  - Himlen vrids så att solen i bilden står där 3D-vyns sol står. Den ljusaste punkten i bilden letas fram när den laddas.
+  - På natten visas stjärnhimlen som förut.
+- **Väder:** knapparna ☀ Sol och ☁ Mulet i tidspanelen (bara snygg bild). Mulet ger svag sol och mer himmelsljus.
+- **Inte i git:** bilderna (ca 170 MB) ligger inte i git. De hämtas med `node scripts/hamta-texturer.cjs public`, och licensen står i `public/LICENS-texturer-himlar.txt`. Docker-bygget tar med dem från mappen.

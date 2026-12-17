@@ -33,6 +33,8 @@ import { GlassEnv, reflective } from './GlassEnv';
 import { PlotLine } from './PlotLine';
 import { terrain } from '../model/terrain';
 import { PhotoDialog, PhotoRenderer } from './Photo';
+import { setPbr } from './pbr';
+import { loadWeather, saveWeather, type Weather } from './skies';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
@@ -226,6 +228,8 @@ export default function View3D() {
   const [quality, setQuality] = useState<Quality>(loadQuality);
   // Himmelsljus och himmel i både snygg och mellan
   const nice = quality !== 'snabb';
+  // Fotograferade material i snygg bild (läses när materialen skapas under ritningen nedan)
+  setPbr(quality === 'snygg');
   const [photo, setPhoto] = useState(false);
   // Tid på dygnet och årstid (sparas i webbläsaren)
   const [pickedLight, setLightState] = useState<Daylight>(loadLight);
@@ -234,6 +238,10 @@ export default function View3D() {
   const light = useMemo(() => (film.hour === null ? pickedLight : { ...pickedLight, hour: film.hour }), [pickedLight, film.hour]);
   const [sunOpen, setSunOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
+  // Väder (bara snygg bild): mulet ger mjukt ljus utan skarpa skuggor
+  const [weatherPicked, setWeatherPicked] = useState<Weather>(loadWeather);
+  const weather: Weather = quality === 'snygg' ? weatherPicked : 'sol';
+  const overcast = weather === 'mulet' ? 0.15 : 1;
   const setLight = (d: Daylight) => {
     saveLight(d);
     setLightState(d);
@@ -290,7 +298,7 @@ export default function View3D() {
         {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
-        <Look quality={quality} sun={sun} sky={ls.sky} night={night} />
+        <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
@@ -299,7 +307,7 @@ export default function View3D() {
         <directionalLight
           ref={sunRef}
           position={[b.center[0] + sun[0], sun[1], b.center[1] + sun[2]]}
-          intensity={(nice ? 2 : 1.6) * ls.sunIntensity + 0.12 * night}
+          intensity={(nice ? 2 : 1.6) * ls.sunIntensity * overcast + 0.12 * night}
           color={night > 0.5 ? '#9fb3d9' : ls.sunColor}
           castShadow
           shadow-mapSize={quality === 'snygg' ? [4096, 4096] : [2048, 2048]}
@@ -332,7 +340,8 @@ export default function View3D() {
         )}
         {visible.map((f) => (
           <FloorGroup
-            key={f.id}
+            // Ny kvalitet = nya material, så våningen byggs om
+            key={f.id + (quality === 'snygg' ? '+' : '')}
             floor={f}
             y={(elev.get(f.id) ?? 0) * MM}
             active={f.id === floor.id}
@@ -439,6 +448,22 @@ export default function View3D() {
                 Månad: {MONTHS[light.month - 1]}
                 <input type="range" min={1} max={12} step={1} value={light.month} onChange={(e) => setLight({ ...light, month: +e.target.value })} />
               </label>
+              {quality === 'snygg' && (
+                <div className="filter-presets">
+                  {(['sol', 'mulet'] as const).map((w) => (
+                    <button
+                      key={w}
+                      className={weatherPicked === w ? 'active' : ''}
+                      onClick={() => {
+                        saveWeather(w);
+                        setWeatherPicked(w);
+                      }}
+                    >
+                      {w === 'sol' ? '☀ Sol' : '☁ Mulet'}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="filter-presets">
                 <button onClick={() => setLight({ ...light, hour: 8 })}>Morgon</button>
                 <button onClick={() => setLight({ ...light, hour: 13 })}>Mitt på dagen</button>
