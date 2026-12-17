@@ -3,7 +3,7 @@ import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/op
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
 import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, Point, WallKind } from './model/types';
-export type DoorKind = 'dorr' | 'skjutdorr' | 'garageport' | 'oppning';
+export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
 export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt';

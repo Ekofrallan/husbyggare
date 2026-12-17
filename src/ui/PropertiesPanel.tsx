@@ -969,7 +969,7 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
   const roofHit = w ? intoRoof(house, floor, w, o) : 0;
   return (
     <section>
-      <h3>{OPENING_PRESETS[o.kind].label}</h3>
+      <h3>{o.kind === 'dorr' && o.leaves === 2 ? 'Pardörr' : OPENING_PRESETS[o.kind].label}</h3>
       <NumberField label="Bredd" value={o.width} unit="mm" min={300} onCommit={(v) => set({ width: v })} />
       <NumberField label="Höjd" value={o.height} unit="mm" min={300} onCommit={(v) => set({ height: v })} />
       {o.kind === 'fonster' && (
@@ -1011,10 +1011,26 @@ function OpeningProps({ o, floor }: { o: Opening; floor: Floor }) {
         </>
       )}
       {o.kind === 'dorr' && (
-        <div className="row">
-          <button onClick={() => set({ swing: (o.swing * -1) as 1 | -1 })}>Vänd sida</button>
-          <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt gångjärn</button>
-        </div>
+        <>
+          <label className="field">
+            <span>Dörrblad</span>
+            <select
+              value={o.leaves === 2 ? '2' : '1'}
+              onChange={(e) => {
+                const two = e.target.value === '2';
+                // En pardörr behöver vara bred nog för två blad; tillbaka till ett blad blir en vanlig dörr
+                set(two ? { leaves: 2, width: Math.max(o.width, 1200) } : { leaves: undefined, width: o.width > 1000 ? 1000 : o.width });
+              }}
+            >
+              <option value="1">Ett dörrblad</option>
+              <option value="2">Två dörrblad (pardörr)</option>
+            </select>
+          </label>
+          <div className="row">
+            <button onClick={() => set({ swing: (o.swing * -1) as 1 | -1 })}>Vänd sida</button>
+            {o.leaves !== 2 && <button onClick={() => set({ hingeAtStart: !o.hingeAtStart })}>Byt gångjärn</button>}
+          </div>
+        </>
       )}
       {isPassable(o) && <EntranceButton o={o} floor={floor} />}
       {roofHit > 0 && (

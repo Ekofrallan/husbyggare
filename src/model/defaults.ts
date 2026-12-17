@@ -17,6 +17,9 @@ export const WALL_PRESETS: Record<
   oppen: { label: 'Öppen sida (stolpar)', thickness: 120, height: 2500, bearing: true },
 };
 
+/** Pardörr: en slagdörr med två dörrblad som öppnas från mitten */
+export const PARDORR = { kind: 'dorr', width: 1400, height: 2100, sill: 0, leaves: 2 } as const;
+
 export const OPENING_PRESETS: Record<
   OpeningKind,
   { label: string; width: number; height: number; sill: number }

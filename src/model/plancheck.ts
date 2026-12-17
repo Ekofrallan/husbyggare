@@ -1044,6 +1044,9 @@ interface Sector {
   v: Point;
   r: number;
   pts: Point[];
+  /** Pardörr: det andra bladets gångjärn och riktning */
+  h2?: Point;
+  u2?: Point;
 }
 
 /** Dörrbladets svep: kvartscirkel från gångjärnet, punkter att testa mot möbler och väggar */
@@ -1053,19 +1056,27 @@ function doorSector(g: Gap): Sector {
   const v = mul(n, o.swing); // åt det håll dörren slår upp
   const face = o.swing === 1 ? halves.left : halves.right;
   const h = add(add(g.c, mul(u, -o.width / 2 + 40)), mul(v, face));
-  const r = o.width - 80;
+  const two = o.leaves === 2;
+  // Pardörr: två blad, vart och ett halva bredden, från var sin karmsida
+  const r = two ? o.width / 2 - 50 : o.width - 80;
+  const leaves: [Point, Point][] = [[h, u]];
+  if (two) leaves.push([add(add(g.c, mul(u, o.width / 2 - 40)), mul(v, face)), mul(u, -1)]);
   const pts: Point[] = [];
-  for (let rr = 150; rr <= r; rr += 100)
-    for (let a = 0; a <= 80; a += 10) {
-      const t = (a * Math.PI) / 180;
-      pts.push(add(h, add(mul(u, Math.cos(t) * rr), mul(v, Math.sin(t) * rr + 20))));
-    }
-  return { h, u, v, r, pts };
+  for (const [hh, uu] of leaves)
+    for (let rr = 150; rr <= r; rr += 100)
+      for (let a = 0; a <= 80; a += 10) {
+        const t = (a * Math.PI) / 180;
+        pts.push(add(hh, add(mul(uu, Math.cos(t) * rr), mul(v, Math.sin(t) * rr + 20))));
+      }
+  return two ? { h, u, v, r, pts, h2: leaves[1][0], u2: leaves[1][1] } : { h, u, v, r, pts };
 }
 
 function inSector(p: Point, s: Sector) {
   const d = sub(p, s.h);
-  return dot(d, s.u) >= 0 && dot(d, s.v) >= 0 && Math.hypot(d.x, d.y) <= s.r;
+  if (dot(d, s.u) >= 0 && dot(d, s.v) >= 0 && Math.hypot(d.x, d.y) <= s.r) return true;
+  if (!s.h2 || !s.u2) return false;
+  const d2 = sub(p, s.h2);
+  return dot(d2, s.u2) >= 0 && dot(d2, s.v) >= 0 && Math.hypot(d2.x, d2.y) <= s.r;
 }
 
 /** Ligger punkten inne i någon vägg (utom dörrens egen)? */

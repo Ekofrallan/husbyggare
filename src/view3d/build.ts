@@ -355,6 +355,10 @@ function buildOpening(w: Wall, o: Opening, maxH: number): Box[] {
       const s0 = o0 + (dirSign * L) / 2;
       out.push(wallBox(w, `${o.id}-leaf`, s0, s0 + L, 10, top - 10, 40, { ...ex, part: 'door' }));
     }
+  } else if (o.kind === 'dorr' && o.leaves === 2) {
+    const mid = (o0 + o1) / 2;
+    out.push(wallBox(w, `${o.id}-leaf`, o0 + 10, mid - 3, 0, top - 10, 40, { ...ex, part: 'door' }));
+    out.push(wallBox(w, `${o.id}-leaf2`, mid + 3, o1 - 10, 0, top - 10, 40, { ...ex, part: 'door' }));
   } else if (o.kind === 'dorr') {
     out.push(wallBox(w, `${o.id}-leaf`, o0 + 10, o1 - 10, 0, top - 10, 40, { ...ex, part: 'door' }));
   } else if (o.kind === 'garageport') {

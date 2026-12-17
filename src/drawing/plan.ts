@@ -145,6 +145,15 @@ function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
       out.push({ t: 'line', a: at(-0.08, -0.2), b: at(1, -0.2), width: LW.medium, layer: 'OPPNING' });
     }
     out.push({ t: 'line', a: at(dirSign * 0.15, 0.6), b: at(dirSign * 0.75, 0.6), width: LW.hair, layer: 'OPPNING' });
+  } else if (o.leaves === 2) {
+    // Pardörr: två blad från var sin karmsida som möts på mitten
+    for (const hingeSide of [-1, 1]) {
+      const H = at(hingeSide, o.swing);
+      const C = at(0, o.swing);
+      const O = add(H, mul(n, (o.swing * o.width) / 2));
+      out.push({ t: 'line', a: H, b: O, width: LW.medium, layer: 'OPPNING' });
+      out.push({ t: 'arc', c: H, r: o.width / 2, from: O, to: C, width: LW.hair, layer: 'OPPNING' });
+    }
   } else {
     const hingeSide = o.hingeAtStart ? -1 : 1;
     const H = at(hingeSide, o.swing);

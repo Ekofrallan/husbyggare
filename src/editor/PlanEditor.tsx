@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { roomTypeInfo, WALL_PRESETS } from '../model/defaults';
+import { PARDORR, roomTypeInfo, WALL_PRESETS } from '../model/defaults';
 import { add, cross, dist, dot, leftNormal, mul, normalize, samePoint, sub } from '../model/geometry';
 import {
   addOpening,
@@ -272,8 +272,10 @@ export function PlanEditor() {
   const clip = useStore((s) => s.clipOpening);
   const paste = pasting && clip ? clip : null;
   // Vad dörr-/fönsterverktyget sätter ut: en kopia när man klistrar in, annars en ny standarddörr/-fönster
-  const placeKind = paste ? paste.kind : tool === 'door' ? doorKind : 'fonster';
-  const placeWidth = paste ? paste.width : undefined;
+  // Pardörr: en slagdörr med två dörrblad, 1,4 m bred
+  const pardorr: Opening | null = !paste && tool === 'door' && doorKind === 'pardorr' ? { ...PARDORR, id: '', wallId: '', offset: 0, swing: 1, hingeAtStart: true } : null;
+  const placeKind = paste ? paste.kind : tool === 'door' ? (doorKind === 'pardorr' ? 'dorr' : doorKind) : 'fonster';
+  const placeWidth = paste ? paste.width : pardorr ? pardorr.width : undefined;
   const [elDrag, setElDrag] = useState<{ key: string; at: Point; along: Point; n: Point } | null>(null);
   const elPoints = useMemo(() => (tool === 'el' ? electricPoints(house).filter((p) => p.floorId === floor.id) : []), [tool, house, floor.id]);
   const space = useRef(false);
@@ -735,8 +737,8 @@ export function PlanEditor() {
       const pl = openingPlacement(floor, raw, placeKind, view.scale, placeWidth);
       if (pl?.valid)
         st().apply((f) =>
-          paste
-            ? addOpeningCopy(f, pl.wall.id, paste, pl.offset, pl.swing, pl.hingeAtStart)
+          paste || pardorr
+            ? addOpeningCopy(f, pl.wall.id, (paste ?? pardorr)!, pl.offset, pl.swing, pl.hingeAtStart)
             : addOpening(f, pl.wall.id, placeKind, pl.offset, pl.swing, pl.hingeAtStart),
         );
       return;
@@ -1575,6 +1577,7 @@ export function PlanEditor() {
                   wallId: placement.wall.id,
                   kind: placeKind,
                   model: paste?.model,
+                  leaves: (paste ?? pardorr)?.leaves,
                   offset: placement.offset,
                   width: placement.width,
                   height: 0,
@@ -1871,6 +1874,34 @@ function OpeningSymbol({
           // Infälld: streckad linje i väggen där dörrbladet går in (kassetten)
           <line x1={pa(dirSign, 0).x} y1={pa(dirSign, 0).y} x2={pa(dirSign * 3, 0).x} y2={pa(dirSign * 3, 0).y} stroke={stroke} strokeWidth={sw} strokeDasharray={`${px(5)} ${px(3)}`} />
         )}
+      </g>
+    );
+  }
+
+  // Pardörr: två dörrblad från var sin karmsida, öppna 90°, med var sin båge in mot mitten
+  if (o.leaves === 2) {
+    const face = mul(n, o.swing * ht);
+    const hr = o.width / 2;
+    const leaf = (side: number) => {
+      const H = add(add(c, mul(u, side * hw)), face);
+      const C = add(c, face);
+      const O = add(H, mul(n, o.swing * hr));
+      const sweep = cross(sub(O, H), sub(C, H)) > 0 ? 1 : 0;
+      return (
+        <g key={side}>
+          <line x1={H.x} y1={H.y} x2={O.x} y2={O.y} stroke={stroke} strokeWidth={px(selected ? 3 : 2)} />
+          <path d={`M ${O.x} ${O.y} A ${hr} ${hr} 0 0 ${sweep} ${C.x} ${C.y}`} fill="none" stroke={stroke} strokeWidth={sw * 0.7} strokeDasharray={`${px(4)} ${px(3)}`} />
+        </g>
+      );
+    };
+    return (
+      <g>
+        <polygon points={gapPts} fill={bg} stroke="none" />
+        <line x1={corner(-1, -1).x} y1={corner(-1, -1).y} x2={corner(-1, 1).x} y2={corner(-1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        <line x1={corner(1, -1).x} y1={corner(1, -1).y} x2={corner(1, 1).x} y2={corner(1, 1).y} stroke={color} strokeWidth={px(1.5)} />
+        {leaf(-1)}
+        {leaf(1)}
+        {selected && <polygon points={gapPts} fill="none" stroke={stroke} strokeWidth={sw} />}
       </g>
     );
   }

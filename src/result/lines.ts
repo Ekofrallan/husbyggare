@@ -48,6 +48,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   let shaped = 0;
   let outerDoors = 0;
   let innerDoors = 0;
+  let outerDouble = 0;
+  let innerDouble = 0;
   let glassSlides = 0;
   let innerSlides = 0;
   let pockets = 0;
@@ -73,7 +75,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
         winArea += windowArea(o);
         if (isShaped(o)) shaped++;
         if (o.bars) barSashes += windowSashes(o);
-      } else if (o.kind === 'dorr') outer ? outerDoors++ : innerDoors++;
+      } else if (o.kind === 'dorr' && o.leaves === 2) outer ? outerDouble++ : innerDouble++;
+      else if (o.kind === 'dorr') outer ? outerDoors++ : innerDoors++;
       else if (o.kind === 'skjutdorr') {
         if ((o.model ?? (outer ? 'glas' : 'vagghangd')) === 'glas') glassSlides++;
         else if (o.model === 'pocket') pockets++;
@@ -130,8 +133,10 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Spröjs (tillägg per fönsterbåge)', 'st', barSashes);
   add('Fönster och dörrar', 'Formfönster – runt, halvcirkel eller trekant (tillägg per fönster)', 'st', shaped);
   add('Fönster och dörrar', 'Ytterdörr (isolerad, med karm och lås)', 'st', outerDoors);
+  add('Fönster och dörrar', 'Ytterdörr, pardörr (två dörrblad, isolerad, med karm och lås)', 'st', outerDouble);
   add('Fönster och dörrar', 'Skjutdörr/glasparti mot altan', 'st', glassSlides);
   add('Fönster och dörrar', 'Innerdörr med karm, foder och trycke', 'st', innerDoors);
+  add('Fönster och dörrar', 'Innerdörr, pardörr med karm, foder och trycken', 'st', innerDouble);
   add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);

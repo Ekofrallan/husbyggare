@@ -237,6 +237,8 @@ const RULES: Rule[] = [
   [/^Fönster/i, 7000, 1500],
   [/^Spröjs/i, 900, 0],
   [/^Formfönster/i, 4000, 1000],
+  [/Ytterdörr, pardörr/i, 45000, 6000],
+  [/Innerdörr, pardörr/i, 8000, 3500],
   [/Ytterdörr/i, 25000, 4000],
   [/glasparti mot altan/i, 30000, 5000],
   [/Innerdörr/i, 4000, 2000],

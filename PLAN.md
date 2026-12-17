@@ -663,3 +663,19 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   - Punktljusen, alltså rummens lampor och lampan vid entrén, får lysa. Lampkuporna lyser också.
   - Exponeringen siktar på ett mörkare medelljus på kvällen (0,03 i stället för 0,16).
   - Provat med Drömhuset kl. 18 i december: varma fönster och entréljus utifrån, varmt lampljus inne.
+
+## 2026-12-17 – Pardörr (dubbel dörr)
+
+- Slagdörrar kan ha två dörrblad (`Opening.leaves = 2`).
+  - Verktyget **Dörr** har ett nytt val, **Pardörr**, som sätter ut en dörr på 1,4 m (`PARDORR` i `defaults.ts`).
+  - På en markerad dörr finns valet **Dörrblad: Ett / Två (pardörr)**. Två blad gör dörren minst 1,2 m bred, och Byt gångjärn döljs.
+- **Ritningen** (editorn och PDF/DXF): två blad från var sin karmsida, med var sin båge in mot mitten.
+- **Fasadritningen:** skarv på mitten och ett handtag på varje blad.
+- **3D:** två dörrblad med 6 mm springa och handtag vid mitten, inne och ute.
+- **Kontrollen av planlösningen:** svepet räknas för båda bladen, med halva bredden var.
+- **Materiallistan:** egna rader och priser.
+
+  | Rad | Material | Arbete |
+  |---|---|---|
+  | Ytterdörr, pardörr | 45 000 kr | 6 000 kr |
+  | Innerdörr, pardörr | 8 000 kr | 3 500 kr |

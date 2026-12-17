@@ -106,6 +106,8 @@ export interface Opening {
   floorCut?: 'vaxel' | 'schakt';
   /** Schaktets djup från väggens insida (mm) */
   voidDepth?: number;
+  /** Slagdörr: två dörrblad som öppnas från mitten (pardörr). Utan värde: ett dörrblad. */
+  leaves?: 2;
   /** Fönster: antal bågar sida vid sida (1 = hel ruta). Utan värde: hel under 800 mm bredd, annars 2. */
   sashes?: 1 | 2 | 3;
   /** Fönster: spröjs per båge, kolumner × rader rutor (t.ex. '2x2'). Utan värde: inga spröjs. */

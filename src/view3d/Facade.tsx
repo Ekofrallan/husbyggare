@@ -164,14 +164,18 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
       }
       // Dörrhandtag på båda sidor, på låssidan
       if (o.kind === 'dorr') {
-        const latch = o.hingeAtStart ? o1 - 90 : o0 + 90;
-        const dir = o.hingeAtStart ? -1 : 1;
+        const mid = (o0 + o1) / 2;
+        // Pardörr: ett handtag på varje blad, intill mitten, som pekar utåt mot gångjärnen
+        const handles: [number, number][] =
+          o.leaves === 2 ? [[mid - 70, -1], [mid + 70, 1]] : [[o.hingeAtStart ? o1 - 90 : o0 + 90, o.hingeAtStart ? -1 : 1]];
         for (const [n, facade] of sides) {
           if (facade ? !show.outer : !show.inner) continue;
           const k = facade ? inset : -inset;
-          P(w, n, latch - 25, latch + 25, 1000, 1070, k + 20, k + 32, 'metal');
-          P(w, n, Math.min(latch, latch + dir * 130), Math.max(latch, latch + dir * 130), 1020, 1045, k + 50, k + 70, 'metal');
-          P(w, n, latch - 10, latch + 10, 1022, 1043, k + 32, k + 60, 'metal');
+          for (const [latch, dir] of handles) {
+            P(w, n, latch - 25, latch + 25, 1000, 1070, k + 20, k + 32, 'metal');
+            P(w, n, Math.min(latch, latch + dir * 130), Math.max(latch, latch + dir * 130), 1020, 1045, k + 50, k + 70, 'metal');
+            P(w, n, latch - 10, latch + 10, 1022, 1043, k + 32, k + 60, 'metal');
+          }
         }
         // Lampa vid entrén: utanför ytterdörrar på nedersta våningen, på låssidan
         if (outN && lowest && show.outer) {

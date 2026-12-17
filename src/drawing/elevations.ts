@@ -159,8 +159,15 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       } else {
         openingPrims.push(rect(x0, y0, x1, y1, LW.medium, '#f4efe7'));
         openingPrims.push(rect(x0 + f, y0, x1 - f, y1 + f, LW.thin));
-        const hx = o.hingeAtStart ? x1 - f - 80 : x0 + f + 80;
-        openingPrims.push({ t: 'line', a: { x: hx, y: -(base + 1000) }, b: { x: hx + (o.hingeAtStart ? -120 : 120), y: -(base + 1000) }, width: LW.medium, layer: 'FASAD' });
+        if (o.leaves === 2) {
+          // Pardörr: skarv på mitten och ett handtag på varje blad
+          const xm = (x0 + x1) / 2;
+          openingPrims.push({ t: 'line', a: { x: xm, y: y0 }, b: { x: xm, y: y1 + f }, width: LW.thin, layer: 'FASAD' });
+          for (const s of [-1, 1]) openingPrims.push({ t: 'line', a: { x: xm + s * 70, y: -(base + 1000) }, b: { x: xm + s * 190, y: -(base + 1000) }, width: LW.medium, layer: 'FASAD' });
+        } else {
+          const hx = o.hingeAtStart ? x1 - f - 80 : x0 + f + 80;
+          openingPrims.push({ t: 'line', a: { x: hx, y: -(base + 1000) }, b: { x: hx + (o.hingeAtStart ? -120 : 120), y: -(base + 1000) }, width: LW.medium, layer: 'FASAD' });
+        }
       }
     }
   }

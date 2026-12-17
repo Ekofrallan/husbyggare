@@ -75,6 +75,9 @@ export function ToolOptions() {
         <button className={doorKind === 'dorr' ? 'active' : ''} onClick={() => s().setDoorKind('dorr')}>
           Slagdörr
         </button>
+        <button className={doorKind === 'pardorr' ? 'active' : ''} onClick={() => s().setDoorKind('pardorr')} title="Dubbel dörr med två dörrblad som öppnas från mitten, t.ex. en bred entrédörr">
+          Pardörr
+        </button>
         <button className={doorKind === 'skjutdorr' ? 'active' : ''} onClick={() => s().setDoorKind('skjutdorr')}>
           Skjutdörr
         </button>
