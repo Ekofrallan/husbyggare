@@ -705,7 +705,7 @@ function FloorGroup({
       clip,
       (w) => outwardNormal(w, rooms),
     );
-    const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor))) : [];
+    const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor), floor.walls)) : [];
     // Räcken runt öppna schakt längs höga fönster från våningen under
     const rails = voidRailings(house, floorBelow(house, floor));
     if (rails.length) walls.push(...buildWalls({ ...floor, walls: rails, openings: [] }, cut));

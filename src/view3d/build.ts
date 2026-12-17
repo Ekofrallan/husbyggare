@@ -5,7 +5,7 @@ import { openSidePosts, solidSpans } from '../model/stairpass';
 // så att samma logik kan återanvändas (t.ex. för stomme och materiallistor senare).
 //
 // Koordinater i 3D (meter): x = planens x, z = planens y, y = uppåt.
-import { add, dist, mul } from '../model/geometry';
+import { add, dist, mul, projectOnSegment } from '../model/geometry';
 import { wallDir, wallLength } from '../model/ops';
 import { wallHalves, wallShifts } from '../model/wallshift';
 import { wallPolygons } from '../model/wallgeom';
@@ -478,7 +478,11 @@ const centroid = (pts: Point[]) => ({ x: pts.reduce((s, p) => s + p.x, 0) / pts.
  * Öppen (vangstycken eller mittbalk): tunna plansteg, ev. sättsteg, och vangstycken/mittbalk under stegen,
  * med stolpar under svängen – öppet under trappan.
  */
-export function buildStair(st: Stair, f2f: number): Box[] {
+export function buildStair(st: Stair, f2f: number, walls: Wall[] = []): Box[] {
+  return [...buildStair0(st, f2f), ...stairRailing(st, f2f, walls)];
+}
+
+function buildStair0(st: Stair, f2f: number): Box[] {
   const g = stairGeometry(st, f2f);
   const b = stairBuild(st);
   if (isSpiral(st)) {
@@ -544,6 +548,125 @@ export function buildStair(st: Stair, f2f: number): Box[] {
 }
 
 /** Husets mittpunkt och storlek, för kameran */
+/** Räckeshöjd över stegets framkant (BBR: 0,9 m i trappor i bostäder) */
+const RAIL_H = 900;
+
+const dot2 = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
+
+/** En lutande list i ett lodrätt plan från p till q: underkant ha → hb, höjd t, bredd d (mm) */
+function slopedBar(key: string, stairId: string, p: Point, q: Point, ha: number, hb: number, t: number, d: number, part: Box['part'] = 'stair', top?: [number, number]): Box | null {
+  const L = dist(p, q);
+  if (L < 5) return null;
+  const u = mul({ x: q.x - p.x, y: q.y - p.y }, 1 / L);
+  const [ta, tb] = top ?? [ha + t, hb + t];
+  return {
+    key,
+    pos: toWorld(p, 0),
+    size: [0, 0, d * MM],
+    rotY: -Math.atan2(u.y, u.x),
+    stairId,
+    part,
+    face: [[0, ha], [L, hb], [L, tb], [0, ta]],
+  };
+}
+
+/**
+ * Ledstång och räcke: följer trappans långsidor (där vangstyckena sitter). Ligger sidan mot en vägg
+ * blir det en ledstång på konsoler en bit ut från väggen, annars ett räcke med spjälor (högst 10 cm
+ * mellan) eller glas, med en handledare överst. Höjden följer lutningen, 0,9 m över stegens framkant.
+ */
+function stairRailing(st: Stair, f2f: number, walls: Wall[]): Box[] {
+  const kind = st.railing ?? 'spjalor';
+  if (kind === 'inget') return [];
+  const g = stairGeometry(st, f2f);
+  const out: Box[] = [];
+  const push = (b: Box | null) => {
+    if (b) out.push(b);
+  };
+  const sq = (c: Point, h: number): Point[] => [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x + h, y: c.y + h }, { x: c.x - h, y: c.y + h }];
+  const pillar = (key: string, c: Point, half: number, h0: number, h1: number) => {
+    if (h1 - h0 > 1) out.push({ key: st.id + '-' + key, pos: [0, 0, 0], size: [1, 1, 1], rotY: 0, stairId: st.id, part: 'stair', prism: { pts: sq(c, half), h0, h1 } });
+  };
+
+  if (isSpiral(st)) {
+    // Handledare som binder ihop räckesspjälornas toppar längs ytterkanten
+    const tops = g.steps.map((s) => {
+      const p = s.sides[Math.floor(s.sides.length / 2)][0];
+      const d = dist(p, st.center) || 1;
+      return { c: add(st.center, mul({ x: p.x - st.center.x, y: p.y - st.center.y }, (d - 40) / d)), h: s.n * g.rise + RAIL_H };
+    });
+    for (let i = 0; i + 1 < tops.length; i++) push(slopedBar(st.id + '-hr' + i, st.id, tops[i].c, tops[i + 1].c, tops[i].h - 45, tops[i + 1].h - 45, 45, 45));
+    return out;
+  }
+
+  const nearWall = (a: Point, b: Point) => {
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return walls.some((w) => w.kind !== 'racke' && w.kind !== 'oppen' && projectOnSegment(m, w.a, w.b).dist <= w.thickness / 2 + 120);
+  };
+  // Höjd på räcket vid punkten p på steg s: följer lutningen från framkanten till nästa stegs framkant
+  const railAt = (s: (typeof g.steps)[number], p: Point) => {
+    const top = s.n * g.rise;
+    if (!s.front || s.kind !== 'steg') return top + RAIL_H;
+    const [f0, f1] = s.front;
+    const fl = dist(f0, f1) || 1;
+    let n = { x: -(f1.y - f0.y) / fl, y: (f1.x - f0.x) / fl };
+    const c = centroid(s.poly);
+    if (dot2(n, { x: c.x - f0.x, y: c.y - f0.y }) < 0) n = { x: -n.x, y: -n.y };
+    const depth = Math.max(...s.poly.map((q) => dot2(n, { x: q.x - f0.x, y: q.y - f0.y }))) || 1;
+    const t = Math.max(0, Math.min(1, dot2(n, { x: p.x - f0.x, y: p.y - f0.y }) / depth));
+    return top + RAIL_H + g.rise * t;
+  };
+  let lowest: { p: Point; h: number } | null = null;
+  g.steps.forEach((s, i) => {
+    const top = s.n * g.rise;
+    const c = centroid(s.poly);
+    s.sides.forEach(([p0, q0], k) => {
+      // Flytta in linjen lite mot trappans mitt (räcket står på vangstycket, ledstången en bit från väggen)
+      const wall = nearWall(p0, q0);
+      const L = dist(p0, q0) || 1;
+      let n = { x: -(q0.y - p0.y) / L, y: (q0.x - p0.x) / L };
+      if (dot2(n, { x: c.x - p0.x, y: c.y - p0.y }) < 0) n = { x: -n.x, y: -n.y };
+      const inset = wall ? 70 : 30;
+      const p = add(p0, mul(n, inset)), q = add(q0, mul(n, inset));
+      const hp = railAt(s, p), hq = railAt(s, q);
+      const key = st.id + '-rl' + i + '-' + k;
+      if (wall) {
+        // Ledstång (45 mm) och en konsol in i väggen på vart tredje steg
+        push(slopedBar(key + '-h', st.id, p, q, hp - 45, hq - 45, 45, 45));
+        if (i % 3 === 1) {
+          const m = add(mul(add(p, q), 0.5), mul(n, -40));
+          pillar(key + '-k', m, 8, (hp + hq) / 2 - 110, (hp + hq) / 2 - 40);
+        }
+        return;
+      }
+      // Handledare överst
+      push(slopedBar(key + '-h', st.id, p, q, hp - 50, hq - 50, 50, 60));
+      if (kind === 'glas') {
+        // Glasskiva mellan steget och handledaren
+        push(slopedBar(key + '-g', st.id, p, q, top + 60, top + 60, 0, 12, 'glass', [hp - 60, hq - 60]));
+      } else {
+        // Spjälor, högst 10 cm mellan (barnsäkert)
+        const cnt = Math.max(1, Math.ceil(L / 120));
+        for (let j = 0; j < cnt; j++) {
+          const f = (j + 0.5) / cnt;
+          const at = add(p, mul({ x: q.x - p.x, y: q.y - p.y }, f));
+          pillar(key + '-s' + j, at, 11, top, hp + (hq - hp) * f - 50);
+        }
+      }
+      // Stolpar vid vilplanets och de svängda stegens hörn
+      if (s.kind !== 'steg') {
+        pillar(key + '-p0', p, 35, top - 160, hp + 40);
+        pillar(key + '-p1', q, 35, top - 160, hq + 40);
+      }
+      if (!lowest || hp < lowest.h) lowest = { p, h: hp };
+    });
+  });
+  // Startstolpe vid nedersta steget på den öppna sidan
+  const lo = lowest as { p: Point; h: number } | null;
+  if (lo) pillar('start', lo.p, 40, 0, lo.h + 40);
+  return out;
+}
+
 export function bounds(floors: Floor[]) {
   const pts = floors.flatMap((f) => f.walls.flatMap((w) => [w.a, w.b]));
   if (!pts.length) return { center: [0, 0] as [number, number], size: 10 };

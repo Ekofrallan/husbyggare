@@ -301,6 +301,8 @@ export interface Stair {
   sweep?: number;
   /** Svävande trappa: hur väggen som stegen sitter i förstärks */
   wallFix?: 'regel' | 'stal' | 'massiv';
+  /** Räcke på trappans öppna sidor: spjälor (standard), glas eller inget. Mot väggen sitter alltid en ledstång (utom vid inget). */
+  railing?: 'spjalor' | 'glas' | 'inget';
 }
 
 export type StairBuild = 'massiv' | 'vang' | 'mittbalk' | 'svavande';

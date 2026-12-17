@@ -12,7 +12,7 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 - [x] **Gräs på entréplattan:** grässtrån växer upp genom betongplattan vid entrén. Gräset ska hålla sig borta från plattor och altaner.
 - [x] **Kakel på väggänden:** där tvättstugans vägg slutar mot det stora rummet på plan 1 syns tvättstugans vita kakel som en smal rand.
 - [x] **Taket på avstånd:** takpannornas bild upprepar sig i ett tydligt rutmönster när man ser taket på håll.
-- [ ] **Trappan saknar ledstång och räcke:** det finns inte i appen alls. Vilplanet står dessutom på ett enda tunt ben.
+- [x] **Trappan saknar ledstång och räcke:** det finns inte i appen alls. Vilplanet står dessutom på ett enda tunt ben.
 - [ ] **Badrummet på plan 2:** golv och väggar är helt släta, utan mönster av klinker eller kakel.
 - [ ] **Rummen inomhus på dagen:** de ser gråa och platta ut, med lite ljus från fönstren och grått tak.
 - [ ] **Fönstren på kvällen:** glaset lyser som en jämn, platt yta i stället för att man ser in i ett upplyst rum.

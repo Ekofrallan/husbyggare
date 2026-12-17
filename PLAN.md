@@ -686,3 +686,12 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Väggändar:** innerväggar förlängs 1 mm mindre i ändarna (`build.ts`). Då hamnar väggänden inte i samma plan som grannväggens sida, och tvättstugans kakel flimrar inte längre fram som en rand i rummet bredvid.
 - **Upprepade mönster:** tak, gräs, grus och asfalt i Snygg har mjuka ljusare och mörkare fläckar (`macro` i `pbr.ts`, `antiTile` i `materials3d.ts`). Då syns det inte på håll att bilden upprepas i ett rutmönster.
 - **Garageporten** var inget fel. Linjerna såg sneda ut på grund av perspektivet.
+
+## 2026-12-17 – Ledstång och räcke i trappor (3D)
+
+- Trappor har ledstång och räcke i 3D (`stairRailing` i `build.ts`). De följer trappans långsidor, där vangstyckena sitter, och höjden följer lutningen 0,9 m över stegens framkant.
+- **Mot en vägg:** en sida som ligger inom 12 cm från en vägg får en ledstång på konsoler.
+- **Öppen sida:** handledare och spjälor med högst 10 cm mellanrum, eller glas. Det finns stolpar vid vilplanets hörn och en startstolpe vid nedersta steget.
+- **Spiraltrappor:** de får en handledare över räckesspjälorna.
+- **Valet** finns i trappans panel: `Stair.railing` = spjälor (standard), glas eller inget. Väljer man inget varnar panelen enligt BBR.
+- **Inte med än:** räcket syns inte på 2D-ritningarna, och vilplanets räcke gör ett hopp på en steghöjd mot nästa lopp.

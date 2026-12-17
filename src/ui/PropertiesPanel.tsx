@@ -510,6 +510,22 @@ function StairBuildOptions({ s, floor }: { s: Stair; floor: Floor }) {
           <option value="svavande">Svävande – stegen sitter i väggen</option>
         </select>
       </label>
+      <label className="field">
+        <span>Räcke på öppna sidor</span>
+        <select
+          value={s.railing ?? 'spjalor'}
+          onChange={(e) => {
+            e.target.blur();
+            set({ railing: e.target.value as 'spjalor' | 'glas' | 'inget' });
+          }}
+        >
+          <option value="spjalor">Spjälor och handledare</option>
+          <option value="glas">Glas och handledare</option>
+          <option value="inget">Inget räcke och ingen ledstång</option>
+        </select>
+      </label>
+      {(s.railing ?? 'spjalor') !== 'inget' && <p className="note">Mot väggen sitter en ledstång. Räcket och ledstången följer trappan 0,9 m över stegen (BBR).</p>}
+      {s.railing === 'inget' && <p className="warn">En trappa ska ha ledstång, och räcke där det är öppet (BBR).</p>}
       {build === 'svavande' && <FloatOptions s={s} floor={floor} set={set} />}
       {build !== 'massiv' && build !== 'svavande' && (
         <>
