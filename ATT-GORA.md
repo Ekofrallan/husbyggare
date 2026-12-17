@@ -15,7 +15,7 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 - [x] **Trappan saknar ledstång och räcke:** det finns inte i appen alls. Vilplanet står dessutom på ett enda tunt ben.
 - [x] **Badrummet på plan 2:** golv och väggar är helt släta, utan mönster av klinker eller kakel.
 - [x] **Rummen inomhus på dagen:** de ser gråa och platta ut, med lite ljus från fönstren och grått tak.
-- [ ] **Fönstren på kvällen:** glaset lyser som en jämn, platt yta i stället för att man ser in i ett upplyst rum.
+- [x] **Fönstren på kvällen:** inget fel. På nära håll ser man in i rummet, med taklampan och väggarna. På avstånd ser rummen jämnt ljusa ut, eftersom de flesta saknar möbler och lamporna inte kastar skuggor. Idé: gardiner eller lampor som kastar skuggor.
 - [ ] **Drömhusets entré (tips, inget fel):** den består av två vanliga dörrar bredvid varandra och kan bytas mot en pardörr.
 
 ## Idéer att ta tag i
