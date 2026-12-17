@@ -5,6 +5,7 @@ import { formatArea, formatM } from '../editor/format';
 import { compassName, planBearing } from '../model/north';
 import { DEFAULT_MIN_DIST, houseFootprint, plotCheck, plotWarnings, rectPlot, rotatePlot } from '../model/plot';
 import type { House, Plot } from '../model/types';
+import { heights, planRuleWarnings } from '../model/detaljplan';
 import { useStore } from '../store';
 import { NumberField, TextField } from './fields';
 
@@ -56,7 +57,9 @@ export function PlotSection() {
       </>
     );
 
-  const warns = plotWarnings(house);
+  const warns = [...plotWarnings(house), ...planRuleWarnings(house)];
+  const h = heights(house);
+  const mOpt = (v: number | undefined) => (v == null ? '' : String(v / 1000));
   return (
     <>
       <h3>Tomten</h3>
@@ -99,6 +102,67 @@ export function PlotSection() {
       </label>
       {rule === 'm2' && <NumberField label="Största byggnadsarea" value={plot.maxBya ?? 0} unit="m²" onCommit={(v) => set({ maxBya: v })} />}
       {rule === 'pct' && <NumberField label="Största andel av tomten" value={plot.maxPct ?? 0} unit="%" onCommit={(v) => set({ maxPct: Math.min(100, v) })} />}
+      <p className="note">Lämna tomt det som detaljplanen inte säger något om.</p>
+      <OptField label="Högsta nockhöjd" unit="m" value={mOpt(plot.maxNock)} onCommit={(v) => set({ maxNock: v == null ? undefined : Math.round(v * 1000) })} />
+      <OptField label="Högsta totalhöjd" unit="m" value={mOpt(plot.maxTotal)} onCommit={(v) => set({ maxTotal: v == null ? undefined : Math.round(v * 1000) })} />
+      <div className="field">
+        <span>Takvinkel</span>
+        <span className="row">
+          <OptInput value={plot.pitchMin == null ? '' : String(plot.pitchMin)} placeholder="från" onCommit={(v) => set({ pitchMin: v ?? undefined })} />
+          –
+          <OptInput value={plot.pitchMax == null ? '' : String(plot.pitchMax)} placeholder="till" onCommit={(v) => set({ pitchMax: v ?? undefined })} />
+          °
+        </span>
+      </div>
+      <OptField label="Högsta antal våningar" unit="st" value={plot.maxFloors == null ? '' : String(plot.maxFloors)} onCommit={(v) => set({ maxFloors: v == null ? undefined : Math.round(v) })} />
+      {h && (
+        <dl className="facts">
+          <dt>Husets nockhöjd</dt>
+          <dd className={plot.maxNock != null ? (h.nock > plot.maxNock + 1 ? 'bad' : 'good') : undefined}>{formatM(h.nock)}</dd>
+          {h.total > h.nock + 1 && (
+            <>
+              <dt>Totalhöjd (skorsten)</dt>
+              <dd className={plot.maxTotal != null ? (h.total > plot.maxTotal + 1 ? 'bad' : 'good') : undefined}>{formatM(h.total)}</dd>
+            </>
+          )}
+          <dt>Takvinkel</dt>
+          <dd>{h.pitch == null ? 'platt tak' : `${h.pitch}°`}</dd>
+          <dt>Våningar</dt>
+          <dd className={plot.maxFloors != null ? (h.floors > plot.maxFloors ? 'bad' : 'good') : undefined}>{h.floors} st</dd>
+        </dl>
+      )}
+      <p className="note">Höjderna räknas från medelmarknivån, marken invid husets hörn i snitt.</p>
+      <div className="field">
+        <span>Prickmark (får inte bebyggas)</span>
+      </div>
+      {(plot.prick ?? []).map((p, i) => (
+        <div key={i} className="row wrap plot-prick">
+          <select
+            value={p.side}
+            onChange={(e) => set({ prick: (plot.prick ?? []).map((x, j) => (j === i ? { ...x, side: Number(e.target.value) } : x)) })}
+          >
+            {info.sides.map((s) => (
+              <option key={s.index} value={s.index}>
+                Sida {s.index + 1}
+                {sideName(house, s.from, s.to) ? ' mot ' + sideName(house, s.from, s.to) : ''} ({formatM(s.length)})
+              </option>
+            ))}
+          </select>
+          <OptInput
+            value={String(p.depth / 1000)}
+            onCommit={(v) => v != null && v > 0 && set({ prick: (plot.prick ?? []).map((x, j) => (j === i ? { ...x, depth: Math.round(v * 1000) } : x)) })}
+          />
+          m in
+          <button title="Ta bort prickmarken" onClick={() => set({ prick: (plot.prick ?? []).filter((_, j) => j !== i) })}>
+            ✕
+          </button>
+        </div>
+      ))}
+      <button onClick={() => set({ prick: [...(plot.prick ?? []), { side: 0, depth: 6000 }] })}>+ Prickmark längs en gräns</button>
+      <p className="note">
+        Prickmark är ofta en remsa längs gatan, t.ex. 6 m. Välj vilken sida av tomten den ligger mot och hur djup den är. Den syns prickad på
+        ritningen och situationsplanen.
+      </p>
 
       <h4 className="plot-h">Avstånd till gränserna</h4>
       {info.empty ? (
@@ -144,6 +208,46 @@ export function PlotSection() {
         bygglovet ska ritas på kommunens nybyggnadskarta.
       </p>
     </>
+  );
+}
+
+/** Tal som får lämnas tomt (= ingen bestämmelse) */
+function OptInput({ value, placeholder, onCommit }: { value: string; placeholder?: string; onCommit: (v: number | null) => void }) {
+  const [text, setText] = useState(value.replace('.', ','));
+  const [was, setWas] = useState(value);
+  if (was !== value) {
+    setWas(value);
+    setText(value.replace('.', ','));
+  }
+  return (
+    <input
+      className="opt-num"
+      style={{ width: 64 }}
+      value={text}
+      placeholder={placeholder}
+      inputMode="decimal"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const t = text.trim().replace(',', '.');
+        if (t === '') return onCommit(null);
+        const v = parseFloat(t);
+        if (Number.isFinite(v) && v >= 0) onCommit(v);
+        else setText(value.replace('.', ','));
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  );
+}
+
+function OptField({ label, unit, value, onCommit }: { label: string; unit: string; value: string; onCommit: (v: number | null) => void }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <span className="row">
+        <OptInput value={value} placeholder="–" onCommit={onCommit} />
+        {unit}
+      </span>
+    </label>
   );
 }
 

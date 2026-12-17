@@ -578,3 +578,15 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
 - **Saknas hos Poly Haven:** moderna sängar, kök och badrum, så de är byggda i appen som förut.
 - **Stilen:** flera modeller är klassiska eller slitna, till exempel chesterfieldsoffan, det snidade nattduksbordet och den grå bokhyllan.
 - **I Drömhuset** visas de fyra nattduksborden nu som modellen.
+
+## 2026-12-17 – Detaljplanens regler
+
+- **Nytt i `src/model/detaljplan.ts`:**
+  - `heights(house)` räknar medelmarknivån (marken vid husets hörn i snitt), nockhöjden (takets högsta punkt), totalhöjden (med skorsten), antal våningar ovan mark och takvinkeln.
+  - `prickPolys(house)` gör prickmarken till remsor längs valda sidor av tomtgränsen, klippta till tomten.
+  - `planRuleWarnings(house)` ger varningar, som syns under Tomten och i Resultat (källa "Detaljplanen").
+  - `planRuleLines(house)` ger raden till situationsplanen.
+- **Plot** har fått `maxNock`, `maxTotal`, `pitchMin`, `pitchMax`, `maxFloors` och `prick: {side, depth}[]`. Tomma fält betyder att detaljplanen inte säger något.
+- **Panelen (Hus → Tomten → Detaljplanen):** fält för höjderna, takvinkeln och våningarna, husets egna värden (rött om de är för höga) och en lista med prickmark.
+- **Ritytan och situationsplanen** visar prickmarken prickad. Situationsplanen har en rad med husets höjd och vad planen tillåter.
+- **Inte med:** prickmark i 3D, fritt ritad prickmark och byggnadshöjd (PBF:s mätregel mot fasaden).

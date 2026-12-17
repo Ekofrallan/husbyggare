@@ -522,4 +522,15 @@ export interface Plot {
   maxBya?: number;
   /** Eller: största byggnadsarea i procent av tomtens area */
   maxPct?: number;
+  /** Högsta nockhöjd (mm över medelmarknivån) */
+  maxNock?: number;
+  /** Högsta totalhöjd, högsta punkten inklusive skorsten (mm över medelmarknivån) */
+  maxTotal?: number;
+  /** Tillåten takvinkel (grader) */
+  pitchMin?: number;
+  pitchMax?: number;
+  /** Högsta antal våningar (ovan mark) */
+  maxFloors?: number;
+  /** Prickmark (mark som inte får bebyggas) som remsor längs tomtgränsen: sida (index) och djup (mm) */
+  prick?: { side: number; depth: number }[];
 }

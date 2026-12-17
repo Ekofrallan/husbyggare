@@ -1,5 +1,6 @@
 // Sätter ihop ritningar på ritningsblad (A3/A4 liggande) med titelruta, skalstock och norrpil.
 import { formatArea } from '../editor/format';
+import { planRuleLines } from '../model/detaljplan';
 import { detectRooms } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
 import type { House } from '../model/types';
@@ -94,6 +95,7 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
         legend(area.y + 4, '               Tomtgräns'),
         legend(area.y + 8.5, `Avstånd från fasadliv till tomtgräns i meter${info.sides.some((s) => s.tooClose) ? ' (rött = närmare än ' + (info.minDist / 1000).toFixed(1).replace('.', ',') + ' m)' : ''}`),
         { ...legend(area.y + 13, 'Underlag: egen skiss. Till bygglovet ska situationsplanen ritas på kommunens nybyggnadskarta.'), color: '#b03a2e' },
+        ...planRuleLines(house).map((t, i) => legend(area.y + 17.5 + i * 4.5, t)),
       ],
     });
   }

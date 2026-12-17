@@ -9,10 +9,25 @@ const TOO_CLOSE = '#c0392b';
 
 const polyPts = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 
-export function PlotLayer({ pts, info, px, edit, dims }: { pts: Point[]; info: PlotCheck | null; px: (n: number) => number; edit: boolean; dims: boolean }) {
+export function PlotLayer({ pts, info, px, edit, dims, prick = [] }: { pts: Point[]; info: PlotCheck | null; px: (n: number) => number; edit: boolean; dims: boolean; prick?: { poly: Point[] }[] }) {
   const fs = px(11);
   return (
     <g style={{ pointerEvents: 'none' }}>
+      {prick.length > 0 && (
+        <>
+          <defs>
+            <pattern id="prickmark" width={500} height={500} patternUnits="userSpaceOnUse">
+              <circle cx={125} cy={125} r={45} fill={PLOT_COLOR} opacity={0.7} />
+              <circle cx={375} cy={375} r={45} fill={PLOT_COLOR} opacity={0.7} />
+            </pattern>
+          </defs>
+          {prick.map((p, i) => (
+            <polygon key={'pr' + i} points={polyPts(p.poly)} fill="url(#prickmark)" stroke={PLOT_COLOR} strokeWidth={px(1)} strokeOpacity={0.6}>
+              <title>Prickmark – får inte bebyggas</title>
+            </polygon>
+          ))}
+        </>
+      )}
       <polygon
         points={polyPts(pts)}
         fill={edit ? 'rgba(90,140,60,0.06)' : 'none'}

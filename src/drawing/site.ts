@@ -2,6 +2,7 @@
 // husets avstånd till varje tomtgräns. Underlaget är en egen skiss – till bygglovet ritas den på
 // kommunens nybyggnadskarta.
 import { formatM } from '../editor/format';
+import { prickPolys } from '../model/detaljplan';
 import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape, pavingSorted } from '../model/paving';
 import { houseFootprint, plotCheck } from '../model/plot';
 import { roofModel } from '../model/roof';
@@ -23,6 +24,15 @@ export function buildSitePlan(house: House, scale: number): Drawing | null {
     prims.push({ t: 'poly', pts: s.outer, closed: true, fill: pavingMat(pv.mat).color, stroke: pavingMat(pv.mat).color, width: LW.hair, layer: 'MARK' });
     for (const h of s.holes) prims.push({ t: 'poly', pts: h, closed: true, fill: ISLAND_COLOR, stroke: '#000', width: LW.hair, layer: 'MARK' });
     if (pv.edge !== false) for (const l of s.edges) prims.push({ t: 'poly', pts: l, closed: false, stroke: EDGE_COLOR, width: LW.thin, layer: 'MARK' });
+  }
+  // Prickmark: mark som inte får bebyggas, prickad
+  for (const pr of prickPolys(house)) {
+    prims.push({ t: 'poly', pts: pr.poly, closed: true, stroke: '#000', width: LW.hair, layer: 'MARK' });
+    const xs = pr.poly.map((p) => p.x), ys = pr.poly.map((p) => p.y);
+    const step = 3 * scale;
+    for (let y = Math.ceil(Math.min(...ys) / step) * step; y < Math.max(...ys); y += step)
+      for (let x = Math.ceil(Math.min(...xs) / step) * step + ((y / step) % 2 ? step / 2 : 0); x < Math.max(...xs); x += step)
+        if (inside({ x, y }, pr.poly)) prims.push({ t: 'poly', pts: circle({ x, y }, 0.35 * scale), closed: true, fill: '#000', layer: 'MARK' });
   }
   // Träd, buskar och bilar
   if (ground) prims.push(...furniturePrims(ground, true));

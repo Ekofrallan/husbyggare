@@ -37,6 +37,7 @@ import { pointInPolygon } from '../model/geometry';
 import { FloorBar } from './FloorBar';
 import { PlotDraft, PlotLayer } from './PlotLayer';
 import { plotCheck, plotPoly } from '../model/plot';
+import { prickPolys } from '../model/detaljplan';
 import { StairSymbol } from './StairSymbol';
 import { shiftedWall } from '../model/wallshift';
 import { northDeg } from '../model/north';
@@ -1219,7 +1220,7 @@ export function PlanEditor() {
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
           {/* Tomtgränsen (under allt annat) */}
-          {plot && <PlotLayer pts={plot} info={plotInfo} px={px} edit={tool === 'tomt'} dims={tool === 'tomt' || tool === 'uppfart'} />}
+          {plot && <PlotLayer pts={plot} info={plotInfo} px={px} edit={tool === 'tomt'} dims={tool === 'tomt' || tool === 'uppfart'} prick={prickPolys(house)} />}
           {tool === 'tomt' && !plot && plotPts.length > 0 && <PlotDraft pts={plotPts} hover={hover ? roundPlot(hover.raw) : null} px={px} />}
           {/* Uppfart och hårdgjorda ytor (under rummen) */}
           {pavingSorted(floor.paving).map((pv) => {
