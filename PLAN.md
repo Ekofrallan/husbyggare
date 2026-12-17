@@ -712,3 +712,4 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 ## Bjälklagets kant över högt rum (2026-12-17)
 - Där en vägg på en övre våning inte står på någon vägg under (t.ex. plan 2:s gräns mot den höga delen av vardagsrummet) förlängs väggen ner genom bjälklaget i 3D. Förut stod en ca 30 cm hög springa öppen, och genom den syntes rummen på plan 2.
 - En vägg på en övre våning som vetter mot ett högt rum under får det rummets väggfärg i stället för vit standardfärg.
+- Väggbiten genom bjälklaget hoppas över där en trappa från våningen under går upp, så att trappan har fri höjd.

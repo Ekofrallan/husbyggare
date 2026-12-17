@@ -729,12 +729,42 @@ function FloorGroup({
         }
         return ok / (n + 1) > 0.5;
       };
-      const edge = floor.walls.filter((w) => w.kind !== 'racke' && w.kind !== 'oppen' && !supported(w)).map((w) => ({ ...w, height: JOIST + 2 }));
+      // …men inte över en trappa som går upp genom bjälklaget: där ska det vara fri höjd
+      const f2f = floorToFloor(below);
+      const holes = (below.stairs ?? []).map((st) => stairGeometry(st, f2f).outline);
+      const edge = floor.walls
+        .filter((w) => w.kind !== 'racke' && w.kind !== 'oppen' && !supported(w))
+        .flatMap((w) => {
+          const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+          const d = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+          const n = { x: -d.y, y: d.x };
+          const reach = w.thickness / 2 + 100;
+          const blocked = (s: number) => {
+            const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
+            return holes.some((h) => [0, reach, -reach].some((o) => pointInPolygon({ x: p.x + n.x * o, y: p.y + n.y * o }, h)));
+          };
+          // Dela väggen i de bitar som inte ligger över en trappa
+          const parts: Wall[] = [];
+          const step = 50;
+          let start: number | null = null;
+          for (let s = 0; s <= L + 1e-6; s += step) {
+            const sc = Math.min(s, L);
+            if (!blocked(sc)) {
+              if (start === null) start = sc;
+            } else if (start !== null) {
+              if (sc - step - start > 50) parts.push({ ...w, id: `${w.id}~${parts.length}`, a: { x: w.a.x + d.x * start, y: w.a.y + d.y * start }, b: { x: w.a.x + d.x * (sc - step), y: w.a.y + d.y * (sc - step) } });
+              start = null;
+            }
+          }
+          if (start !== null && L - start > 50) parts.push(start === 0 ? w : { ...w, id: `${w.id}~${parts.length}`, a: { x: w.a.x + d.x * start, y: w.a.y + d.y * start } });
+          return parts.map((p) => ({ ...p, height: JOIST + 2 }));
+        });
       if (edge.length)
         walls.push(
           ...buildWalls({ ...floor, walls: edge, openings: [] }).map((bx) => ({
             ...bx,
             key: bx.key + '-bj',
+            wallId: bx.wallId?.split('~')[0],
             pos: [bx.pos[0], bx.pos[1] - (JOIST + 2) * MM, bx.pos[2]] as [number, number, number],
           })),
         );
