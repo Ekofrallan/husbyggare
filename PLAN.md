@@ -695,3 +695,10 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Spiraltrappor:** de får en handledare över räckesspjälorna.
 - **Valet** finns i trappans panel: `Stair.railing` = spjälor (standard), glas eller inget. Väljer man inget varnar panelen enligt BBR.
 - **Inte med än:** räcket syns inte på 2D-ritningarna, och vilplanets räcke gör ett hopp på en steghöjd mot nästa lopp.
+
+## 2026-12-17 – Kakel och klinker i våtrum (3D)
+
+- Badrum, wc och tvätt som saknar egna materialval får i 3D ljus klinker på golvet och vitt kakel på väggarna (`roomDefaultMats` i `materials.ts`).
+- Rumspanelen visar kaklet som förval. Golvets förval heter "Standard för våtrum".
+- Väljer man ett eget material gäller det som förut.
+- I 2D-planen har våtrummen kvar rumstypens färg.

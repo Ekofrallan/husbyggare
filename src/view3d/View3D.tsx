@@ -50,7 +50,7 @@ import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL } from '../model/ground';
-import { DEFAULT_MAT, getMaterial, GROUND_MATERIALS, type MaterialDef } from '../model/materials';
+import { DEFAULT_MAT, getMaterial, GROUND_MATERIALS, roomDefaultMats, type MaterialDef } from '../model/materials';
 import { furnDef, scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
@@ -200,13 +200,13 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
       // Oisolerade väggar och stolpar: fasadpanel mot carport och ute, men rummets väggfärg inne i huset
       // (t.ex. en öppning med stolpar mellan två rum, eller ut mot ett luftrum)
       if (w.kind === 'kallvagg' || w.kind === 'oppen') {
-        if (indoor(r)) return matOf(house, r!.tag?.wallMat, DEFAULT_MAT.vagg);
+        if (indoor(r)) return matOf(house, r!.tag?.wallMat, roomDefaultMats(r!.type).vagg);
         const o = at(-sgn);
-        return !r && indoor(o) ? matOf(house, o!.tag?.wallMat, DEFAULT_MAT.vagg) : facade;
+        return !r && indoor(o) ? matOf(house, o!.tag?.wallMat, roomDefaultMats(o!.type).vagg) : facade;
       }
       // Betongväggar syns som betong, om man inte valt en egen väggfärg för rummet
       if (isConcrete(w)) return matOf(house, r?.tag?.wallMat, 'vagg-betong');
-      if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, DEFAULT_MAT.vagg);
+      if (r && r.type !== 'ute') return matOf(house, r.tag?.wallMat, roomDefaultMats(r.type).vagg);
       return isOuterKind(w.kind) ? facade : inner;
     };
     out.set(w.id, { left: side(1), right: side(-1) });
@@ -758,7 +758,7 @@ function FloorGroup({
           floorId={floor.id}
           dim={!active}
           ceiling={!lowest && show.innervagg}
-          material={r.tag?.floorMat ? getMaterial(house, r.tag.floorMat) : null}
+          material={getMaterial(house, r.tag?.floorMat ?? roomDefaultMats(r.type).golv)}
         />
       ))}
       {/* Det markerade och glaset ritas bit för bit, allt annat ihopslaget till en kropp per material */}

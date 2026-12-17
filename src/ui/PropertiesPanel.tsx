@@ -50,7 +50,7 @@ import { MaterialPicker } from './MaterialPicker';
 import { leftNormal } from '../model/geometry';
 import { furnDef } from '../model/furniture';
 import { doorStart, isPassable } from '../model/walkstart';
-import { DEFAULT_MAT } from '../model/materials';
+import { DEFAULT_MAT, isWetRoom, roomDefaultMats } from '../model/materials';
 import { addFurniture, deleteFurniture, updateFurniture } from '../model/ops';
 import type { Furniture } from '../model/types';
 import { FLOOR_CUT_LABEL, isTallWindow, tallWindows, VOID_DEPTH, type FloorCut } from '../model/tallwindow';
@@ -1238,7 +1238,7 @@ function RoomProps({ r }: { r: Room }) {
         label="Golv"
         category="golv"
         value={r.tag?.floorMat}
-        allowNone="Rumstypens färg"
+        allowNone={isWetRoom(r.type) ? 'Standard för våtrum (ljus klinker i 3D)' : 'Rumstypens färg'}
         onChange={(id) => setMat({ floorMat: id ?? undefined })}
       />
       {r.tag?.floorMat && (
@@ -1264,7 +1264,7 @@ function RoomProps({ r }: { r: Room }) {
       <MaterialPicker
         label="Väggar (insida)"
         category="vagg"
-        value={r.tag?.wallMat ?? DEFAULT_MAT.vagg}
+        value={r.tag?.wallMat ?? roomDefaultMats(r.type).vagg}
         onChange={(id) => setMat({ wallMat: id ?? undefined })}
       />
       <dl className="facts">

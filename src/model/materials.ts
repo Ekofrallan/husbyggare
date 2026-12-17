@@ -94,6 +94,15 @@ export const DEFAULT_MAT = {
   tak: 'tak-betong-svart',
 };
 
+/** Våtrum: utan egna val får de klinker på golvet och kakel på väggarna (i 3D) */
+const WET_ROOMS = ['badrum', 'wc', 'tvatt'];
+export const isWetRoom = (type?: string) => !!type && WET_ROOMS.includes(type);
+
+/** Rummets material när man inte valt något eget: golv (null = rumstypens färg) och väggarnas insida */
+export function roomDefaultMats(type?: string): { golv: string | null; vagg: string } {
+  return isWetRoom(type) ? { golv: 'golv-klinker-vit', vagg: 'vagg-kakel-vit' } : { golv: DEFAULT_MAT.golv, vagg: DEFAULT_MAT.vagg };
+}
+
 // ---------- Rit-hjälpare ----------
 
 function mulberry32(seed: number) {
