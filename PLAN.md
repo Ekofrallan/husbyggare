@@ -708,3 +708,7 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - Kameran vänjer sig vid ljuset (`EyeAdapt` i `View3D.tsx`). När kameran är innanför husets väggar och under taket höjs exponeringen till 1,75 på dagen. Ute är den 1,0. Övergången är mjuk, ungefär en halv sekund.
 - På natten höjs exponeringen inte, eftersom lamporna lyser upp rummen.
 - Ljuset i scenen ändras inte, så utsidan ser ut som förut. Fotoläget med verkligt ljus har sin egen exponering.
+
+## Bjälklagets kant över högt rum (2026-12-17)
+- Där en vägg på en övre våning inte står på någon vägg under (t.ex. plan 2:s gräns mot den höga delen av vardagsrummet) förlängs väggen ner genom bjälklaget i 3D. Förut stod en ca 30 cm hög springa öppen, och genom den syntes rummen på plan 2.
+- En vägg på en övre våning som vetter mot ett högt rum under får det rummets väggfärg i stället för vit standardfärg.

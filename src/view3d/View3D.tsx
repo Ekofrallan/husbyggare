@@ -184,14 +184,18 @@ const matOf = (house: House, id: string | undefined | null, fallback: string) =>
   getMaterial(house, id) ?? getMaterial(house, fallback)!;
 
 /** Vilket material varje sida av varje vägg har: rummets väggfärg, eller fasaden om sidan vetter ut */
-function wallSideMaterials(house: House, floor: Floor, rooms: Room[]) {
+function wallSideMaterials(house: House, floor: Floor, rooms: Room[], lower: Room[] = []) {
   const out = new Map<string, { left: MaterialDef; right: MaterialDef }>();
   const facade = matOf(house, house.facadeMat, DEFAULT_MAT.fasad);
   const inner = matOf(house, null, DEFAULT_MAT.vagg);
   for (const w of floor.walls) {
     const n = leftNormal(wallDir(w));
     const mid = mul(add(w.a, w.b), 0.5);
-    const at = (sgn: number) => roomAt(rooms, add(mid, mul(n, sgn * (w.thickness / 2 + 60))));
+    // Saknas rum på den här våningen (t.ex. ut mot ett högt rum med en våning) gäller rummet under
+    const at = (sgn: number) => {
+      const q = add(mid, mul(n, sgn * (w.thickness / 2 + 60)));
+      return roomAt(rooms, q) ?? (isOuterKind(w.kind) ? null : roomAt(lower, q));
+    };
     const indoor = (r: Room | null | undefined) => !!r && r.type !== 'ute' && r.type !== 'carport';
     const side = (sgn: number) => {
       const r = at(sgn);
@@ -709,8 +713,32 @@ function FloorGroup({
     );
     const stairs = above ? (floor.stairs ?? []).flatMap((st) => buildStair(st, floorToFloor(floor), floor.walls)) : [];
     // Räcken runt öppna schakt längs höga fönster från våningen under
-    const rails = voidRailings(house, floorBelow(house, floor));
+    const below = floorBelow(house, floor);
+    const rails = voidRailings(house, below);
     if (rails.length) walls.push(...buildWalls({ ...floor, walls: rails, openings: [] }, cut));
+    // Där en vägg på den här våningen inte står på någon vägg under (t.ex. över ett högt rum med en våning)
+    // förlängs väggen ner genom bjälklaget, så att golvets kant inte står öppen
+    if (below && !lowest) {
+      const supported = (w: Wall) => {
+        const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+        const n = Math.max(2, Math.ceil(L / 200));
+        let ok = 0;
+        for (let i = 0; i <= n; i++) {
+          const p = { x: w.a.x + ((w.b.x - w.a.x) * i) / n, y: w.a.y + ((w.b.y - w.a.y) * i) / n };
+          if (below.walls.some((v) => v.kind !== 'racke' && projectOnSegment(p, v.a, v.b).dist < v.thickness / 2 + 60)) ok++;
+        }
+        return ok / (n + 1) > 0.5;
+      };
+      const edge = floor.walls.filter((w) => w.kind !== 'racke' && w.kind !== 'oppen' && !supported(w)).map((w) => ({ ...w, height: JOIST + 2 }));
+      if (edge.length)
+        walls.push(
+          ...buildWalls({ ...floor, walls: edge, openings: [] }).map((bx) => ({
+            ...bx,
+            key: bx.key + '-bj',
+            pos: [bx.pos[0], bx.pos[1] - (JOIST + 2) * MM, bx.pos[2]] as [number, number, number],
+          })),
+        );
+    }
     const all = [...walls, ...stairs].filter((bx) =>
       bx.kind === 'racke'
         ? show.innervagg
@@ -747,7 +775,11 @@ function FloorGroup({
     });
   }, [floor, cut, fillJoist, house, rooms, show.yttervagg, show.innervagg, show.trappor, show.oppningar]);
   const selRoom = selection?.kind === 'room' ? roomAt(rooms, selection.at) : null;
-  const sides = useMemo(() => wallSideMaterials(house, floor, rooms), [house, floor, rooms]);
+  const lowerRooms = useMemo(() => {
+    const b = floorBelow(house, floor);
+    return b ? detectRooms(b) : [];
+  }, [house, floor]);
+  const sides = useMemo(() => wallSideMaterials(house, floor, rooms, lowerRooms), [house, floor, rooms, lowerRooms]);
   return (
     <group position={[0, y, 0]}>
       {show.golv && lowest && (floor.foundations ?? []).map((f) => <FoundationMesh key={f.id} f={f} selected={selection?.kind === 'foundation' && selection.id === f.id} floorId={floor.id} />)}
