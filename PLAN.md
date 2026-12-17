@@ -702,3 +702,9 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - Rumspanelen visar kaklet som förval. Golvets förval heter "Standard för våtrum".
 - Väljer man ett eget material gäller det som förut.
 - I 2D-planen har våtrummen kvar rumstypens färg.
+
+## 2026-12-17 – Ljusare rum inomhus (3D)
+
+- Kameran vänjer sig vid ljuset (`EyeAdapt` i `View3D.tsx`). När kameran är innanför husets väggar och under taket höjs exponeringen till 1,75 på dagen. Ute är den 1,0. Övergången är mjuk, ungefär en halv sekund.
+- På natten höjs exponeringen inte, eftersom lamporna lyser upp rummen.
+- Ljuset i scenen ändras inte, så utsidan ser ut som förut. Fotoläget med verkligt ljus har sin egen exponering.

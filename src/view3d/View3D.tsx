@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import { GltfFurniture, ModelBoundary } from './FurnitureModel';
 import { furnModel } from '../model/furnmodels';
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { convexMinus, halfPlane, pointInPolygon, polygonArea, projectOnSegment } from '../model/geometry';
+import { houseFootprint } from '../model/plot';
 import { buildingFootprint } from '../model/rooms';
 import { outwardNormal } from '../model/wallgeom';
 import { studDepth } from '../construction/framing';
@@ -302,6 +303,7 @@ export default function View3D() {
         <TextureInvalidator />
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
+        <EyeAdapt house={house} night={night} />
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}
@@ -791,6 +793,37 @@ function isSelected(b: Box, sel: ReturnType<typeof useStore.getState>['selection
 type WallSides = { left: MaterialDef; right: MaterialDef };
 
 /** Formen för en väggbit, dörr eller karm. Delad låda (1 × 1 × 1) när den bara behöver skalas. */
+/**
+ * Ögat vänjer sig: inne i huset är det mycket mindre ljus än ute, så kameran ställer upp exponeringen
+ * (som en riktig kamera eller ögat) när den är innanför väggarna, och ner igen ute. Mjukt, på ungefär en halv sekund.
+ */
+function EyeAdapt({ house, night }: { house: House; night: number }) {
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const inside = useMemo(() => {
+    const polys = houseFootprint(house).outer;
+    const el = floorElevations(house);
+    const topMm = Math.max(...house.floors.map((f) => (el.get(f.id) ?? 0) + Math.max(2400, ...f.walls.map((w) => w.height))));
+    return (x: number, y: number, z: number) => y < topMm * MM && y > -3 && polys.some((p) => pointInPolygon({ x: x / MM, y: z / MM }, p));
+  }, [house]);
+  useEffect(() => () => {
+    gl.toneMappingExposure = 1;
+  }, [gl]);
+  useFrame(({ camera }, dt) => {
+    const p = camera.position;
+    // Inne: ljusare på dagen, nästan som ute på natten (då lyser lamporna)
+    const want = inside(p.x, p.y, p.z) ? 1 + 0.75 * (1 - Math.min(1, night)) : 1;
+    const cur = gl.toneMappingExposure;
+    if (Math.abs(want - cur) < 0.005) {
+      if (cur !== want) gl.toneMappingExposure = want;
+      return;
+    }
+    gl.toneMappingExposure = cur + (want - cur) * Math.min(1, dt * 6);
+    invalidate();
+  });
+  return null;
+}
+
 function boxShape(b: Box, textured: boolean): THREE.BufferGeometry {
   return b.face ? faceGeo(b.face, b.size[2]) : b.prism ? prismGeo(b.prism.pts, b.prism.h1 - b.prism.h0) : textured ? texturedBox(b.size[0], b.size[1], b.size[2], b.u ?? 0, b.pos[1]) : boxGeo;
 }
