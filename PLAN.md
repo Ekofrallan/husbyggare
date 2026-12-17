@@ -605,3 +605,19 @@ SS 436 40 00, SS 437 01 02) som utgångspunkt.
   - På natten visas stjärnhimlen som förut.
 - **Väder:** knapparna ☀ Sol och ☁ Mulet i tidspanelen (bara snygg bild). Mulet ger svag sol och mer himmelsljus.
 - **Inte i git:** bilderna (ca 170 MB) ligger inte i git. De hämtas med `node scripts/hamta-texturer.cjs public`, och licensen står i `public/LICENS-texturer-himlar.txt`. Docker-bygget tar med dem från mappen.
+
+## 2026-12-17 – Omgivning (grafik steg 10)
+
+Gäller bara snygg bild. Mellan och Snabb ser ut som förut.
+
+- **Träd, buskar och häckar** (`src/view3d/Trees.tsx`) byggs i koden i stället för klot och kottar. Det gäller lövträd, fruktträd, gran, buske, liten buske och häck.
+  - **Lövträd:** stam och grenar med bark (Poly Haven bark_brown_02). Kronan är 5–8 klumpar vid grenarnas ändar, med 900–10 000 lövkort (ambientCG LeafSet024, 3 × 3 blad i bilden).
+  - **Gran:** våningar av barrkvistar (LeafSet019) som blir kortare uppåt, med sidokvistar och bark från pine_bark.
+  - **Buskar och häckar:** löv i skalet, och en mörk kärna inuti så att man inte ser igenom.
+  - **Fruktträd** har röda frukter.
+  - **Varje växt blir lite olika** (slumptal efter id), och löven har riktiga skuggor (`customDepthMaterial` med lövens genomskinlighet).
+- **Grässtrån** (`GrassBlades` i `src/view3d/Nature.tsx`): ungefär 110 000 strån upp till 28 m från huset, glesare utåt. De står inte där huset, uppfarten eller plattorna ligger, och de följer markens lutning. De lyses upp som marken från båda sidor.
+- **Skogskant** (`ForestRing`): ungefär 2 600 träd 70–180 m bort med ojämn kant, 60 % granar.
+  - Träden är bilder (`treeImpostor`) som appen själv tar av två granar och två lövträd byggda som ovan. Bilderna sätts på två korslagda skivor, och ljuset är inbakat och mörkare i skymningen.
+  - Tills bilderna är klara visas enkla former.
+- **Uppmätt fart:** ungefär 32 bilder per sekund i förhandsvisningen med Drömhuset och sex växter.

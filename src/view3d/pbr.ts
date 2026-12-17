@@ -48,5 +48,7 @@ let on = false;
 export const setPbr = (v: boolean) => {
   on = v;
 };
+/** Snygg bild med fotograferade material och riktiga växter */
+export const isPbr = () => on;
 export const pbrFor = (id: string): PbrDef | null => (on ? PBR[id] ?? null : null);
 export const pbrUrl = (d: PbrDef, file: 'farg' | 'relief' | 'arm') => `${import.meta.env.BASE_URL}texturer/${d.dir}/${file}.jpg`;

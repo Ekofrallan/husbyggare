@@ -51,7 +51,7 @@ Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ S
 - [x] **Steg 6 (klart 2026-12-11, se PLAN.md; glasets spegling och golvlisterna klart 2026-12-12) – Inomhus:** golvlister och taklister, lampor som ger ljus, dagsljus genom fönstren, glas och speglar som speglar.
 - [x] **Steg 7 – Riktiga 3D-möbler:** klart 2026-12-11 med möbler byggda i koden (sätt 1, se PLAN.md). Kontorsstol, braskamin, badkar och dusch klart 2026-12-12.
 - [x] **Steg 9 – Riktiga material och himmel:** klart 2026-12-17 (se PLAN.md). 16 fotograferade material och 4 himlar från Poly Haven i snygg bild, val mellan sol och mulet.
-- [ ] **Steg 10 – Omgivning:** gräs med strån, riktiga träd och buskar, mark som fortsätter mot en skogskant.
+- [x] **Steg 10 – Omgivning:** klart 2026-12-17 (se PLAN.md). Kvar som idé: träd som rör sig i vinden, blommor i gräset, olika trädarter (björk, tall).
 - [ ] **Steg 11 – Detaljer på huset:** se vad som saknas efter steg 2–3 (t.ex. takpannor med riktig form).
 - [ ] **Steg 12 – Fotoläge med verkligt ljus** (path tracing, t.ex. three-gpu-pathtracer – fråga före nedladdning).
 - [x] **Steg 8 – Fart:** klart 2026-12-11. 3D-bilden ritas bara om när något ändras, nytt läge "Mellan" mellan Snygg och Snabb, skärpan begränsas och möblernas delar slås ihop. Väggar, karmar, dörrar och trappor slås ihop sedan 2026-12-12.

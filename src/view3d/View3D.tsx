@@ -33,7 +33,9 @@ import { GlassEnv, reflective } from './GlassEnv';
 import { PlotLine } from './PlotLine';
 import { terrain } from '../model/terrain';
 import { PhotoDialog, PhotoRenderer } from './Photo';
-import { setPbr } from './pbr';
+import { isPbr, setPbr } from './pbr';
+import { PLANT_TYPES, PlantMesh, onPlantTexture } from './Trees';
+import { ForestRing, GrassBlades } from './Nature';
 import { loadWeather, saveWeather, type Weather } from './skies';
 import { Ceilings } from './Ceilings';
 import { RoofTrim } from './RoofTrim';
@@ -326,6 +328,13 @@ export default function View3D() {
         <Ground house={house} center={b.center} visible={floor.level >= 0 && !show.grund && !show.va && !show.vent} />
         {floor.level >= 0 && !show.grund && !show.va && !show.vent && <PavingMeshes house={house} selection={selection} />}
         {floor.level >= 0 && !show.grund && !show.va && !show.vent && <PlotLine house={house} />}
+        {/* Grässtrån och skogskant i snygg bild */}
+        {quality === 'snygg' && floor.level >= 0 && !show.grund && !show.va && !show.vent && (
+          <group userData={{ ute: true }}>
+            <GrassBlades house={lateHouse} center={b.center} />
+            <ForestRing house={lateHouse} center={b.center} sky={ls.sky} />
+          </group>
+        )}
 
         {construction && (
           <>
@@ -595,7 +604,11 @@ function TextureInvalidator() {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     onTextureReady(() => invalidate());
-    return () => onTextureReady(null);
+    onPlantTexture(() => invalidate());
+    return () => {
+      onTextureReady(null);
+      onPlantTexture(null);
+    };
   }, [invalidate]);
   return null;
 }
@@ -1326,7 +1339,10 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
         s.setSelection({ kind: 'furniture', id: f.id });
       }}
     >
-      {model ? (
+      {isPbr() && PLANT_TYPES.has(f.type) ? (
+        // Riktig växt med löv och bark (snygg bild)
+        <PlantMesh f={f} selected={selected} />
+      ) : model ? (
         // Färdig 3D-modell: den byggda möbeln visas medan modellen laddas, och om den inte går att ladda
         <ModelBoundary fallback={coded}>
           <Suspense fallback={coded}>
