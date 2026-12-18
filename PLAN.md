@@ -731,3 +731,9 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - `NightLights.tsx`: i läget Snygg flyttas fyra skuggkastande punktljus (skuggkarta 512) till de fyra lamporna närmast kameran; deras vanliga ljus släcks så att ljusstyrkan blir densamma. Skuggorna räknas bara om när lamporna byts eller huset ändras (och några bilder efteråt, för 3D-modeller som laddas sent): ungefär 3,4 ms per bild annars, 6,3 ms när de räknas om.
 - Varje lampa har ett mjukt ljussken (en varm, rund gradient som vänds mot kameran).
 - Mellan och Snabb är som förut, utan skuggor och sken.
+
+## Detaljer i kök och badrum (2026-12-18)
+- Diskbänken har en ho med kant och mörkare botten, och en blandare med båge och pip. Spisen har svart glashäll med kokzoner och vred på fronten. Handfatet har en blandare med pip och spak.
+- Nya saker: **Kakel bakom bänken** (appens tunnelbanekakel med riktiga fogar, `tex:`-delar ritas som en platta med materialet), **Köksfläkt**, skärbräda, vattenkokare, handduk på krok, badrumsmatta, toalettpappershållare och tvålpump med mugg.
+- Inred rummen: kakel bakom bänkar som står mot en vägg (bara upp till fönsterbänken där ett fönster sitter), fläkt ovanför en spis mot väggen, en sak per bänk, tvålpump på handfatet, handduk bredvid handfat och dusch/badkar, pappershållare vid wc:n och matta framför duschen/badkaret.
+- Provat i Drömhuset utan att spara: inga nya anmärkningar i kontrollen av planlösningen.

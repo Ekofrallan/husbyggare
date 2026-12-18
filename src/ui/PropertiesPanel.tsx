@@ -1494,7 +1494,7 @@ function DecorSection({ floor }: { floor: Floor }) {
         {msg ??
           (n
             ? `${n} småsaker är utlagda automatiskt. Trycker du igen läggs de om efter hur möblerna står nu – saker du själv ställt ut rörs inte.`
-            : 'Lägger ut kuddar i soffan, tavlor ovanför soffan och sängen, skål och vas på borden, böcker, en matta under soffbordet, växter i hörnen och gardiner vid fönstren.')}
+            : 'Lägger ut kuddar i soffan, tavlor ovanför soffan och sängen, skål och vas på borden, böcker, en matta under soffbordet, växter i hörnen, gardiner vid fönstren, kakel och fläkt i köket och handdukar och badrumsmatta i badrummet.')}
       </p>
     </>
   );

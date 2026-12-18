@@ -24,7 +24,7 @@ export function decorateFloor(floor: Floor): { floor: Floor; added: number } {
   const kept = (floor.furniture ?? []).filter((f) => !f.auto);
   const rooms = detectRooms(floor).filter((r) => r.type !== 'ute' && r.type !== 'luftrum');
   const added: Furniture[] = [];
-  const solid = () => [...kept, ...added].filter((f) => !(f.z ?? 0) && furnDef(f.type)?.cat !== 'dekor' && f.type !== 'matta');
+  const solid = () => [...kept, ...added].filter((f) => !(f.z ?? 0) && !furnDef(f.type)?.decor && f.type !== 'matta');
   const roomOf = (p: Point): Room | undefined => rooms.find((r) => pointInPolygon(p, r.inner));
   const doors = floor.openings
     .filter((o) => o.kind === 'dorr' || o.kind === 'skjutdorr' || o.kind === 'oppning')
@@ -103,6 +103,83 @@ export function decorateFloor(floor: Floor): { floor: Floor; added: number } {
     } else if (o.type === 'skrivbord') {
       put('bocker', toPlan(o, { x: -o.w * 0.3, y: -o.d * 0.25 }), o.rotation, { z: top, w: Math.min(550, Math.round(o.w * 0.3)) });
       put('litenvaxt', toPlan(o, { x: o.w * 0.38, y: -o.d * 0.25 }), o.rotation, { z: top });
+    }
+  }
+
+  // Kök och badrum
+  /** Plats på väggen: i rummet, inte vid en dörr och ingen hög möbel i vägen (från höjden z och uppåt) */
+  const wallFree = (f: Pick<Furniture, 'center' | 'rotation' | 'w' | 'd'>, room: Room, z: number) => {
+    const c = furnCorners(f);
+    if (!pointInPolygon(f.center, room.inner) || nearDoor(f.center)) return false;
+    return !solid().some((o) => (o.z ?? 0) + furnTop(o) > z && overlaps(c, furnCorners(o)));
+  };
+  /** Hur högt kaklet bakom en bänk kan gå: upp till överskåpen, men bara till fönsterbänken där ett fönster sitter */
+  const tileHeight = (p: Point, halfW: number) => {
+    let h = 550;
+    for (const o of floor.openings) {
+      const w = floor.walls.find((x) => x.id === o.wallId);
+      if (!w || projectOnSegment(p, w.a, w.b).dist > w.thickness / 2 + 60) continue;
+      const d = wallDir(w);
+      const along = (p.x - w.a.x) * d.x + (p.y - w.a.y) * d.y;
+      if (Math.abs(along - o.offset) >= o.width / 2 + halfW) continue;
+      h = Math.min(h, o.sill - 900 - 20);
+    }
+    return h;
+  };
+  const tile = (p: Point, rotation: number, w: number) => {
+    const h = tileHeight(p, w / 2);
+    if (h >= 80) put('stankskydd', p, rotation, { w, h, z: 900 });
+  };
+  const COUNTER_TYPES = ['kokbank', 'diskbank', 'spis', 'diskmaskin', 'hornskap', 'hornskaph'];
+  const ON_COUNTER = ['skarbrada', 'vattenkokare', 'skal', 'litenvaxt'];
+  let onCounter = 0;
+  for (const o of kept) {
+    const room = roomOf(o.center);
+    if (!room) continue;
+    if (COUNTER_TYPES.includes(o.type)) {
+      // Kakel mellan bänken och överskåpen, där bänken står mot en vägg
+      if (wallBehind(toPlan(o, { x: 0, y: -o.d / 2 - 20 }))) tile(toPlan(o, { x: 0, y: -o.d / 2 + 4 }), o.rotation, o.w);
+      if (o.type === 'hornskap' || o.type === 'hornskaph') {
+        const cs = o.type === 'hornskap' ? -1 : 1;
+        if (wallBehind(toPlan(o, { x: cs * (o.w / 2 + 20), y: 0 }))) tile(toPlan(o, { x: cs * (o.w / 2 - 4), y: 0 }), o.rotation + cs * 90, o.d);
+      }
+      // Köksfläkt ovanför spisen, om det inte redan sitter en fläkt eller ett skåp där
+      if (o.type === 'spis' && wallBehind(toPlan(o, { x: 0, y: -o.d / 2 - 20 }))) {
+        const busy = [...kept, ...added].some((m) => (m.type === 'koksflakt' || m.type === 'overskap') && Math.hypot(m.center.x - o.center.x, m.center.y - o.center.y) < 400);
+        if (!busy) put('koksflakt', toPlan(o, { x: 0, y: -o.d / 2 + 250 }), o.rotation);
+      }
+      // Saker på bänkskivan: en sak per bänk, inte på spisen eller i diskhon
+      if ((o.type === 'kokbank' || o.type === 'hornskap' || o.type === 'hornskaph') && onCounter < ON_COUNTER.length) {
+        const t = ON_COUNTER[onCounter++];
+        put(t, toPlan(o, { x: o.w * (onCounter % 2 ? -0.18 : 0.18), y: -o.d * 0.18 }), o.rotation + (t === 'skarbrada' ? 8 : 0), { z: 900 });
+      }
+    } else if (o.type === 'handfat') {
+      put('tvalpump', toPlan(o, { x: o.w * 0.3, y: -o.d * 0.28 }), o.rotation, { z: 862 });
+      for (const side of [1, -1]) {
+        const c = { center: toPlan(o, { x: side * (o.w / 2 + 320), y: -o.d / 2 + 30 }), rotation: o.rotation, w: 500, d: 60 };
+        if (wallBehind(toPlan(o, { x: side * (o.w / 2 + 320), y: -o.d / 2 - 20 })) && wallFree(c, room, 1000)) {
+          put('handduk', c.center, o.rotation, { z: 1000, color: '#7fa8b8' });
+          break;
+        }
+      }
+    } else if (o.type === 'wc') {
+      for (const side of [1, -1]) {
+        const c = { center: toPlan(o, { x: side * (o.w / 2 + 180), y: -o.d / 2 + 60 }), rotation: o.rotation, w: 160, d: 120 };
+        if (wallBehind(toPlan(o, { x: side * (o.w / 2 + 180), y: -o.d / 2 - 20 })) && wallFree(c, room, 700)) {
+          put('pappershallare', c.center, o.rotation, { z: 700 });
+          break;
+        }
+      }
+    } else if (o.type === 'dusch' || o.type === 'badkar') {
+      const m = { center: toPlan(o, { x: 0, y: o.d / 2 + 290 }), rotation: o.rotation, w: 800, d: 500 };
+      if (floorFree(m, room)) put('badmatta', m.center, o.rotation);
+      for (const side of [1, -1]) {
+        const c = { center: toPlan(o, { x: side * (o.w / 2 + 300), y: -o.d / 2 + 30 }), rotation: o.rotation, w: 500, d: 60 };
+        if (wallBehind(toPlan(o, { x: side * (o.w / 2 + 300), y: -o.d / 2 - 20 })) && wallFree(c, room, 1000)) {
+          put('handduk', c.center, o.rotation, { z: 1000, color: '#d8b98f' });
+          break;
+        }
+      }
     }
   }
 

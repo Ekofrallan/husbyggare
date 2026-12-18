@@ -81,7 +81,7 @@ const PRIVATE: RoomType[] = ['sovrum', 'badrum', 'wc', 'kladkammare'];
 const OUTSIDE_LIKE: RoomType[] = ['ute', 'carport'];
 const NOISY: Partial<Record<RoomType, string>> = { tvatt: 'tvättstugan', teknik: 'teknikrummet', garage: 'garaget' };
 /** Möbler som inte räknas som hinder: mattor, stolar (flyttas undan) och det som hänger högt på väggen */
-const NOT_OBSTACLE = new Set(['matta', 'stol', 'kontorsstol', 'overskap', 'spegel', 'helspegel']);
+const NOT_OBSTACLE = new Set(['matta', 'stol', 'kontorsstol', 'overskap', 'koksflakt', 'spegel', 'helspegel']);
 
 /** Plats som behövs framför möbler: [varning under, tips under] i mm */
 const FRONT_NEED: Record<string, { warn: number; info: number; what: string }> = {

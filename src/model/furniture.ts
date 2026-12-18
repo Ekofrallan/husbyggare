@@ -362,7 +362,18 @@ export const FURNITURE: FurnDef[] = [
     d: 600,
     h: 900,
     color: WHITE,
-    parts: cabinet(800, [box(0, 40, 520, 400, 860, 902, STEEL), cyl(0, -230, 40, 40, 900, 1150, STEEL)]),
+    parts: cabinet(800, [
+      // Ho i rostfritt: kant runt en mörkare, nedsänkt botten
+      { ...box(0, 40, 540, 420, 896, 902, STEEL), r: 6 },
+      { ...box(0, 40, 460, 340, 897, 903, '#666b6f', false), r: 30 },
+      cyl(0, 40, 50, 50, 903, 904, '#5f6366', false),
+      // Blandare: pelare, båge och pip
+      cyl(0, -230, 50, 50, 900, 940, STEEL),
+      cyl(0, -230, 30, 30, 940, 1250, STEEL, false),
+      box(0, -150, 30, 190, 1225, 1255, STEEL, false),
+      cyl(0, -60, 26, 26, 1160, 1240, STEEL, false),
+      box(40, -230, 90, 16, 1000, 1016, STEEL, false),
+    ]),
     wallSnap: true,
   },
   {
@@ -373,7 +384,23 @@ export const FURNITURE: FurnDef[] = [
     d: 600,
     h: 900,
     color: '#ececec',
-    parts: [box(0, 0, 600, 600, 0, 900), box(0, 0, 600, 600, 900, 910, '#1d1d1d'), box(0, 304, 520, 10, 180, 720, '#1f2326', false), { ...box(0, 318, 420, 16, 740, 760, STEEL, false), r: 6 }, cyl(-140, -130, 190, 190, 910, 914, '#555'), cyl(140, -130, 160, 160, 910, 914, '#555'), cyl(-140, 140, 160, 160, 910, 914, '#555'), cyl(140, 140, 190, 190, 910, 914, '#555')],
+    parts: [
+      box(0, 0, 600, 600, 0, 900),
+      { ...box(0, 0, 590, 580, 900, 908, '#121314'), r: 3 },
+      box(0, 304, 520, 10, 180, 720, '#1f2326', false),
+      { ...box(0, 318, 420, 16, 740, 760, STEEL, false), r: 6 },
+      // Kokzoner: ljusare ringar på glaset
+      cyl(-140, -130, 210, 210, 908, 909, '#3b3d40'),
+      cyl(-140, -130, 180, 180, 908, 910, '#18191a', false),
+      cyl(140, -130, 180, 180, 908, 909, '#3b3d40'),
+      cyl(140, -130, 150, 150, 908, 910, '#18191a', false),
+      cyl(-140, 140, 180, 180, 908, 909, '#3b3d40'),
+      cyl(-140, 140, 150, 150, 908, 910, '#18191a', false),
+      cyl(140, 140, 210, 210, 908, 909, '#3b3d40'),
+      cyl(140, 140, 180, 180, 908, 910, '#18191a', false),
+      // Vred på fronten
+      ...[-210, -70, 70, 210].map((x) => ({ s: 'disc' as const, x, y: 315, w: 45, d: 30, z0: 800, z1: 845, c: '#2b2b2b', plan: false })),
+    ],
     wallSnap: true,
   },
   { type: 'kyl', name: 'Kyl/frys', cat: 'kok', w: 600, d: 650, h: 1850, color: '#f0f0f0', parts: [box(0, -10, 600, 630, 0, 1850), ...doors(600, 305, 20, 1150, 1, 'sida'), ...doors(600, 305, 1150, 1850, 1, 'sida')], lines: [[-300, 325, 300, -325]], wallSnap: true },
@@ -447,7 +474,16 @@ export const FURNITURE: FurnDef[] = [
     d: 450,
     h: 850,
     color: '#fafafa',
-    parts: [soft(box(0, 25, 600, 400, 760, 860), 30), cyl(0, 45, 420, 250, 860, 864, '#dfe6ec'), cyl(0, -165, 40, 40, 860, 1000, STEEL, false), box(0, -150, 600, 150, 0, 760, '#e8e6e1', false)],
+    parts: [
+      soft(box(0, 25, 600, 400, 760, 860), 30),
+      cyl(0, 45, 420, 250, 860, 864, '#dfe6ec'),
+      cyl(0, 45, 40, 40, 864, 865, '#8d9296', false),
+      // Blandare: pelare, pip och spak
+      cyl(0, -140, 50, 50, 860, 1010, STEEL, false),
+      { ...box(0, -80, 34, 130, 980, 1008, STEEL, false), r: 8 },
+      box(0, -150, 16, 80, 1010, 1025, STEEL, false),
+      box(0, -150, 600, 150, 0, 760, '#e8e6e1', false),
+    ],
     wallSnap: true,
   },
   {
@@ -639,6 +675,15 @@ export const FURNITURE: FurnDef[] = [
   { type: 'korg', name: 'Flätad korg', cat: 'dekor', w: 383, d: 295, h: 117, color: '#b08a5a', decor: true, parts: [box(0, 0, 383, 295, 0, 117)], wallSnap: false },
   { type: 'kuddar', name: 'Soffkuddar', cat: 'dekor', w: 900, d: 350, h: 420, color: '#c0603a', decor: true, parts: [soft(box(-220, 0, 420, 150, 0, 420), 60), soft(box(220, 0, 420, 150, 0, 420), 60)], wallSnap: false },
   { type: 'taklampa', name: 'Taklampa (pendel)', cat: 'dekor', w: 430, d: 430, h: 950, color: '#2b2b2b', decor: true, lift: 1500, parts: [cyl(0, 0, 20, 20, 300, 950, '#2b2b2b', false), cone(0, 0, 430, 430, 0, 300)], wallSnap: false },
+  // Kök och bad
+  { type: 'stankskydd', name: 'Kakel bakom bänken', cat: 'kok', w: 1200, d: 8, h: 550, color: '#f0f0ee', decor: true, lift: 900, parts: [{ s: 'box', x: 0, y: 0, w: 1200, d: 8, z0: 0, z1: 550, c: 'tex:vagg-kakel-metro', plan: false }], wallSnap: true },
+  { type: 'koksflakt', name: 'Köksfläkt', cat: 'kok', w: 600, d: 500, h: 750, color: STEEL, decor: true, parts: [{ ...box(0, 0, 600, 500, 1550, 1640), r: 6 }, box(0, -125, 300, 250, 1640, 2300), box(0, 60, 500, 360, 1549, 1551, '#6f7376', false)], lines: [[-300, 250, 300, 250]], wallSnap: true },
+  { type: 'skarbrada', name: 'Skärbräda', cat: 'dekor', w: 400, d: 280, h: 20, color: '#b88a5a', decor: true, parts: [{ ...box(0, 0, 400, 280, 0, 20), r: 8 }], wallSnap: false },
+  { type: 'vattenkokare', name: 'Vattenkokare', cat: 'dekor', w: 220, d: 170, h: 240, color: '#e9e9e7', decor: true, parts: [cyl(0, 15, 190, 190, 0, 20, DARK), cyl(0, 15, 160, 160, 20, 230), cyl(0, 15, 120, 120, 230, 240, DARK, false), box(0, -80, 30, 40, 50, 225, DARK, false), box(0, 95, 30, 40, 190, 215, 'main', false)], wallSnap: false },
+  { type: 'handduk', name: 'Handduk på krok', cat: 'dekor', w: 500, d: 60, h: 700, color: '#d9e3e8', decor: true, lift: 1000, parts: [box(0, -20, 560, 20, 660, 690, STEEL, false), soft(box(0, 5, 480, 25, 0, 680), 12), soft(box(0, 22, 480, 18, 220, 680), 12)], wallSnap: true },
+  { type: 'badmatta', name: 'Badrumsmatta', cat: 'dekor', w: 800, d: 500, h: 12, color: '#cfd8d6', decor: true, parts: [{ ...box(0, 0, 800, 500, 0, 12), r: 6 }], wallSnap: false },
+  { type: 'pappershallare', name: 'Toalettpappershållare', cat: 'dekor', w: 160, d: 120, h: 130, color: '#f7f7f5', decor: true, lift: 700, parts: [box(0, -50, 160, 20, 0, 130, STEEL, false), { s: 'wheel', x: 0, y: 5, w: 110, d: 115, z0: 0, z1: 115, c: 'main', plan: false }], wallSnap: true },
+  { type: 'tvalpump', name: 'Tvålpump och mugg', cat: 'dekor', w: 200, d: 80, h: 190, color: '#f3f1ec', decor: true, parts: [cyl(-50, 0, 70, 70, 0, 150), cyl(-50, 0, 20, 20, 150, 190, STEEL, false), cyl(55, 0, 75, 75, 0, 110, '#9fc2c9')], wallSnap: false },
   { type: 'gardin', name: 'Gardin', cat: 'dekor', w: 400, d: 100, h: 2400, color: '#ece6da', decor: true, parts: curtain(400, 2400), wallSnap: true },
 ];
 

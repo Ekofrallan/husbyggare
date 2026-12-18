@@ -52,7 +52,7 @@ import { computeConstruction } from '../construction';
 import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL } from '../model/ground';
-import { DEFAULT_MAT, getMaterial, GROUND_MATERIALS, roomDefaultMats, type MaterialDef } from '../model/materials';
+import { BUILTIN_MATERIALS, DEFAULT_MAT, getMaterial, GROUND_MATERIALS, roomDefaultMats, type MaterialDef } from '../model/materials';
 import { furnDef, scaledParts } from '../model/furniture';
 import { add, leftNormal, mul } from '../model/geometry';
 import { wallDir } from '../model/ops';
@@ -128,6 +128,20 @@ function foliage(g0: THREE.BufferGeometry, amount: number, seed: number, alongX 
 const leafBallGeo = foliage(new THREE.IcosahedronGeometry(0.5, 4), 0.22, 1.3);
 const leafBoxGeo = foliage(new THREE.BoxGeometry(1, 1, 1, 40, 10, 6), 0.12, 2.1, false);
 const leafConeGeo = foliage(new THREE.ConeGeometry(0.5, 1, 26, 8), 0.12, 3.7);
+/** Platta med ett av appens material, t.ex. kakel (UV i meter så att plattorna får rätt storlek) */
+function TilePlane({ id, w, h, pos, rotY, selected }: { id: string; w: number; h: number; pos: [number, number, number]; rotY: number; selected?: boolean }) {
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+    return g;
+  }, [w, h]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const def = BUILTIN_MATERIALS.find((m) => m.id === id);
+  const m = selected ? mat.selected : def ? threeMaterial(def) : colorMaterial('#f0f0ee');
+  return <mesh geometry={geo} material={m} position={pos} rotation={[0, rotY, 0]} receiveShadow />;
+}
+
 /** Spegel: en riktig spegelbild av rummet (bilden räknas om varje gång spegeln syns) */
 function MirrorPlane({ w, h, pos }: { w: number; h: number; pos: [number, number, number] }) {
   const obj = useMemo(() => new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 512, textureHeight: Math.round((512 * h) / w), color: 0xc8ccce, clipBias: 0.003 }), [w, h]);
@@ -1378,15 +1392,24 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
   const plant = !!furnDef(f.type)?.plant;
   // Möbelns delar slås ihop till en kropp per material (färre saker för grafikkortet att rita).
   // Speglar ritas för sig.
-  const { merged, mirrors } = useMemo(() => {
+  const { merged, mirrors, tiles } = useMemo(() => {
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     const mirrors: { w: number; h: number; pos: [number, number, number] }[] = [];
+    const tiles: { id: string; w: number; h: number; pos: [number, number, number]; rotY: number }[] = [];
     const m4 = new THREE.Matrix4();
     for (const p of parts) {
       const h = (p.z1 - p.z0) * MM;
       if (h <= 0) continue;
       if (p.c === 'mirror' && !selected) {
         mirrors.push({ w: p.w * MM, h, pos: [p.x * MM, ((p.z0 + p.z1) / 2) * MM, (p.y + p.d / 2 + 1) * MM] });
+        continue;
+      }
+      // Yta med ett av appens material (kakel bakom köksbänken): en platta som vetter framåt, eller åt sidan om den är smal
+      if (p.c.startsWith('tex:')) {
+        const side = p.w < p.d;
+        const zc = ((p.z0 + p.z1) / 2) * MM;
+        if (side) tiles.push({ id: p.c.slice(4), w: p.d * MM, h, rotY: p.x < 0 ? Math.PI / 2 : -Math.PI / 2, pos: [(p.x + (p.x < 0 ? p.w / 2 : -p.w / 2) + (p.x < 0 ? 1 : -1)) * MM, zc, p.y * MM] });
+        else tiles.push({ id: p.c.slice(4), w: p.w * MM, h, rotY: 0, pos: [p.x * MM, zc, (p.y + p.d / 2 + 1) * MM] });
         continue;
       }
       // Växternas gröna delar blir lövverk
@@ -1417,7 +1440,7 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
         if (list.length > 1) list.forEach((x) => x.dispose());
       } else for (const x of list) merged.push({ m, g: x });
     }
-    return { merged, mirrors };
+    return { merged, mirrors, tiles };
   }, [parts, plant, selected, f.color]);
   useEffect(() => () => merged.forEach((x) => x.g.dispose()), [merged]);
   const model = furnModel(f);
@@ -1428,6 +1451,9 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
       ))}
       {mirrors.map((x, i) => (
         <MirrorPlane key={'m' + i} w={x.w} h={x.h} pos={x.pos} />
+      ))}
+      {tiles.map((x, i) => (
+        <TilePlane key={'t' + i} {...x} selected={selected} />
       ))}
     </>
   );

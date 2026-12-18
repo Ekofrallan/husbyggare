@@ -22,7 +22,8 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 
 ### Möbler
 Möbler fäster mot varandra, det finns tvättpelare, hörnskåp och småsaker med knappen Inred rummen (se PLAN.md).
-- [ ] Inred rummen: kök och badrum (handdukar, saker på bänken), och taklampor ur elritningen som pendlar.
+- [x] Inred rummen: kök och badrum (handdukar, saker på bänken) – klart 2026-12-18.
+- [ ] Taklampor ur elritningen som pendlar (modellen Taklampa finns), och en köksfläkt över en spis på köksön.
 - [ ] Lampan i det höga vardagsrummet hänger i höjd med plan 2:s golv i stället för under det riktiga taket.
 
 ### Kamin och skorsten
