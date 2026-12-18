@@ -21,7 +21,8 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 ## Idéer att ta tag i
 
 ### Möbler
-Möbler fäster mot varandra, och det finns tvättpelare och hörnskåp (se PLAN.md). Inget kvar just nu.
+Möbler fäster mot varandra, det finns tvättpelare, hörnskåp och småsaker med knappen Inred rummen (se PLAN.md).
+- [ ] Inred rummen: kök och badrum (handdukar, saker på bänken), och taklampor ur elritningen som pendlar.
 
 ### Kamin och skorsten
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.

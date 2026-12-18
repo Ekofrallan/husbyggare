@@ -260,6 +260,10 @@ export interface Furniture {
   color: string;
   /** 'enkel' = visa möbeln byggd i appen även om det finns en färdig 3D-modell */
   look?: 'enkel';
+  /** Höjd över golvet (mm) – för saker på väggen eller ovanpå andra möbler (tavla, skål på bordet) */
+  z?: number;
+  /** Utlagd av knappen Inred rummen (tas bort och läggs om nästa gång man trycker) */
+  auto?: true;
 }
 
 export type StairShape = 'rak' | 'L' | 'U' | 'spiral';

@@ -719,3 +719,10 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - När man står inne i ett rum (läget Snygg) lyser fönstren i rummet in ett mjukt dagsljus snett ner mot golvet (`src/view3d/WindowLight.tsx`). Himlens ljus, plus lite varmare ljus från fönster som solen lyser in genom. Mulet väder ger bara himmelsljus, och på kvällen är det släckt.
 - Högst 4 ljus åt gången: fönster tätt intill varandra på samma vägg slås ihop till ett ljus. Ett fast antal ljus används hela tiden, så att materialen inte behöver byggas om när man går mellan rummen.
 - Provat med ytljus (RectAreaLight), men de gjorde bilden mer än dubbelt så långsam. Strålkastarljusen kostar ungefär en tredjedel extra.
+
+## Småsaker och Inred rummen (2026-12-18)
+- 15 nya modeller från Poly Haven (CC0, 1k, `public/modeller`): krukväxter, golvväxt, kalatea, tre tavlor, böcker, två vaser, korg, soffkuddar, skål, väggklocka och taklampa. Ny kategori **Småsaker och dekor** (`dekor`) i möbellistan, plus en gardin byggd i koden.
+- `Furniture.z` = höjd över golvet (tavlor, klocka, saker på bord och byråar), fält i panelen. `FurnDef.lift` ger standardhöjden, `decor` gör att kontrollen av planlösningen inte ser saken som hinder.
+- `FurnModel.nodes` väljer en variant i filer med flera växter bredvid varandra, `pot` bygger en kruka i appen för växter utan kruka. Tavelglaset (metalliskt i filen, blev svart) ersätts med nästan osynligt glas.
+- `src/model/decorate.ts` + knappen **Inred rummen** under fliken Våning: kuddar i soffan, korg intill, tavla ovanför soffa och säng, vas eller liten växt på nattduksborden, skål och matta vid soffbordet, vas på matbordet, böcker på byrå/tv-bänk/skrivbord, en växt i ett ledigt hörn och gardiner vid fönstren i vardagsrum, sovrum och kontor. Sakerna märks `auto` och läggs om nästa gång man trycker; egna saker rörs inte. **Ta bort småsakerna** tar bort dem.
+- Provat på Drömhuset: 12 saker på plan 1 och 17 på plan 2, inga nya anmärkningar i kontrollen av planlösningen.

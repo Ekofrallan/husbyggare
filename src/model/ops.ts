@@ -480,7 +480,7 @@ export function deleteFloor(house: House, id: Id): House {
 export function addFurniture(floor: Floor, type: string, center: Point, rotation: number): { floor: Floor; id: Id } | null {
   const def = furnDef(type);
   if (!def) return null;
-  const f: Furniture = { id: newId('m'), type, center: roundPoint(center), rotation, w: def.w, d: def.d, h: def.h, color: def.color };
+  const f: Furniture = { id: newId('m'), type, center: roundPoint(center), rotation, w: def.w, d: def.d, h: def.h, color: def.color, ...(def.lift ? { z: def.lift } : {}) };
   return { floor: { ...floor, furniture: [...(floor.furniture ?? []), f] }, id: f.id };
 }
 

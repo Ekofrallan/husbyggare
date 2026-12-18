@@ -7,11 +7,15 @@ import { modelUrl, type FurnModel } from '../model/furnmodels';
 import type { Furniture } from '../model/types';
 import { MM } from './build';
 
+const GLASS = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.08, roughness: 0.05, metalness: 0, depthWrite: false });
+
 export function GltfFurniture({ f, m, selected }: { f: Furniture; m: FurnModel; selected: boolean }) {
   // Ingen Draco-komprimering i modellerna – inget behöver hämtas utifrån
   const { scene } = useGLTF(modelUrl(m), false);
   const fit = useMemo(() => {
     const obj = scene.clone(true);
+    // Bara vissa delar (en fil kan innehålla flera varianter bredvid varandra)
+    if (m.nodes) for (const c of [...obj.children]) if (!m.nodes.includes(c.name)) obj.remove(c);
     obj.rotation.y = ((m.yaw ?? 0) * Math.PI) / 180;
     const holder = new THREE.Group();
     holder.add(obj);
@@ -25,17 +29,32 @@ export function GltfFurniture({ f, m, selected }: { f: Furniture; m: FurnModel; 
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        // Glas framför tavlor: i filen ett metalliskt material som blir svart här – gör det nästan osynligt
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat && /_glass$/.test(mat.name)) {
+          mesh.material = GLASS;
+          mesh.castShadow = false;
+        }
       }
     });
     return { holder, size };
   }, [scene, m]);
   const w = f.w * MM, h = f.h * MM, d = f.d * MM;
   const s = fit.size;
+  // Växt utan kruka i filen: en kruka byggs här och växten står i den
+  const pot = m.pot ? { h: h * m.pot.share, r: Math.min(w, d) * 0.3 } : null;
+  const plantH = pot ? h - pot.h * 0.8 : h;
   const edges = useMemo(() => (selected ? new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)) : null), [selected, w, h, d]);
   useEffect(() => () => edges?.dispose(), [edges]);
   return (
     <>
-      <primitive object={fit.holder} scale={[w / Math.max(s.x, 1e-6), h / Math.max(s.y, 1e-6), d / Math.max(s.z, 1e-6)]} />
+      <primitive object={fit.holder} position={[0, pot ? pot.h * 0.8 : 0, 0]} scale={[w / Math.max(s.x, 1e-6), plantH / Math.max(s.y, 1e-6), d / Math.max(s.z, 1e-6)]} />
+      {pot && m.pot && (
+        <mesh position={[0, pot.h / 2, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[pot.r, pot.r * 0.78, pot.h, 28]} />
+          <meshStandardMaterial color={m.pot.color} roughness={0.55} />
+        </mesh>
+      )}
       {edges && (
         <lineSegments geometry={edges} position={[0, h / 2, 0]}>
           <lineBasicMaterial color="#2f80ed" />

@@ -1365,7 +1365,8 @@ function FurnitureMesh({ f, selected, floorId, ground }: { f: Furniture; selecte
   // Saker ute följer markens lutning: långa (staket, häck, bil) lutar med, träd och buskar står rakt
   const place = useMemo(() => {
     const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (-f.rotation * Math.PI) / 180);
-    if (!ground) return { y: 0, q: yaw };
+    // Saker på väggen eller ovanpå andra möbler
+    if (!ground) return { y: (f.z ?? 0) * MM, q: yaw };
     const r = (f.rotation * Math.PI) / 180;
     const end = (lx: number, ly: number) => ground.at({ x: f.center.x + lx * Math.cos(r) - ly * Math.sin(r), y: f.center.y + lx * Math.sin(r) + ly * Math.cos(r) });
     const zx = [end(-f.w / 2, 0), end(f.w / 2, 0)], zy = [end(0, -f.d / 2), end(0, f.d / 2)];

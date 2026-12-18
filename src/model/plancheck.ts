@@ -429,7 +429,7 @@ function runCheck(house: House): PlanIssue[] {
     const obst: Obstacle[] = [];
     for (const f of floor.furniture ?? []) {
       const def = furnDef(f.type);
-      if (NOT_OBSTACLE.has(f.type) || def?.outdoor || f.h < 30) continue;
+      if (NOT_OBSTACLE.has(f.type) || def?.outdoor || def?.decor || (f.z ?? 0) > 0 || f.h < 30) continue;
       obst.push(obstacle(furnCorners(f), furnName(f), f));
     }
     for (const s of stairs) obst.push(obstacle(s.outline, 'trappan'));

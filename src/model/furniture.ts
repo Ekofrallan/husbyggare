@@ -5,7 +5,7 @@ import { add, cross, leftNormal, mul, projectOnSegment, sub } from './geometry';
 import { wallDir } from './ops';
 import type { Floor, Furniture, Point } from './types';
 
-export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'tradgard' | 'bilar' | 'ovrigt';
+export type FurnCat = 'vardagsrum' | 'eld' | 'kok' | 'sovrum' | 'bad' | 'kontor' | 'dekor' | 'tradgard' | 'bilar' | 'ovrigt';
 
 export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   vardagsrum: 'Vardagsrum',
@@ -14,6 +14,7 @@ export const FURN_CAT_LABEL: Record<FurnCat, string> = {
   sovrum: 'Sovrum',
   bad: 'Badrum & tvätt',
   kontor: 'Kontor',
+  dekor: 'Småsaker och dekor',
   tradgard: 'Trädgård',
   bilar: 'Bilar',
   ovrigt: 'Övrigt',
@@ -58,6 +59,10 @@ export interface FurnDef {
   plant?: boolean;
   /** Står ute (växter, bilar): syns i 3D även när möblerna är dolda och kommer alltid med på planritningen */
   outdoor?: boolean;
+  /** Liten sak eller dekor: inget hinder i kontrollen av planlösningen */
+  decor?: boolean;
+  /** Höjd över golvet (mm) när saken ställs ut, t.ex. en tavla på väggen */
+  lift?: number;
 }
 
 const box = (x: number, y: number, w: number, d: number, z0: number, z1: number, c = 'main', plan = true): Part => ({ s: 'box', x, y, w, d, z0, z1, c, plan });
@@ -618,7 +623,34 @@ export const FURNITURE: FurnDef[] = [
   // Övrigt
   { type: 'vaxt', name: 'Krukväxt', cat: 'ovrigt', w: 450, d: 450, h: 1200, color: '#4f7a3a', plant: true, parts: [cyl(0, 0, 340, 340, 0, 380, '#b0623a'), cyl(0, 0, 60, 60, 380, 700, BARK, false), ball(0, 0, 520, 520, 560, 1100), ball(90, -60, 360, 360, 850, 1200)], wallSnap: false },
   { type: 'matta', name: 'Matta', cat: 'ovrigt', w: 2000, d: 1400, h: 10, color: '#c9b79c', parts: [box(0, 0, 2000, 1400, 0, 10)], wallSnap: false },
+  // Småsaker och dekor (färdiga 3D-modeller i snygg bild, enkla former annars)
+  { type: 'krukvaxt', name: 'Krukväxt', cat: 'dekor', w: 700, d: 660, h: 840, color: '#4f7a3a', decor: true, parts: [cyl(0, 0, 470, 470, 0, 340, '#f1efe9'), ball(0, 0, 700, 660, 300, 840)], wallSnap: false },
+  { type: 'litenvaxt', name: 'Liten krukväxt', cat: 'dekor', w: 170, d: 185, h: 270, color: '#4f7a3a', decor: true, parts: [cyl(0, 0, 130, 130, 0, 110, '#c98a5a'), ball(0, 0, 170, 185, 90, 270)], wallSnap: false },
+  { type: 'golvvaxt', name: 'Stor golvväxt', cat: 'dekor', w: 1050, d: 1000, h: 2000, color: '#4f7a3a', decor: true, parts: [cyl(0, 0, 420, 420, 0, 400, '#e9e5dc'), cyl(0, 0, 60, 60, 400, 1200, BARK, false), ball(0, 0, 1050, 1000, 1000, 2000)], wallSnap: false },
+  { type: 'kalatea', name: 'Kalatea (krukväxt)', cat: 'dekor', w: 600, d: 530, h: 650, color: '#4f7a3a', decor: true, parts: [cyl(0, 0, 300, 300, 0, 260, '#3d3f40'), ball(0, 0, 600, 530, 220, 650)], wallSnap: false },
+  { type: 'tavla1', name: 'Tavla, stående', cat: 'dekor', w: 600, d: 20, h: 840, color: '#7d8b96', decor: true, lift: 1100, parts: [box(0, 0, 600, 20, 0, 840)], wallSnap: true },
+  { type: 'tavla2', name: 'Tavla, liggande', cat: 'dekor', w: 900, d: 30, h: 600, color: '#7d8b96', decor: true, lift: 1250, parts: [box(0, 0, 900, 30, 0, 600)], wallSnap: true },
+  { type: 'tavla3', name: 'Liten tavla', cat: 'dekor', w: 385, d: 30, h: 500, color: '#7d8b96', decor: true, lift: 1300, parts: [box(0, 0, 385, 30, 0, 500)], wallSnap: true },
+  { type: 'klocka', name: 'Väggklocka', cat: 'dekor', w: 320, d: 47, h: 320, color: '#f1efe9', decor: true, lift: 1700, parts: [cyl(0, 0, 320, 47, 0, 320)], wallSnap: true },
+  { type: 'bocker', name: 'Böcker', cat: 'dekor', w: 550, d: 165, h: 240, color: '#7b4a3a', decor: true, parts: [box(0, 0, 550, 165, 0, 240)], wallSnap: false },
+  { type: 'vas1', name: 'Vas', cat: 'dekor', w: 205, d: 205, h: 400, color: '#d9d2c3', decor: true, parts: [cyl(0, 0, 205, 205, 0, 400)], wallSnap: false },
+  { type: 'vas2', name: 'Smal vas', cat: 'dekor', w: 112, d: 112, h: 414, color: '#d9d2c3', decor: true, parts: [cyl(0, 0, 112, 112, 0, 414)], wallSnap: false },
+  { type: 'skal', name: 'Skål', cat: 'dekor', w: 313, d: 309, h: 94, color: '#a07a52', decor: true, parts: [cyl(0, 0, 313, 309, 0, 94)], wallSnap: false },
+  { type: 'korg', name: 'Flätad korg', cat: 'dekor', w: 383, d: 295, h: 117, color: '#b08a5a', decor: true, parts: [box(0, 0, 383, 295, 0, 117)], wallSnap: false },
+  { type: 'kuddar', name: 'Soffkuddar', cat: 'dekor', w: 900, d: 350, h: 420, color: '#c0603a', decor: true, parts: [soft(box(-220, 0, 420, 150, 0, 420), 60), soft(box(220, 0, 420, 150, 0, 420), 60)], wallSnap: false },
+  { type: 'taklampa', name: 'Taklampa (pendel)', cat: 'dekor', w: 430, d: 430, h: 950, color: '#2b2b2b', decor: true, lift: 1500, parts: [cyl(0, 0, 20, 20, 300, 950, '#2b2b2b', false), cone(0, 0, 430, 430, 0, 300)], wallSnap: false },
+  { type: 'gardin', name: 'Gardin', cat: 'dekor', w: 400, d: 100, h: 2400, color: '#ece6da', decor: true, parts: curtain(400, 2400), wallSnap: true },
 ];
+
+/** Gardinlängd: veck (smala cylindrar sida vid sida) från golvet upp till stången */
+function curtain(w: number, h: number): Part[] {
+  const n = Math.max(3, Math.round(w / 80));
+  const step = w / n;
+  const out: Part[] = [];
+  for (let i = 0; i < n; i++) out.push(cyl(-w / 2 + step * (i + 0.5), 0, step * 1.25, 90, 0, h - 30, 'main', i === 0));
+  out.push(cyl(0, 0, w + 80, 25, h - 25, h, '#3b3b3b', false));
+  return out;
+}
 
 export const furnDef = (type: string) => FURNITURE.find((f) => f.type === type);
 

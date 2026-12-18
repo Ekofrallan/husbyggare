@@ -1,3 +1,4 @@
+import { decorateFloor } from '../model/decorate';
 import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
@@ -1394,6 +1395,7 @@ function FloorTab({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
   return (
     <section>
       <FloorSection floor={floor} />
+      <DecorSection floor={floor} />
       <h3>Rum – {floor.name}</h3>
       {rooms.length === 0 ? (
         <p className="note">Inga slutna rum än.</p>
@@ -1451,6 +1453,50 @@ function FloorTab({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
         <dd>{windows} st</dd>
       </dl>
     </section>
+  );
+}
+
+/** Inred rummen: lägger ut småsaker automatiskt (kan ångras, och läggs om nästa gång) */
+function DecorSection({ floor }: { floor: Floor }) {
+  const { apply } = useStore.getState();
+  const n = (floor.furniture ?? []).filter((f) => f.auto).length;
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <>
+      <h3>Inredning</h3>
+      <div className="row">
+        <button
+          onClick={() => {
+            let added = 0;
+            apply((fl) => {
+              const r = decorateFloor(fl);
+              added = r.added;
+              return r.floor;
+            });
+            setMsg(added ? `${added} saker utlagda. Ångra med ↶ om du inte vill ha dem.` : 'Hittade inget att lägga ut – ställ först ut möbler (soffa, säng, bord) i rummen.');
+          }}
+          title="Lägger ut kuddar, tavlor, växter, skålar, böcker, mattor och gardiner efter möblerna i rummen"
+        >
+          {n ? 'Inred rummen igen' : 'Inred rummen'}
+        </button>
+        {n > 0 && (
+          <button
+            onClick={() => {
+              apply((fl) => ({ ...fl, furniture: (fl.furniture ?? []).filter((f) => !f.auto) }));
+              setMsg(null);
+            }}
+          >
+            Ta bort småsakerna
+          </button>
+        )}
+      </div>
+      <p className="note">
+        {msg ??
+          (n
+            ? `${n} småsaker är utlagda automatiskt. Trycker du igen läggs de om efter hur möblerna står nu – saker du själv ställt ut rörs inte.`
+            : 'Lägger ut kuddar i soffan, tavlor ovanför soffan och sängen, skål och vas på borden, böcker, en matta under soffbordet, växter i hörnen och gardiner vid fönstren.')}
+      </p>
+    </>
   );
 }
 
@@ -1667,6 +1713,9 @@ function FurnitureProps({ f }: { f: Furniture }) {
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />
+      {(def?.decor || (f.z ?? 0) > 0) && (
+        <NumberField label="Höjd över golvet" value={f.z ?? 0} unit="mm" min={0} onCommit={(v) => set({ z: v > 0 ? v : undefined })} />
+      )}
       {FURN_MODELS[f.type] && (
         <>
           <label className="field">
