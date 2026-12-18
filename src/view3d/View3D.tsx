@@ -382,7 +382,7 @@ export default function View3D() {
           />
         ))}
         {/* Kvällsljus: tända taklampor */}
-        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} />}
+        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} shadows={quality === 'snygg'} />}
 
         {(show.innervagg || show.mobler) && (
           <Chimneys house={house} visible={visible} active={floor} cut={cut} roofShown={!!roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id))} />

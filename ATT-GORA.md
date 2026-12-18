@@ -15,7 +15,7 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 - [x] **Trappan saknar ledstång och räcke:** det finns inte i appen alls. Vilplanet står dessutom på ett enda tunt ben.
 - [x] **Badrummet på plan 2:** golv och väggar är helt släta, utan mönster av klinker eller kakel.
 - [x] **Rummen inomhus på dagen:** de ser gråa och platta ut, med lite ljus från fönstren och grått tak.
-- [x] **Fönstren på kvällen:** inget fel. På nära håll ser man in i rummet, med taklampan och väggarna. På avstånd ser rummen jämnt ljusa ut, eftersom de flesta saknar möbler och lamporna inte kastar skuggor. Idé: gardiner eller lampor som kastar skuggor.
+- [x] **Fönstren på kvällen:** inget fel. På nära håll ser man in i rummet, med taklampan och väggarna. På avstånd ser rummen jämnt ljusa ut, eftersom de flesta saknar möbler och lamporna inte kastar skuggor. Gardiner och lampor som kastar skuggor finns nu (2026-12-18).
 - [ ] **Drömhusets entré (tips, inget fel):** den består av två vanliga dörrar bredvid varandra och kan bytas mot en pardörr.
 
 ## Idéer att ta tag i
@@ -23,6 +23,7 @@ Saker som såg konstiga ut när Claude gick runt i Drömhuset och Leonies Hus i 
 ### Möbler
 Möbler fäster mot varandra, det finns tvättpelare, hörnskåp och småsaker med knappen Inred rummen (se PLAN.md).
 - [ ] Inred rummen: kök och badrum (handdukar, saker på bänken), och taklampor ur elritningen som pendlar.
+- [ ] Lampan i det höga vardagsrummet hänger i höjd med plan 2:s golv i stället för under det riktiga taket.
 
 ### Kamin och skorsten
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.

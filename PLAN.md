@@ -726,3 +726,8 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - `FurnModel.nodes` väljer en variant i filer med flera växter bredvid varandra, `pot` bygger en kruka i appen för växter utan kruka. Tavelglaset (metalliskt i filen, blev svart) ersätts med nästan osynligt glas.
 - `src/model/decorate.ts` + knappen **Inred rummen** under fliken Våning: kuddar i soffan, korg intill, tavla ovanför soffa och säng, vas eller liten växt på nattduksborden, skål och matta vid soffbordet, vas på matbordet, böcker på byrå/tv-bänk/skrivbord, en växt i ett ledigt hörn och gardiner vid fönstren i vardagsrum, sovrum och kontor. Sakerna märks `auto` och läggs om nästa gång man trycker; egna saker rörs inte. **Ta bort småsakerna** tar bort dem.
 - Provat på Drömhuset: 12 saker på plan 1 och 17 på plan 2, inga nya anmärkningar i kontrollen av planlösningen.
+
+## Lampor som kastar skuggor (2026-12-18)
+- `NightLights.tsx`: i läget Snygg flyttas fyra skuggkastande punktljus (skuggkarta 512) till de fyra lamporna närmast kameran; deras vanliga ljus släcks så att ljusstyrkan blir densamma. Skuggorna räknas bara om när lamporna byts eller huset ändras (och några bilder efteråt, för 3D-modeller som laddas sent): ungefär 3,4 ms per bild annars, 6,3 ms när de räknas om.
+- Varje lampa har ett mjukt ljussken (en varm, rund gradient som vänds mot kameran).
+- Mellan och Snabb är som förut, utan skuggor och sken.
