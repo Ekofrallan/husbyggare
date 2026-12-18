@@ -137,6 +137,11 @@ export async function traceScene(scene: THREE.Scene, camera: THREE.PerspectiveCa
       o.visible = false;
       restore.push(() => (o.visible = true));
     }
+    // Saker som bara behövs i den vanliga 3D-bilden (golvets spegelyta)
+    if (o.userData.ptHide && o.visible) {
+      o.visible = false;
+      restore.push(() => (o.visible = true));
+    }
     const pm = o.userData.ptMaterial as THREE.Material | undefined;
     const m = o as THREE.Mesh;
     if (pm && m.isMesh) {

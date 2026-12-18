@@ -44,6 +44,7 @@ import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
 import { clock, eveningHour, lightSetup, loadLight, MONTHS, saveLight, type Daylight } from './daylight';
 import { NightLights } from './NightLights';
+import { FloorReflection } from './FloorReflection';
 import { WindowLight } from './WindowLight';
 import { InteriorTrim } from './InteriorTrim';
 import { compassName } from '../model/north';
@@ -327,6 +328,8 @@ export default function View3D() {
         {quality === 'snygg' && show.innervagg && !anyConstruction(show) && (
           <WindowLight house={house} sky={ls.sky} sun={sun} sunIntensity={ls.sunIntensity} night={night} overcast={overcast} />
         )}
+        {/* Speglingar i golvet i rummet man står i (bara snygg bild) */}
+        {quality === 'snygg' && show.golv && show.innervagg && !anyConstruction(show) && <FloorReflection house={house} />}
         {/* Dis mot horisonten: marken tonar bort i himlens färg i stället för att sluta i en kant */}
         <fog attach="fog" args={[night > 0.5 ? '#0d1424' : nice ? '#d3dee6' : '#e9eef2', 90, 380]} />
         {/* Med himmelsljuset (snygg bild) behövs mindre fyllnadsljus */}

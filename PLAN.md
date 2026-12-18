@@ -737,3 +737,8 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - Nya saker: **Kakel bakom bänken** (appens tunnelbanekakel med riktiga fogar, `tex:`-delar ritas som en platta med materialet), **Köksfläkt**, skärbräda, vattenkokare, handduk på krok, badrumsmatta, toalettpappershållare och tvålpump med mugg.
 - Inred rummen: kakel bakom bänkar som står mot en vägg (bara upp till fönsterbänken där ett fönster sitter), fläkt ovanför en spis mot väggen, en sak per bänk, tvålpump på handfatet, handduk bredvid handfat och dusch/badkar, pappershållare vid wc:n och matta framför duschen/badkaret.
 - Provat i Drömhuset utan att spara: inga nya anmärkningar i kontrollen av planlösningen.
+
+## Speglingar i golvet (2026-12-18)
+- `FloorReflection.tsx` (läget Snygg): i rummet kameran står i läggs en spegelyta (three `Reflector`, 512 punkter, mipmaps för suddighet) 12 mm över våningens nivå, i rummets form. Den blandas in i golvet med en egen shader: mer spegelbild ju snettare man tittar (Fresnel).
+- Glans efter golvmaterial: klinker och schackrutigt 0,5 (skarpast), betong/sten 0,4, trä 0,3 (suddigast), heltäckningsmatta ingen spegling.
+- Bara när kameran är inne i ett rum; ute och i Mellan/Snabb finns ingen spegelyta. Kostar ungefär 3–4 ms extra per bild. Fotoläget döljer den (`userData.ptHide`) och räknar fram speglingar själv.
