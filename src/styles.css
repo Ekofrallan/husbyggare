@@ -1538,3 +1538,15 @@ button.tool { position: relative; }
 }
 .note3d.done { background: #cfe8d3; border-color: #5c9a68; color: #2f6b3c; opacity: 0.8; }
 .note3d.sel { border-color: #2f6fde; box-shadow: 0 0 0 2px #2f6fde; }
+
+/* Underlägg: stegen när man anger skalan */
+.underlay-cal {
+  background: #fdf0ee;
+  border: 1px solid #e3b4ad;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 4px 0 8px;
+}
+.underlay-cal ol { margin: 6px 0; padding-left: 20px; }
+.underlay-cal li { margin: 2px 0; }
+.underlay-cal li.done { color: #888; text-decoration: line-through; }

@@ -69,6 +69,9 @@ interface State {
   setShow: (s: Show) => void;
   setWallDisplay: (d: WallDisplay) => void;
   setTool: (t: Tool) => void;
+  /** Underlägget: flytta bilden eller ange skalan (två punkter på bilden) */
+  underlayEdit: { mode: 'move' } | { mode: 'cal'; a?: Point; b?: Point } | null;
+  setUnderlayEdit: (e: State['underlayEdit']) => void;
   /** Platsen för en ny anteckning som håller på att skrivas (Lapp-verktyget) */
   noteDraft: Point | null;
   setNoteDraft: (p: Point | null) => void;
@@ -230,6 +233,7 @@ export const useStore = create<State>((set, get) => ({
       tool,
       pasting: false,
       noteDraft: null,
+      underlayEdit: null,
       placeType: tool === 'furniture' ? s.placeType : null,
       placeEl: tool === 'el' ? s.placeEl : null,
       selection: tool !== s.tool && (tool === 'el' || s.tool === 'el') ? null : s.selection,
@@ -241,7 +245,9 @@ export const useStore = create<State>((set, get) => ({
   placeEl: null,
   setPlaceEl: (placeEl) => set((s) => ({ placeEl, tool: 'el', selection: null, viewMode: s.viewMode === '3d' ? 'split' : s.viewMode })),
   setSelection: (selection) => set({ selection, noteDraft: null }),
-  setFloor: (floorId) => set({ floorId, selection: null, noteDraft: null }),
+  setFloor: (floorId) => set({ floorId, selection: null, noteDraft: null, underlayEdit: null }),
+  underlayEdit: null,
+  setUnderlayEdit: (underlayEdit) => set((s) => ({ underlayEdit, selection: underlayEdit ? null : s.selection, tool: underlayEdit ? 'select' : s.tool, viewMode: underlayEdit && s.viewMode === '3d' ? 'split' : s.viewMode })),
   noteDraft: null,
   setNoteDraft: (noteDraft) => set({ noteDraft, selection: null }),
   showNotes: localStorage.getItem('husbyggare.showNotes') !== '0',
@@ -384,5 +390,11 @@ let saveTimer: number | undefined;
 useStore.subscribe((s, prev) => {
   if (s.house === prev.house || s.transientBase) return;
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(s.house)), 400);
+  saveTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s.house));
+    } catch {
+      // Webbläsarens utrymme är fullt (t.ex. stora underlägg) – huset sparas ändå på servern och i fil
+    }
+  }, 400);
 });

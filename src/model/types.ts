@@ -368,11 +368,35 @@ export interface Floor {
   measures?: Measure[];
   /** Anteckningar (lappar) som fästs på en plats på våningen */
   notes?: Note[];
+  /** Underlägg: en bild att rita ovanpå (bara i 2D) */
+  underlay?: Underlay;
   /**
    * Vindsvåning under snedtak: knäväggarnas höjd (mm). Taket vilar då på de låga ytterväggarna och
    * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
    */
   knee?: number;
+}
+
+/** Underlägg: en bild som ligger under ritningen, med mittpunkt, bredd och vridning i ritningens mått */
+export interface Underlay {
+  /** Bilden som data-URL (JPEG) */
+  src: string;
+  /** Bildens storlek i bildpunkter */
+  pxW: number;
+  pxH: number;
+  /** Bildens mittpunkt (mm) */
+  c: Point;
+  /** Bildens bredd (mm) – höjden följer bildens proportioner */
+  w: number;
+  /** Vridning i grader (medurs) */
+  rot?: number;
+  /** Hur synlig bilden är, 0–1 */
+  opacity: number;
+  hidden?: boolean;
+  /** Skalan är inställd med ett känt mått */
+  scaled?: boolean;
+  /** Ligger ovanpå ritningen (genomskinlig) i stället för under – bra när våningen redan har rum */
+  onTop?: boolean;
 }
 
 /** En anteckning på ritningen: en lapp med text, svar och avbockning */

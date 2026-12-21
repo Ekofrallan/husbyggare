@@ -83,6 +83,8 @@ import { PlanCheckLayer } from './PlanCheckLayer';
 import { usePlanIssues } from '../ui/usePlanIssues';
 import { formatArea, formatM } from './format';
 import { addItems, allItems, itemKey, itemsBox, itemsInBox, roomItems, toggleItems, transformItems, wholeRooms, type MultiItem } from '../model/multisel';
+import { patchUnderlay, underlayH } from '../model/underlay';
+import type { Underlay } from '../model/types';
 import { deleteNote as deleteNoteOp, hitNote, noteShort, updateNote } from '../model/notes';
 import type { Note } from '../model/types';
 import { addMeasure, deleteMeasure, hitMeasure, measureLabel, measureLength, measureSnap, measureTargets, updateMeasure, type MeasureSnap } from '../model/measure';
@@ -111,7 +113,9 @@ type Drag =
   /** Dra i en ände på ett mått */
   | { kind: 'measureEnd'; id: string; end: 'a' | 'b'; moved: boolean }
   /** Dra en anteckning (lapp) */
-  | { kind: 'note'; id: string; start: Point; at0: Point; moved: boolean };
+  | { kind: 'note'; id: string; start: Point; at0: Point; moved: boolean }
+  /** Flytta underlägget (bilden under ritningen) */
+  | { kind: 'underlay'; start: Point; c0: Point; moved: boolean };
 
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
@@ -144,6 +148,10 @@ const HINTS: Record<string, string> = {
   tomt: 'Klicka i tomtgränsens hörn ett i taget. Klicka på första hörnet, dubbelklicka eller tryck Enter för att stänga gränsen. Måtten finns på kommunens karta.',
   tomtEdit: 'Dra i ett hörn för att flytta det, eller i en gränslinje för att flytta hela tomten. Dubbelklicka på en linje för ett nytt hörn och på ett hörn för att ta bort det. Vrid tomten i panelen under Hus.',
   matt: 'Klicka där mätningen ska börja. Punkten fäster mot väggarnas ytor och hörn, dörrarnas och fönstrens kanter och möblernas kanter (Alt = fritt). Dra i en ände på ett mått för att flytta den.',
+  underlayMove: 'Dra i bilden för att flytta den så att den hamnar rätt. Esc eller Klar i panelen avslutar.',
+  underlayA: 'Klicka i ena änden av ett mått du känner på bilden, t.ex. ett hörn på en vägg vars längd står utskriven. Zooma in för att träffa rätt.',
+  underlayB: 'Klicka i andra änden av måttet (Shift = vågrätt eller lodrätt). Skriv sedan längden i panelen.',
+  underlayLen: 'Skriv hur långt det är mellan punkterna i verkligheten i panelen till höger. Klicka på bilden igen för att börja om.',
   lapp: 'Klicka där lappen ska sitta och skriv texten i panelen till höger. Klicka på en lapp för att läsa, svara eller bocka av – dra i den för att flytta den.',
   mattNext: 'Klicka där mätningen ska sluta – den fäster gärna vinkelrätt mot en yta. Shift = vågrätt eller lodrätt. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
@@ -288,6 +296,8 @@ export function PlanEditor() {
   const placeEl = useStore((s) => s.placeEl);
   const showNotes = useStore((s) => s.showNotes);
   const noteDraft = useStore((s) => s.noteDraft);
+  const underlayEdit = useStore((s) => s.underlayEdit);
+  const [calHover, setCalHover] = useState<Point | null>(null);
   const doorKind = useStore((s) => s.doorKind);
   const pasting = useStore((s) => s.pasting);
   const clip = useStore((s) => s.clipOpening);
@@ -597,7 +607,8 @@ export function PlanEditor() {
         st().setTool('el');
         break;
       case 'Escape':
-        if (st().noteDraft) st().setNoteDraft(null);
+        if (st().underlayEdit) st().setUnderlayEdit(null);
+        else if (st().noteDraft) st().setNoteDraft(null);
         else if (measureStart) setMeasureStart(null);
         else if (st().placeEl) st().setPlaceEl(null);
         else if (st().tool === 'furniture' && st().placeType) useStore.setState({ placeType: null });
@@ -698,6 +709,19 @@ export function PlanEditor() {
       return;
     }
     if (e.button !== 0) return;
+    // Underlägget: flytta bilden eller klicka ut punkterna för skalan
+    const ue = st().underlayEdit;
+    if (ue && floor.underlay) {
+      if (ue.mode === 'move') {
+        st().beginTransient();
+        drag.current = { kind: 'underlay', start: raw, c0: floor.underlay.c, moved: false };
+        return;
+      }
+      const p = ue.a && !ue.b && e.shiftKey ? orthoFrom(ue.a, raw) : raw;
+      if (!ue.a || ue.b) st().setUnderlayEdit({ mode: 'cal', a: p });
+      else if (dist(p, ue.a) > px(5)) st().setUnderlayEdit({ mode: 'cal', a: ue.a, b: p });
+      return;
+    }
     const sn = computeSnap(raw);
 
     if (tool === 'wall') {
@@ -1089,6 +1113,12 @@ export function PlanEditor() {
       setHover({ raw, snap: sn });
       return;
     }
+    if (d?.kind === 'underlay') {
+      d.moved = true;
+      const c = { x: Math.round(d.c0.x + raw.x - d.start.x), y: Math.round(d.c0.y + raw.y - d.start.y) };
+      st().transient((f) => patchUnderlay(f, { c }));
+      return;
+    }
     if (d?.kind === 'note') {
       if (!d.moved && dist(raw, d.start) < px(4)) return;
       d.moved = true;
@@ -1256,6 +1286,7 @@ export function PlanEditor() {
       }
       return;
     }
+    if (underlayEdit?.mode === 'cal') setCalHover(underlayEdit.a && !underlayEdit.b && e.shiftKey ? orthoFrom(underlayEdit.a, raw) : raw);
     if (tool === 'matt') setMeasureHover(e.altKey ? { p: raw, kind: 'free' } : measureSnap(raw, measureTgt, px(10), measureStart, e.shiftKey));
     setHover({ raw, snap: computeSnap(raw) });
     setHoverNode(tool === 'select' ? hitNode(floor, raw, px(8)) : null);
@@ -1301,7 +1332,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1325,7 +1356,15 @@ export function PlanEditor() {
       : null;
 
   const hint =
-    tool === 'wall'
+    underlayEdit
+      ? underlayEdit.mode === 'move'
+        ? HINTS.underlayMove
+        : !underlayEdit.a
+          ? HINTS.underlayA
+          : !underlayEdit.b
+            ? HINTS.underlayB
+            : HINTS.underlayLen
+    : tool === 'wall'
       ? chain
         ? HINTS.wallNext
         : HINTS.wallStart
@@ -1463,6 +1502,8 @@ export function PlanEditor() {
         <rect width={viewport.w} height={viewport.h} fill="url(#gridMajor)" />
 
         <g transform={`translate(${view.ox} ${view.oy}) scale(${view.scale})`}>
+          {/* Underlägget: bilden att rita ovanpå (allra underst) */}
+          {floor.underlay && !floor.underlay.hidden && !floor.underlay.onTop && <UnderlayImage u={floor.underlay} />}
           {/* Tomtgränsen (under allt annat) */}
           {plot && <PlotLayer pts={plot} info={plotInfo} px={px} edit={tool === 'tomt'} dims={tool === 'tomt' || tool === 'uppfart'} prick={prickPolys(house)} />}
           {tool === 'tomt' && !plot && plotPts.length > 0 && <PlotDraft pts={plotPts} hover={hover ? roundPlot(hover.raw) : null} px={px} />}
@@ -1811,6 +1852,9 @@ export function PlanEditor() {
             />
           )}
 
+          {/* Underlägg ovanpå ritningen: mörka linjer syns, vitt blir genomskinligt */}
+          {floor.underlay && !floor.underlay.hidden && floor.underlay.onTop && <UnderlayImage u={floor.underlay} />}
+
           {/* Mått (måttbandet) – ligger kvar tills de tas bort */}
           {(floor.measures ?? []).map((m) => (
             <MeasureSymbol key={m.id} a={m.a} b={m.b} px={px} selected={selection?.kind === 'measure' && selection.id === m.id} />
@@ -1995,6 +2039,7 @@ export function PlanEditor() {
         )}
         {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
         {planIssues && <PlanCheckLayer issues={planIssues} floorId={floor.id} toScreen={toScreen} />}
+        {underlayEdit?.mode === 'cal' && <CalibrateLayer a={underlayEdit.a} b={underlayEdit.b ?? (underlayEdit.a ? calHover : null)} toScreen={toScreen} live={!underlayEdit.b} />}
         {(showNotes || tool === 'lapp') && (
           <g className="notes-layer" pointerEvents="none">
             {(floor.notes ?? []).map((n, i) => (
@@ -2454,5 +2499,52 @@ function NotePin({ n, num, s, selected, draft }: { n: Note; num: number; s: Poin
         </g>
       )}
     </g>
+  );
+}
+
+/** Vågrätt eller lodrätt från a (Shift när man klickar ut skalan på underlägget) */
+function orthoFrom(a: Point, p: Point): Point {
+  return Math.abs(p.x - a.x) >= Math.abs(p.y - a.y) ? { x: p.x, y: a.y } : { x: a.x, y: p.y };
+}
+
+/** Punkterna för underläggets skala: två kryss och en linje mellan (skärmpixlar) */
+function CalibrateLayer({ a, b, toScreen, live }: { a?: Point; b: Point | null; toScreen: (p: Point) => Point; live: boolean }) {
+  if (!a) return null;
+  const A = toScreen(a);
+  const B = b ? toScreen(b) : null;
+  const col = '#c0392b';
+  const cross = (p: Point, k: string) => (
+    <g key={k}>
+      <circle cx={p.x} cy={p.y} r={7} fill="none" stroke="#fff" strokeWidth={4} />
+      <circle cx={p.x} cy={p.y} r={7} fill="none" stroke={col} strokeWidth={2} />
+      <path d={`M${p.x - 11} ${p.y} H${p.x + 11} M${p.x} ${p.y - 11} V${p.y + 11}`} stroke={col} strokeWidth={1.4} />
+    </g>
+  );
+  return (
+    <g pointerEvents="none">
+      {B && <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="#fff" strokeWidth={5} strokeOpacity={0.8} />}
+      {B && <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={2} strokeDasharray={live ? '6 4' : undefined} />}
+      {cross(A, 'a')}
+      {B && cross(B, 'b')}
+    </g>
+  );
+}
+
+/** Underläggets bild i ritningens mått. Ovanpå ritningen blandas den (multiplicera) så att vitt inte döljer något */
+function UnderlayImage({ u }: { u: Underlay }) {
+  const h = underlayH(u);
+  return (
+    <image
+      href={u.src}
+      x={u.c.x - u.w / 2}
+      y={u.c.y - h / 2}
+      width={u.w}
+      height={h}
+      preserveAspectRatio="none"
+      opacity={u.opacity}
+      transform={u.rot ? `rotate(${u.rot} ${u.c.x} ${u.c.y})` : undefined}
+      pointerEvents="none"
+      style={u.onTop ? { mixBlendMode: 'multiply' } : undefined}
+    />
   );
 }

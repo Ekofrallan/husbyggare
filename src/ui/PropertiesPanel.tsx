@@ -1,6 +1,7 @@
 import { decorateFloor } from '../model/decorate';
 import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
 import type { House, Measure, Note, Point } from '../model/types';
+import { calibrateUnderlay, parseLength, patchUnderlay, readUnderlayImage, setUnderlay } from '../model/underlay';
 import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName, updateNote } from '../model/notes';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
@@ -86,7 +87,9 @@ export function PropertiesPanel() {
   let content: React.ReactNode = null;
   const noteDraft = useStore((s) => s.noteDraft);
   const house = useStore((s) => s.house);
-  if (noteDraft) content = <NoteDraftForm at={noteDraft} />;
+  const underlayEdit = useStore((s) => s.underlayEdit);
+  if (underlayEdit && floor.underlay) content = <UnderlaySection floor={floor} />;
+  else if (noteDraft) content = <NoteDraftForm at={noteDraft} />;
   else if (selection?.kind === 'note') {
     const i = (floor.notes ?? []).findIndex((x) => x.id === selection.id);
     content = i >= 0 ? <NoteProps key={selection.id} n={floor.notes![i]} num={i + 1} /> : null;
@@ -1129,6 +1132,180 @@ function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
   );
 }
 
+/** Ändra underlägget med ett reglage: hela dragningen blir ett enda ångra-steg */
+function underlaySlider(patch: (v: number) => Parameters<typeof patchUnderlay>[1]) {
+  const s = useStore.getState;
+  return {
+    onPointerDown: () => s().beginTransient(),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const v = Number(e.target.value);
+      if (s().transientBase) s().transient((f) => patchUnderlay(f, patch(v)));
+      else s().apply((f) => patchUnderlay(f, patch(v)));
+    },
+    onPointerUp: () => s().endTransient(),
+  };
+}
+
+/** Underlägg: en bild att rita ovanpå (inskannad ritning, foto av en planritning, nybyggnadskarta) */
+function UnderlaySection({ floor }: { floor: Floor }) {
+  const ue = useStore((s) => s.underlayEdit);
+  const { apply, setUnderlayEdit } = useStore.getState();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [len, setLen] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const u = floor.underlay;
+  const load = async (file: File) => {
+    setErr('');
+    setBusy(true);
+    try {
+      const img = await readUnderlayImage(file);
+      const { view, viewport } = useStore.getState();
+      // Bilden läggs mitt i det man ser, 80 % av bredden – skalan ställs in efteråt
+      const c = { x: Math.round((viewport.w / 2 - view.ox) / view.scale), y: Math.round((viewport.h / 2 - view.oy) / view.scale) };
+      const w = Math.round((viewport.w / view.scale) * 0.8);
+      // Har våningen redan väggar läggs bilden ovanpå (annars döljs den av rummen)
+      apply((f) => setUnderlay(f, { ...img, c, w, opacity: 0.6, onTop: f.underlay?.onTop ?? f.walls.length > 0 }));
+      setUnderlayEdit({ mode: 'cal' });
+    } catch {
+      setErr('Bilden gick inte att läsa. Prova en JPG- eller PNG-bild (en PDF kan sparas som bild först).');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fileInput = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept="image/*"
+      hidden
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) void load(file);
+      }}
+    />
+  );
+  if (!u)
+    return (
+      <>
+        <h3>Underlägg</h3>
+        <p className="note">
+          Lägg en bild under ritningen – en inskannad ritning, ett foto av en planritning eller nybyggnadskartan – och rita väggarna
+          ovanpå. Du anger ett mått du känner på bilden så att skalan blir rätt.
+        </p>
+        <button disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? 'Läser bilden …' : '🖼 Lägg in en bild …'}
+        </button>
+        {err && <p className="warn">{err}</p>}
+        {fileInput}
+      </>
+    );
+  const cal = ue?.mode === 'cal' ? ue : null;
+  const onImage = cal?.a && cal.b ? Math.hypot(cal.b.x - cal.a.x, cal.b.y - cal.a.y) : 0;
+  const real = parseLength(len);
+  const applyScale = () => {
+    if (!cal?.a || !cal.b || !real) return;
+    apply((f) => (f.underlay ? { ...f, underlay: { ...calibrateUnderlay(f.underlay, cal.a!, cal.b!, real), scaled: true } } : f));
+    setLen('');
+    setUnderlayEdit(null);
+  };
+  return (
+    <>
+      <h3>Underlägg</h3>
+      {cal ? (
+        <div className="underlay-cal">
+          <b>Ange skalan</b>
+          <ol>
+            <li className={cal.a ? 'done' : ''}>Klicka i ena änden av ett mått du känner på bilden (zooma in för att träffa rätt).</li>
+            <li className={cal.b ? 'done' : ''}>Klicka i andra änden. Shift ger en rak linje.</li>
+            <li>Skriv hur långt det är i verkligheten.</li>
+          </ol>
+          {cal.a && cal.b && (
+            <>
+              <label className="field">
+                <span>Längd i verkligheten</span>
+                <input
+                  autoFocus
+                  value={len}
+                  placeholder="t.ex. 12,5 m eller 12500"
+                  onChange={(e) => setLen(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && applyScale()}
+                />
+              </label>
+              <p className="note">
+                Just nu är det {formatM(onImage)} på bilden.
+                {real ? ` Bilden blir ${real > onImage ? 'större' : 'mindre'} (× ${(real / onImage).toLocaleString('sv-SE', { maximumFractionDigits: 2 })}).` : ''}
+              </p>
+            </>
+          )}
+          <div className="row">
+            <button className="primary" disabled={!real || !cal.b} onClick={applyScale}>
+              Ställ in skalan
+            </button>
+            <button onClick={() => setUnderlayEdit(null)}>{u.scaled ? 'Avbryt' : 'Hoppa över'}</button>
+          </div>
+        </div>
+      ) : (
+        <p className="note">{u.scaled ? 'Skalan är inställd. Rita väggarna ovanpå bilden.' : 'Skalan är inte inställd än – ange ett mått du känner på bilden.'}</p>
+      )}
+      {!cal && (
+        <div className="row">
+          <button className={u.scaled ? '' : 'primary'} onClick={() => setUnderlayEdit({ mode: 'cal' })}>
+            📏 Ange skala
+          </button>
+          <button className={ue?.mode === 'move' ? 'active' : ''} onClick={() => setUnderlayEdit(ue?.mode === 'move' ? null : { mode: 'move' })}>
+            {ue?.mode === 'move' ? '✓ Klar' : '✥ Flytta bilden'}
+          </button>
+        </div>
+      )}
+      <label className="field">
+        <span>Vridning: {(u.rot ?? 0).toLocaleString('sv-SE')}°</span>
+        <input type="range" min={-45} max={45} step={0.5} value={u.rot ?? 0} {...underlaySlider((v) => ({ rot: v }))} />
+      </label>
+      <div className="row">
+        <button title="Vrid 90° moturs" onClick={() => apply((f) => patchUnderlay(f, { rot: (((u.rot ?? 0) - 90 + 540) % 360) - 180 }))}>
+          ↺ 90°
+        </button>
+        <button title="Vrid 90° medurs" onClick={() => apply((f) => patchUnderlay(f, { rot: (((u.rot ?? 0) + 90 + 540) % 360) - 180 }))}>
+          ↻ 90°
+        </button>
+        <button disabled={!u.rot} onClick={() => apply((f) => patchUnderlay(f, { rot: 0 }))}>
+          Rak
+        </button>
+      </div>
+      <label className="field">
+        <span>Synlighet: {Math.round(u.opacity * 100)} %</span>
+        <input type="range" min={0.1} max={1} step={0.05} value={u.opacity} {...underlaySlider((v) => ({ opacity: v }))} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={!u.hidden} onChange={(e) => apply((f) => patchUnderlay(f, { hidden: !e.target.checked }))} /> Visa bilden
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={!!u.onTop} onChange={(e) => apply((f) => patchUnderlay(f, { onTop: e.target.checked }))} /> Ovanpå ritningen (när rummen
+        döljer bilden)
+      </label>
+      <div className="row">
+        <button disabled={busy} onClick={() => fileRef.current?.click()}>
+          Byt bild …
+        </button>
+        <button
+          className="danger"
+          onClick={() => {
+            setUnderlayEdit(null);
+            apply((f) => setUnderlay(f, undefined));
+          }}
+        >
+          Ta bort bilden
+        </button>
+      </div>
+      {err && <p className="warn">{err}</p>}
+      <p className="note">Bilden syns bara här i ritningen – inte i 3D och inte på utskrivna ritningar. Den sparas med huset.</p>
+      {fileInput}
+    </>
+  );
+}
+
 /** Namnet man skriver som – sparas i webbläsaren */
 function NameField() {
   const [name, setName] = useState(myName);
@@ -1752,6 +1929,7 @@ function FloorTab({ floor, rooms }: { floor: Floor; rooms: Room[] }) {
   return (
     <section>
       <FloorSection floor={floor} />
+      <UnderlaySection floor={floor} />
       <DecorSection floor={floor} />
       <h3>Rum – {floor.name}</h3>
       {rooms.length === 0 ? (

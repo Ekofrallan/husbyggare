@@ -802,3 +802,16 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   och i 3D" döljer dem.
 - **Sparas** i våningen (`floor.notes`) och med huset på servern. De kommer inte med på utskrivna ritningar. Flyttas
   hela våningen med Markera flera följer lapparna inte med (de står kvar).
+
+## Underlägg: rita ovanpå en bild (2026-12-21)
+- **Våning → Underlägg → Lägg in en bild:** en JPG- eller PNG-bild (inskannad ritning, foto av en planritning,
+  nybyggnadskartan) läggs mitt i det man ser. Den förminskas till högst 2 400 bildpunkter och sparas som JPEG i
+  våningen (`floor.underlay`), så den följer med huset till servern. En våning har en bild.
+- **Ange skala:** klicka i båda ändar av ett mått man känner på bilden (Shift = rak linje) och skriv längden
+  (12,5 m, 12500 eller 1250 cm). Bilden förstoras eller förminskas kring den första punkten.
+- **Flytta bilden:** knappen Flytta bilden, dra sedan i ritningen. Esc eller Klar avslutar.
+- **Vridning** (±45° med reglaget, 90° med knappar, Rak), **synlighet** 10–100 %, Visa bilden, Byt bild och Ta bort.
+- **Ovanpå ritningen:** har våningen redan väggar läggs bilden ovanpå och blandas (multiplicera) så att vitt blir
+  genomskinligt och linjerna syns över rummen. På en tom våning ligger den under allt.
+- Bilden syns bara i 2D-ritningen, inte i 3D eller på utskrivna ritningar. Reglagen blir ett ångra-steg per dragning.
+- Autosparningen i webbläsaren tål nu att utrymmet tar slut (huset sparas ändå på servern och i fil).

@@ -76,8 +76,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 
 ### Rita snabbare (finns i nästan alla program)
 - [x] **Markera flera saker:** klart 2026-12-21 (se PLAN.md).
-- [ ] **Rita ovanpå en bild:** lägg in ett foto eller en PDF av en ritning eller nybyggnadskartan, ange ett känt mått
-  så att skalan blir rätt, och rita väggarna ovanpå.
+- [x] **Rita ovanpå en bild:** klart 2026-12-21 för JPG- och PNG-bilder (se PLAN.md). Kvar: läsa in en PDF direkt
+  (kräver paketet pdf.js, ca 3 MB – fråga innan det laddas ner). Tills dess: spara PDF-sidan som bild först.
 - [ ] **Spegelvänd huset:** en våning i taget går sedan 2026-12-21 (Ctrl+A och Spegla). Kvar: en knapp som speglar alla
   våningar, tomten och uppfarten på en gång så att de fortsätter passa ihop.
 - [x] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler: klart 2026-12-21 med flermarkeringen
