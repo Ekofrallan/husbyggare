@@ -788,3 +788,17 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   `src/view3d/Measure3D.tsx`.
 - **Provat i Drömhuset:** vardagsrummet mellan väggytorna 9 803 mm, soffan till ytterväggen 1 960 mm, och i 3D över
   golvet och från trappan.
+
+## Anteckningar på ritningen (2026-12-21)
+- **Verktyget Lapp (N)** under Rita: klicka där lappen ska sitta och skriv texten i panelen (Enter sätter upp den,
+  Shift+Enter ger ny rad). Lappen ritas som en gul nål med nummer och textens början bredvid.
+- **Svara och bocka av:** klicka på en lapp (med Markera eller Lapp) för att läsa den, ändra texten, skriva svar och
+  bocka av den. Avbockade lappar blir gröna med ✓. Lappen dras för att flyttas, Delete tar bort den.
+- **Namn:** var och en skriver in sitt namn en gång (sparas i webbläsaren), så syns vem som skrev lappen och svaren
+  och när.
+- **Listan:** med verktyget Lapp valt listar panelen alla lappar i huset, våning för våning; klick byter våning och
+  visar lappen. Avbockade kan visas. Knappen Lapp har en siffra med antalet lappar som inte är avbockade.
+- **3D:** lapparna hänger i brösthöjd på sin plats. Klick visar lappen i panelen. Bocken "Visa lapparna i ritningen
+  och i 3D" döljer dem.
+- **Sparas** i våningen (`floor.notes`) och med huset på servern. De kommer inte med på utskrivna ritningar. Flyttas
+  hela våningen med Markera flera följer lapparna inte med (de står kvar).

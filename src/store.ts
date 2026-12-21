@@ -7,7 +7,7 @@ import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingM
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -21,6 +21,7 @@ export type Selection =
   | { kind: 'room'; at: Point }
   | { kind: 'zone'; id: string }
   | { kind: 'measure'; id: string }
+  | { kind: 'note'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;
@@ -68,6 +69,14 @@ interface State {
   setShow: (s: Show) => void;
   setWallDisplay: (d: WallDisplay) => void;
   setTool: (t: Tool) => void;
+  /** Platsen för en ny anteckning som håller på att skrivas (Lapp-verktyget) */
+  noteDraft: Point | null;
+  setNoteDraft: (p: Point | null) => void;
+  /** Visa anteckningarna i ritningen och i 3D (sparas i webbläsaren) */
+  showNotes: boolean;
+  setShowNotes: (on: boolean) => void;
+  /** Visa en anteckning: byt våning och markera den */
+  focusNote: (floorId: string, id: string) => void;
   /** Möbeltyp som håller på att placeras */
   placeType: string | null;
   /** Elpunkt som ska sättas ut med El-verktyget (null = flytta/markera) */
@@ -220,6 +229,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({
       tool,
       pasting: false,
+      noteDraft: null,
       placeType: tool === 'furniture' ? s.placeType : null,
       placeEl: tool === 'el' ? s.placeEl : null,
       selection: tool !== s.tool && (tool === 'el' || s.tool === 'el') ? null : s.selection,
@@ -230,8 +240,19 @@ export const useStore = create<State>((set, get) => ({
   },
   placeEl: null,
   setPlaceEl: (placeEl) => set((s) => ({ placeEl, tool: 'el', selection: null, viewMode: s.viewMode === '3d' ? 'split' : s.viewMode })),
-  setSelection: (selection) => set({ selection }),
-  setFloor: (floorId) => set({ floorId, selection: null }),
+  setSelection: (selection) => set({ selection, noteDraft: null }),
+  setFloor: (floorId) => set({ floorId, selection: null, noteDraft: null }),
+  noteDraft: null,
+  setNoteDraft: (noteDraft) => set({ noteDraft, selection: null }),
+  showNotes: localStorage.getItem('husbyggare.showNotes') !== '0',
+  setShowNotes: (showNotes) => {
+    localStorage.setItem('husbyggare.showNotes', showNotes ? '1' : '0');
+    set({ showNotes });
+  },
+  focusNote: (floorId, id) => {
+    if (floorId !== get().floorId) get().setFloor(floorId);
+    set({ selection: { kind: 'note', id }, noteDraft: null, showNotes: true });
+  },
   placeType: null,
   placeRot: 0,
   startPlacing: (placeType) => set((s) => ({ placeType, tool: 'furniture', selection: null, viewMode: s.viewMode === '3d' ? 'split' : s.viewMode })),

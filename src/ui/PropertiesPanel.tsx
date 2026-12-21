@@ -1,6 +1,7 @@
 import { decorateFloor } from '../model/decorate';
 import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
-import type { Measure } from '../model/types';
+import type { House, Measure, Note, Point } from '../model/types';
+import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName, updateNote } from '../model/notes';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
 import { FURN_MODELS } from '../model/furnmodels';
@@ -83,7 +84,14 @@ export function PropertiesPanel() {
   }, [buildMode]);
 
   let content: React.ReactNode = null;
-  if (tool === 'el') content = <ElPanel />;
+  const noteDraft = useStore((s) => s.noteDraft);
+  const house = useStore((s) => s.house);
+  if (noteDraft) content = <NoteDraftForm at={noteDraft} />;
+  else if (selection?.kind === 'note') {
+    const i = (floor.notes ?? []).findIndex((x) => x.id === selection.id);
+    content = i >= 0 ? <NoteProps key={selection.id} n={floor.notes![i]} num={i + 1} /> : null;
+  } else if (tool === 'lapp') content = <NoteList house={house} />;
+  else if (tool === 'el') content = <ElPanel />;
   else if (tool === 'furniture') content = <FurnitureCatalog />;
   else if (tool === 'matt' && selection?.kind !== 'measure') content = <MeasureList floor={floor} />;
   else if (selection?.kind === 'measure') {
@@ -1118,6 +1126,204 @@ function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
         🚶 Gör till entré (gå-läget börjar här)
       </button>
     </div>
+  );
+}
+
+/** Namnet man skriver som – sparas i webbläsaren */
+function NameField() {
+  const [name, setName] = useState(myName);
+  return (
+    <label className="field note-name">
+      <span>Ditt namn</span>
+      <input
+        value={name}
+        placeholder="Skriv ditt namn"
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => setMyName(name)}
+      />
+    </label>
+  );
+}
+
+/** Enter skickar, Shift+Enter ger ny rad */
+function enterSends(e: React.KeyboardEvent, send: () => void) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+}
+
+/** En ny lapp: skriv texten */
+function NoteDraftForm({ at }: { at: Point }) {
+  const [text, setText] = useState('');
+  const [name, setName] = useState(myName);
+  const send = () => {
+    if (!text.trim()) return;
+    if (name.trim()) setMyName(name);
+    const st = useStore.getState();
+    let id = '';
+    st.apply((f) => {
+      const r = addNote(f, at, text);
+      id = r.id;
+      return r.floor;
+    });
+    st.setSelection({ kind: 'note', id });
+  };
+  return (
+    <section>
+      <h3>Ny lapp</h3>
+      {!myName() && (
+        <label className="field note-name">
+          <span>Ditt namn</span>
+          <input value={name} placeholder="Så att andra ser vem som skrev" onChange={(e) => setName(e.target.value)} />
+        </label>
+      )}
+      <textarea
+        className="note-input"
+        autoFocus
+        rows={4}
+        value={text}
+        placeholder="T.ex. Fråga om väggen här är bärande"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => enterSends(e, send)}
+      />
+      <div className="row">
+        <button className="primary" disabled={!text.trim()} onClick={send}>
+          Sätt upp lappen
+        </button>
+        <button onClick={() => useStore.getState().setNoteDraft(null)}>Avbryt</button>
+      </div>
+      <p className="note">Enter sätter upp lappen, Shift+Enter ger en ny rad. Lappen sparas med huset, så alla som öppnar huset ser den.</p>
+    </section>
+  );
+}
+
+/** En lapp: läs, svara, bocka av */
+function NoteProps({ n, num }: { n: Note; num: number }) {
+  const { apply, setSelection } = useStore.getState();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(n.text);
+  const [reply, setReply] = useState('');
+  const save = () => {
+    if (text.trim() && text.trim() !== n.text) apply((f) => updateNote(f, n.id, { text: text.trim() }));
+    setEditing(false);
+  };
+  const send = () => {
+    if (!reply.trim()) return;
+    apply((f) => replyNote(f, n.id, reply));
+    setReply('');
+  };
+  return (
+    <section>
+      <h3>
+        Lapp {num} {n.done && <span className="note-done">✓ Avbockad</span>}
+      </h3>
+      <div className={`note-card${n.done ? ' done' : ''}`}>
+        {editing ? (
+          <>
+            <textarea className="note-input" autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => enterSends(e, save)} />
+            <div className="row">
+              <button className="primary" onClick={save}>
+                Spara
+              </button>
+              <button
+                onClick={() => {
+                  setText(n.text);
+                  setEditing(false);
+                }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="note-text">{n.text}</p>
+        )}
+        <small>
+          {n.by || 'Okänd'} · {noteTime(n.time)}
+          {!editing && (
+            <button className="link" onClick={() => setEditing(true)}>
+              Ändra
+            </button>
+          )}
+        </small>
+      </div>
+      {(n.replies ?? []).map((r, i) => (
+        <div key={i} className="note-card reply">
+          <p className="note-text">{r.text}</p>
+          <small>
+            {r.by || 'Okänd'} · {noteTime(r.time)}
+          </small>
+        </div>
+      ))}
+      <textarea className="note-input" rows={2} value={reply} placeholder="Skriv ett svar…" onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => enterSends(e, send)} />
+      <div className="row">
+        <button disabled={!reply.trim()} onClick={send}>
+          Svara
+        </button>
+        <button className={n.done ? '' : 'primary'} onClick={() => apply((f) => updateNote(f, n.id, { done: !n.done }))}>
+          {n.done ? 'Öppna igen' : '✓ Bocka av'}
+        </button>
+      </div>
+      <NameField />
+      <p className="note">Dra i lappen i ritningen för att flytta den. Alla lappar finns under verktyget Lapp (N).</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteNote(f, n.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort lappen
+      </button>
+    </section>
+  );
+}
+
+/** Alla lappar i huset, våning för våning */
+function NoteList({ house }: { house: House }) {
+  const showNotes = useStore((s) => s.showNotes);
+  const { setShowNotes, focusNote } = useStore.getState();
+  const [showDone, setShowDone] = useState(false);
+  const floors = sortedFloors(house).reverse().filter((f) => (f.notes ?? []).length > 0);
+  const doneCount = house.floors.reduce((s, f) => s + (f.notes ?? []).filter((x) => x.done).length, 0);
+  return (
+    <section>
+      <h3>Anteckningar</h3>
+      <p className="note">
+        Klicka i ritningen där lappen ska sitta och skriv, t.ex. "fråga om bärande vägg här". Den som öppnar huset kan svara och bocka
+        av lappen när frågan är löst. Lapparna syns också i 3D, men kommer inte med på ritningarna man skriver ut.
+      </p>
+      <NameField />
+      <label className="check">
+        <input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> Visa lapparna i ritningen och i 3D
+      </label>
+      {floors.length === 0 && <p>Inga lappar i huset än.</p>}
+      {floors.map((f) => {
+        const list = (f.notes ?? []).map((x, i) => ({ x, i })).filter(({ x }) => showDone || !x.done);
+        if (!list.length) return null;
+        return (
+          <div key={f.id}>
+            <h4>{f.name}</h4>
+            <ul className="room-list note-list">
+              {list.map(({ x, i }) => (
+                <li key={x.id} className={x.done ? 'done' : ''} onClick={() => focusNote(f.id, x.id)}>
+                  <span>
+                    <b>{x.done ? '✓' : i + 1}</b> {noteShort(x.text, 34)}
+                  </span>
+                  <i>{x.replies?.length ? `💬 ${x.replies.length}` : (x.by ?? '')}</i>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {doneCount > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Visa avbockade ({doneCount})
+        </label>
+      )}
+    </section>
   );
 }
 

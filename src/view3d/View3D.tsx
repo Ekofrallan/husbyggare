@@ -4,6 +4,7 @@ import { furnModel } from '../model/furnmodels';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Measure3D, type Measure3, type V3 } from './Measure3D';
+import { Notes3D } from './Notes3D';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -241,6 +242,7 @@ export default function View3D() {
   const wallDisplay = useStore((s) => s.wallDisplay);
   const show = useStore((s) => s.show);
   const selection = useStore((s) => s.selection);
+  const showNotes = useStore((s) => s.showNotes);
   const setWallDisplay = useStore((s) => s.setWallDisplay);
   const buildMode = anyConstruction(show);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -327,6 +329,7 @@ export default function View3D() {
         {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
         <Measure3D active={measuring} list={m3} onPoint={onMeasurePoint} />
+        {showNotes && !photo && film.hour === null && <Notes3D floors={visible} elev={elev} />}
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         <EyeAdapt house={house} night={night} />

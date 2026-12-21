@@ -366,11 +366,34 @@ export interface Floor {
   zones?: ZoneLine[];
   /** Mått som lagts ut med måttbandet (ligger kvar tills de tas bort) */
   measures?: Measure[];
+  /** Anteckningar (lappar) som fästs på en plats på våningen */
+  notes?: Note[];
   /**
    * Vindsvåning under snedtak: knäväggarnas höjd (mm). Taket vilar då på de låga ytterväggarna och
    * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
    */
   knee?: number;
+}
+
+/** En anteckning på ritningen: en lapp med text, svar och avbockning */
+export interface Note {
+  id: Id;
+  /** Platsen lappen pekar på */
+  at: Point;
+  text: string;
+  /** Vem som skrev (namnet man angett i webbläsaren) */
+  by?: string;
+  /** När den skrevs (ms sedan 1970) */
+  time: number;
+  /** Avbockad: frågan är löst */
+  done?: boolean;
+  replies?: NoteReply[];
+}
+
+export interface NoteReply {
+  text: string;
+  by?: string;
+  time: number;
 }
 
 /** Ett mått som ligger kvar på ritningen (måttbandet) */

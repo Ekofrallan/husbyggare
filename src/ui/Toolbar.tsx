@@ -6,6 +6,7 @@ import { readHouseFile, saveHouseToFile } from '../io/file';
 import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
 import { useStore, type Tool, type ViewMode } from '../store';
 import { Icon } from './icons';
+import { openNotes } from '../model/notes';
 
 /** Verktygen i grupper: rita huset, öppningar i väggarna, inredning */
 const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: string; tip: string }[] }[] = [
@@ -18,6 +19,7 @@ const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: strin
       { id: 'zon', label: 'Zon', key: 'Z', tip: 'Dela ett stort rum i zoner med en osynlig gräns, t.ex. kök och vardagsrum' },
       { id: 'grund', label: 'Grund', key: 'G', tip: 'Lägg ut en egen grund (carport, förråd, altan)' },
       { id: 'matt', label: 'Mät', key: 'A', tip: 'Måttband: klicka på två punkter för att mäta avståndet. Fäster mot väggarnas ytor, hörn och möblernas kanter. Shift = vågrätt eller lodrätt. Måtten ligger kvar tills du tar bort dem.' },
+      { id: 'lapp', label: 'Lapp', key: 'N', tip: 'Anteckningar: klicka där lappen ska sitta och skriv, t.ex. "fråga om bärande vägg här". Andra kan svara och bocka av. Lapparna sparas med huset.' },
       { id: 'uppfart', label: 'Tomt', key: 'U', tip: 'Rita på tomten: uppfart och gångar i grus eller asfalt, gräsmatta och rabatter. Träd och buskar finns under Möbler → Trädgård.' },
     ],
   },
@@ -61,6 +63,7 @@ export function Toolbar() {
   const othersDirty = useRemote((r) => r.othersDirty);
   const house = useStore((x) => x.house);
   const dirty = useMemo(() => isDirty(house, link), [house, link]);
+  const notesOpen = useMemo(() => openNotes(house), [house]);
 
   return (
     <header className="toolbar">
@@ -95,6 +98,11 @@ export function Toolbar() {
               >
                 <Icon name={t.id} />
                 <span>{t.label}</span>
+                {t.id === 'lapp' && notesOpen > 0 && (
+                  <b className="tool-badge" title={`${notesOpen} lappar som inte är avbockade`}>
+                    {notesOpen}
+                  </b>
+                )}
               </button>
             ))}
           </div>

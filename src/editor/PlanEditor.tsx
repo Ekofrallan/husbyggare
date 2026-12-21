@@ -83,6 +83,8 @@ import { PlanCheckLayer } from './PlanCheckLayer';
 import { usePlanIssues } from '../ui/usePlanIssues';
 import { formatArea, formatM } from './format';
 import { addItems, allItems, itemKey, itemsBox, itemsInBox, roomItems, toggleItems, transformItems, wholeRooms, type MultiItem } from '../model/multisel';
+import { deleteNote as deleteNoteOp, hitNote, noteShort, updateNote } from '../model/notes';
+import type { Note } from '../model/types';
 import { addMeasure, deleteMeasure, hitMeasure, measureLabel, measureLength, measureSnap, measureTargets, updateMeasure, type MeasureSnap } from '../model/measure';
 import { copySel, deleteSel, moveSel, pasteSel, rotateSel, selToItems, setItems } from './multiActions';
 
@@ -107,7 +109,9 @@ type Drag =
   /** Dra flera markerade saker */
   | { kind: 'multi'; start: Point; items: MultiItem[]; d: Point; moved: boolean }
   /** Dra i en ände på ett mått */
-  | { kind: 'measureEnd'; id: string; end: 'a' | 'b'; moved: boolean };
+  | { kind: 'measureEnd'; id: string; end: 'a' | 'b'; moved: boolean }
+  /** Dra en anteckning (lapp) */
+  | { kind: 'note'; id: string; start: Point; at0: Point; moved: boolean };
 
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
@@ -140,6 +144,7 @@ const HINTS: Record<string, string> = {
   tomt: 'Klicka i tomtgränsens hörn ett i taget. Klicka på första hörnet, dubbelklicka eller tryck Enter för att stänga gränsen. Måtten finns på kommunens karta.',
   tomtEdit: 'Dra i ett hörn för att flytta det, eller i en gränslinje för att flytta hela tomten. Dubbelklicka på en linje för ett nytt hörn och på ett hörn för att ta bort det. Vrid tomten i panelen under Hus.',
   matt: 'Klicka där mätningen ska börja. Punkten fäster mot väggarnas ytor och hörn, dörrarnas och fönstrens kanter och möblernas kanter (Alt = fritt). Dra i en ände på ett mått för att flytta den.',
+  lapp: 'Klicka där lappen ska sitta och skriv texten i panelen till höger. Klicka på en lapp för att läsa, svara eller bocka av – dra i den för att flytta den.',
   mattNext: 'Klicka där mätningen ska sluta – den fäster gärna vinkelrätt mot en yta. Shift = vågrätt eller lodrätt. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
@@ -281,6 +286,8 @@ export function PlanEditor() {
   const [wallGuide, setWallGuide] = useState<{ a: Point; b: Point } | null>(null);
   const drag = useRef<Drag | null>(null);
   const placeEl = useStore((s) => s.placeEl);
+  const showNotes = useStore((s) => s.showNotes);
+  const noteDraft = useStore((s) => s.noteDraft);
   const doorKind = useStore((s) => s.doorKind);
   const pasting = useStore((s) => s.pasting);
   const clip = useStore((s) => s.clipOpening);
@@ -453,6 +460,10 @@ export function PlanEditor() {
     if (!sel) return;
     if (sel.kind === 'multi') return deleteSel();
     if (sel.kind === 'measure') st().apply((f) => deleteMeasure(f, sel.id));
+    if (sel.kind === 'note') {
+      st().apply((f) => deleteNoteOp(f, sel.id));
+      st().setSelection(null);
+    }
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
@@ -586,7 +597,8 @@ export function PlanEditor() {
         st().setTool('el');
         break;
       case 'Escape':
-        if (measureStart) setMeasureStart(null);
+        if (st().noteDraft) st().setNoteDraft(null);
+        else if (measureStart) setMeasureStart(null);
         else if (st().placeEl) st().setPlaceEl(null);
         else if (st().tool === 'furniture' && st().placeType) useStore.setState({ placeType: null });
         else if (st().pasting) st().setTool('select');
@@ -637,6 +649,10 @@ export function PlanEditor() {
       case 'a':
       case 'A':
         st().setTool('matt');
+        break;
+      case 'n':
+      case 'N':
+        st().setTool('lapp');
         break;
       case 'u':
       case 'U':
@@ -760,6 +776,18 @@ export function PlanEditor() {
         }
         setGrundStart(null);
       }
+      return;
+    }
+    if (tool === 'lapp') {
+      // Klick på en lapp markerar den (och den går att dra), annars börjar en ny lapp här
+      const hn = hitNote(floor, raw, px(13), px(20));
+      if (hn) {
+        st().setSelection({ kind: 'note', id: hn.id });
+        st().beginTransient();
+        drag.current = { kind: 'note', id: hn.id, start: raw, at0: hn.at, moved: false };
+        return;
+      }
+      st().setNoteDraft(raw);
       return;
     }
     if (tool === 'matt') {
@@ -909,6 +937,17 @@ export function PlanEditor() {
       }
     }
 
+    // Anteckningar ligger överst: klick markerar, dra flyttar
+    if (showNotes) {
+      const hn = hitNote(floor, raw, px(13), px(20));
+      if (hn) {
+        st().setSelection({ kind: 'note', id: hn.id });
+        st().beginTransient();
+        drag.current = { kind: 'note', id: hn.id, start: raw, at0: hn.at, moved: false };
+        return;
+      }
+    }
+
     // Mått: dra i ändarna på det markerade, klicka på linjen för att markera
     {
       const end = measureEndAt(raw, true);
@@ -1048,6 +1087,13 @@ export function PlanEditor() {
       d.moved = d.moved || !samePoint(sn.p, d.from);
       st().transient((f) => moveNodes(f, [{ from: d.from, to: sn.p }]));
       setHover({ raw, snap: sn });
+      return;
+    }
+    if (d?.kind === 'note') {
+      if (!d.moved && dist(raw, d.start) < px(4)) return;
+      d.moved = true;
+      const at = { x: Math.round(d.at0.x + raw.x - d.start.x), y: Math.round(d.at0.y + raw.y - d.start.y) };
+      st().transient((f) => updateNote(f, d.id, { at }));
       return;
     }
     if (d?.kind === 'measureEnd') {
@@ -1255,7 +1301,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1295,6 +1341,8 @@ export function PlanEditor() {
             ? placeEl
               ? HINTS.elPlace
               : HINTS.el
+            : tool === 'lapp'
+              ? HINTS.lapp
             : tool === 'matt'
               ? measureStart
                 ? HINTS.mattNext
@@ -1947,6 +1995,14 @@ export function PlanEditor() {
         )}
         {(dragJoint ?? placement?.joint) && <SnapMarker s={toScreen((dragJoint ?? placement?.joint)!)} kind="align" />}
         {planIssues && <PlanCheckLayer issues={planIssues} floorId={floor.id} toScreen={toScreen} />}
+        {(showNotes || tool === 'lapp') && (
+          <g className="notes-layer" pointerEvents="none">
+            {(floor.notes ?? []).map((n, i) => (
+              <NotePin key={n.id} n={n} num={i + 1} s={toScreen(n.at)} selected={selection?.kind === 'note' && selection.id === n.id} />
+            ))}
+            {noteDraft && <NotePin n={{ id: '', at: noteDraft, text: 'Skriv i panelen →', time: 0 }} num={(floor.notes?.length ?? 0) + 1} s={toScreen(noteDraft)} draft />}
+          </g>
+        )}
       </svg>
 
       <button className={`dims-toggle${showDims ? ' active' : ''}`} onClick={toggleDims} title="Visa eller dölj måttkedjorna utanför huset (hörn, öppningar och totalmått, i mm)">
@@ -2369,6 +2425,34 @@ function MeasureSymbol({ a, b, px, selected, live }: { a: Point; b: Point; px: (
           {label}
         </text>
       </g>
+    </g>
+  );
+}
+
+/** En anteckning på ritningen: en nål med nummer och lappens början bredvid (ritas i skärmpixlar) */
+function NotePin({ n, num, s, selected, draft }: { n: Note; num: number; s: Point; selected?: boolean; draft?: boolean }) {
+  const done = !!n.done;
+  const fill = draft ? '#fff7c2' : done ? '#cfe8d3' : '#ffd84d';
+  const edge = selected ? '#2f6fde' : done ? '#5c9a68' : '#b38b00';
+  const head = { x: s.x, y: s.y - 20 };
+  const label = draft ? n.text : noteShort(n.text) + (n.replies?.length ? `  💬${n.replies.length}` : '');
+  const showLabel = !!label && (!done || selected);
+  const w = label.length * 6.4 + 12;
+  return (
+    <g opacity={done && !selected ? 0.75 : 1}>
+      <path d={`M${s.x} ${s.y} L${head.x - 5} ${head.y + 6} L${head.x + 5} ${head.y + 6} Z`} fill={edge} />
+      <rect x={head.x - 11} y={head.y - 11} width={22} height={22} rx={4} fill={fill} stroke={edge} strokeWidth={selected ? 2.5 : 1.5} strokeDasharray={draft ? '3 2' : undefined} />
+      <text x={head.x} y={head.y + 4.5} fontSize={12.5} fontWeight={700} textAnchor="middle" fill={done ? '#2f6b3c' : '#5a4500'}>
+        {done ? '✓' : num}
+      </text>
+      {showLabel && (
+        <g>
+          <rect x={head.x + 15} y={head.y - 10} width={w} height={20} rx={4} fill="#ffffff" fillOpacity={0.94} stroke={edge} strokeWidth={1} />
+          <text x={head.x + 21} y={head.y + 4} fontSize={11.5} fill="#333">
+            {label}
+          </text>
+        </g>
+      )}
     </g>
   );
 }

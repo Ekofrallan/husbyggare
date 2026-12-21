@@ -1470,3 +1470,71 @@ button.tool.active {
   font-weight: 400;
   color: #7a4a20;
 }
+
+/* Anteckningar (lappar) */
+button.tool { position: relative; }
+.tool-badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: #e0a800;
+  color: #fff;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+.note-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+  margin: 4px 0 6px;
+}
+.note-card {
+  background: #fff8d6;
+  border: 1px solid #e9d27a;
+  border-radius: 6px;
+  padding: 7px 9px;
+  margin: 6px 0;
+}
+.note-card.done { background: #e6f3e8; border-color: #a9d1b0; }
+.note-card.reply { background: #f6f6f6; border-color: #ddd; margin-left: 14px; }
+.note-card .note-text { margin: 0 0 4px; white-space: pre-wrap; word-break: break-word; }
+.note-card small { color: #777; display: flex; gap: 8px; align-items: center; }
+.note-card button.link {
+  margin-left: auto;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2f6fde;
+  cursor: pointer;
+  font-size: 12px;
+}
+.note-done { font-size: 12px; font-weight: 600; color: #2f6b3c; margin-left: 6px; }
+.note-list li.done { opacity: 0.6; }
+.note-list li span b { display: inline-block; min-width: 16px; color: #8a6a00; }
+.note-name { margin: 8px 0; }
+.note3d {
+  background: #ffd84d;
+  border: 1.5px solid #b38b00;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font: 600 12px system-ui, sans-serif;
+  color: #4a3a00;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -100%);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note3d.done { background: #cfe8d3; border-color: #5c9a68; color: #2f6b3c; opacity: 0.8; }
+.note3d.sel { border-color: #2f6fde; box-shadow: 0 0 0 2px #2f6fde; }

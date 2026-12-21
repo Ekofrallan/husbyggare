@@ -58,8 +58,8 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 ## Nya funktioner, valda 2026-12-21
 - [x] **Måttband i 2D och 3D:** klart 2026-12-21 (se PLAN.md). Kvar som idé: visa de sparade måtten från ritningen
   även i 3D, och fästa mot hörn när man mäter i 3D.
-- [ ] **Anteckningar på ritningen:** lappar som fästs på en plats i huset ("fråga om bärande vägg här"). Ni kan
-  skriva till varandra, svara och bocka av. Syns i 2D och 3D och sparas med huset på servern.
+- [x] **Anteckningar på ritningen:** klart 2026-12-21 (se PLAN.md). Kvar som idé: lapparna följer med när man
+  flyttar eller speglar hela våningen, och en notis när någon annan har skrivit en ny lapp eller ett svar.
 
 ## Fristående program (beslut 2026-12-21: väntar)
 - [ ] Göra Husbyggare till ett eget program som fungerar utan servern och webbläsaren. Två vägar har diskuterats:
