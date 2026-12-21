@@ -55,6 +55,49 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [x] **Sol och skugga över dagen:** en kort film över hur solen rör sig, och antal soltimmar för uteplatsen och varje rum. Klart 2026-12-12. Grannhus och skog utanför tomten skymmer inte ännu (kan komma med tomten).
 - [x] **Höjder på tomten:** klart 2026-12-15 (se PLAN.md). Kvar som idé: mark som lutar åt två håll eller ritas med egna höjdpunkter, stödmurar, och slänter runt husets gavlar (idag räknas marken i ett tvärsnitt).
 
+## Nya funktioner, valda 2026-12-21
+- [ ] **Måttband i 2D och 3D:** klicka på två punkter och se avståndet, till exempel "får soffan plats mellan
+  dörren och fönstret?". Fäster mot hörn, väggytor och möbelkanter. Måttet ligger kvar tills man tar bort det.
+- [ ] **Anteckningar på ritningen:** lappar som fästs på en plats i huset ("fråga om bärande vägg här"). Ni kan
+  skriva till varandra, svara och bocka av. Syns i 2D och 3D och sparas med huset på servern.
+
+## Förslag efter granskning mot proffsprogram (2026-12-21)
+Inte beslutade ännu. Jämfört med proffsprogram för arkitekter (ArchiCAD, Revit), program för villor (Chief
+Architect, Home Designer) och enklare planerare (Planner 5D, Floorplanner, HomeByMe, Sweet Home 3D, köksplanerare).
+Appen har redan mer än de enklare programmen när det gäller bygget, kalkylen och kontrollerna. Det som saknas är
+mest saker som gör det snabbare att rita, och papper till leverantörer och kommunen.
+
+### Rita snabbare (finns i nästan alla program)
+- [ ] **Markera flera saker:** dra en ruta eller Shift-klicka, och flytta, kopiera, vrida eller ta bort allt på en gång.
+  Idag går det att markera en sak i taget.
+- [ ] **Rita ovanpå en bild:** lägg in ett foto eller en PDF av en ritning eller nybyggnadskartan, ange ett känt mått
+  så att skalan blir rätt, och rita väggarna ovanpå.
+- [ ] **Spegelvänd huset:** vänd hela planlösningen åt höger eller vänster, som husfabrikanterna erbjuder.
+- [ ] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler.
+- [ ] **Text och pilar på ritningen**, och egna måttlinjer där man själv vill ha dem.
+- [ ] **Börja från en mall:** några vanliga hus (1-plan, 1½-plan, 2-plan) att utgå från i stället för ett tomt papper.
+
+### Papper till leverantörer och kommunen
+- [ ] **Areor enligt svensk standard (SS 21054):** BOA, BIA, BTA och OPA per våning och totalt, i en tabell på
+  ritningen. Kommunen och banken frågar efter dem.
+- [ ] **Fönster- och dörrförteckning:** en lista med beteckning (F1, D1 …), mått, typ, öppningsriktning och antal, och
+  beteckningarna på planritningen. Används för att begära offert.
+- [ ] **Rumsbeskrivning:** golv, väggar, tak, el och utrustning per rum i en tabell, för offerter och hantverkare.
+- [ ] **Läslänk:** en länk som någon kan öppna i mobilen och gå runt i huset utan att kunna ändra.
+
+### Mer hus
+- [ ] **Takfönster** (som Velux) i alla taktyper, med plåt och avväxling i takstolarna.
+- [ ] **Fler taktyper:** brutet tak (mansardtak) och tak i två plan (tvåplanstak).
+- [ ] **Solceller på taket:** rita ut paneler, räkna årsproduktion efter riktning, lutning och skugga, och ta med dem
+  i kalkylen och månadskostnaden.
+- [ ] **Balkong på övervåningen** med räcke och bärning, om det inte räcker med rumstypen Ute.
+
+### Visa och skicka
+- [ ] **Spara en rundtur som film** eller en 360-bild som går att titta på i mobilen.
+- [ ] **Byta filer med arkitekt och konstruktör:** läsa in DWG/DXF, och spara IFC (formatet som proffsprogrammen
+  läser).
+- [ ] **Kontrollera att appen fungerar på surfplatta och mobil** med fingrarna (nypa för att zooma, dra för att flytta).
+
 ## Bättre grafik – plan i steg (2026-12-10)
 Ett steg i taget, det som syns mest först. Varje steg ska fungera i både ✨ Snygg och ⚡ Snabb bild och i 📷 Fotobild.
 - [x] **Steg 1 – Städa bort fel som syns:** klart 2026-12-10 (se PLAN.md). Fönster intill en låg knävägg rättat 2026-12-12.
