@@ -1,4 +1,6 @@
 import { decorateFloor } from '../model/decorate';
+import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
+import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
 import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
@@ -107,6 +109,8 @@ export function PropertiesPanel() {
   } else if (selection?.kind === 'room') {
     const r = roomAt(rooms, selection.at);
     content = r ? <RoomProps r={r} /> : null;
+  } else if (selection?.kind === 'multi') {
+    content = <MultiProps items={selection.items} floor={floor} rooms={rooms} />;
   }
   const showTab = !content;
   if (showTab)
@@ -1107,6 +1111,71 @@ function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
         🚶 Gör till entré (gå-läget börjar här)
       </button>
     </div>
+  );
+}
+
+/** Flera saker markerade */
+function MultiProps({ items, floor, rooms }: { items: MultiItem[]; floor: Floor; rooms: Room[] }) {
+  const clip = useStore((s) => s.clipMulti);
+  const setSelection = useStore((s) => s.setSelection);
+  const whole = wholeRooms(floor, items, rooms);
+  const b = itemsBox(floor, items);
+  return (
+    <section>
+      <h3>{items.length} saker markerade</h3>
+      <p>{describeItems(items)}</p>
+      <dl className="facts">
+        {whole.length > 0 && (
+          <>
+            <dt>Hela rum</dt>
+            <dd>{whole.map((r) => r.name).join(', ')}</dd>
+          </>
+        )}
+        {b && (
+          <>
+            <dt>Ytan</dt>
+            <dd>
+              {formatM(b.x1 - b.x0)} × {formatM(b.y1 - b.y0)}
+            </dd>
+          </>
+        )}
+      </dl>
+      <div className="row wrap">
+        <button onClick={() => rotateSel(-90)} title="Vrid 90° moturs kring mitten (Q)">
+          ↺ Vrid
+        </button>
+        <button onClick={() => rotateSel(90)} title="Vrid 90° medurs kring mitten (E)">
+          ↻ Vrid
+        </button>
+        <button onClick={() => mirrorSel('x')} title="Spegla vänster–höger. Dörrar slår åt samma håll i det speglade rummet.">
+          ⇆ Spegla
+        </button>
+        <button onClick={() => mirrorSel('y')} title="Spegla upp–ner">
+          ⇅ Spegla
+        </button>
+      </div>
+      <div className="row wrap">
+        <button onClick={() => copySel()} title="Kopiera (Ctrl+C). Kopian kan klistras in på samma eller en annan våning.">
+          ⧉ Kopiera
+        </button>
+        {clip && (
+          <button onClick={() => pasteSel()} title="Klistra in (Ctrl+V)">
+            📋 Klistra in
+          </button>
+        )}
+        <button className="danger" onClick={() => deleteSel()} title="Ta bort allt som är markerat (Delete)">
+          Ta bort
+        </button>
+        <button onClick={() => setSelection(null)} title="Släpp markeringen (Esc)">
+          Avmarkera
+        </button>
+      </div>
+      <p className="note">
+        Dra i något av det markerade för att flytta allt. Piltangenterna flyttar 1 cm (med Shift 10 cm). Shift-klicka för att
+        lägga till eller ta bort en sak, eller dra en ruta med Shift. Shift-klick i ett rum tar med väggarna runt det och det som
+        står i rummet. Dörrar och fönster följer med sina väggar. Väggar som sitter ihop med det markerade töjs med.
+      </p>
+    </section>
   );
 }
 

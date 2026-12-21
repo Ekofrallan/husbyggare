@@ -742,3 +742,29 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - `FloorReflection.tsx` (läget Snygg): i rummet kameran står i läggs en spegelyta (three `Reflector`, 512 punkter, mipmaps för suddighet) 12 mm över våningens nivå, i rummets form. Den blandas in i golvet med en egen shader: mer spegelbild ju snettare man tittar (Fresnel).
 - Glans efter golvmaterial: klinker och schackrutigt 0,5 (skarpast), betong/sten 0,4, trä 0,3 (suddigast), heltäckningsmatta ingen spegling.
 - Bara när kameran är inne i ett rum; ute och i Mellan/Snabb finns ingen spegelyta. Kostar ungefär 3–4 ms extra per bild. Fotoläget döljer den (`userData.ptHide`) och räknar fram speglingar själv.
+
+## Markera flera saker (2026-12-21)
+- **Markera:** Shift-klick på en vägg, möbel, trappa, zongräns, uppfart eller grund lägger till den eller tar bort den
+  ur markeringen. Shift-klick i ett rum tar med väggarna runt rummet och det som står i det. Shift-dra en ruta markerar
+  allt som ligger helt inne i rutan, och Ctrl+A markerar allt på våningen. Ett blått streckat ramverk visar markeringen,
+  och den syns också i 3D.
+- **Ändra allt på en gång:**
+  - Dra i något av det markerade (eller inne i ett helt markerat rum) för att flytta allt.
+  - Piltangenterna flyttar 1 cm (med Shift 10 cm).
+  - Q/E och knapparna vrider 90° kring mitten. Utan väggar går det också i 15°-steg (Shift+Q/E).
+  - Spegla vänster–höger eller upp–ner. Dörrarna slår då åt samma håll i det speglade rummet, väggfärgerna byter sida
+    och L- och U-trappor svänger åt andra hållet.
+  - Kopiera (Ctrl+C) och klistra in (Ctrl+V). På samma våning hamnar kopian bredvid originalet, på en annan våning på
+    samma ställe. Kopian blir markerad så att den kan dras på plats.
+  - Delete tar bort allt.
+  - Allt blir ett enda ångra-steg.
+- **Det som följer med:** dörrar och fönster följer sina väggar. Rumsnamn, zongränser och egna elpunkter följer med när
+  alla väggar runt rummet är markerade. Väggar som sitter ihop med det markerade töjs med, som när man drar i ett hörn.
+- **Kod:** rena funktioner i `src/model/multisel.ts` (markera, flytta/vrida/spegla, ta bort, kopiera, klistra in),
+  åtgärderna i `src/editor/multiActions.ts`, panelen `MultiProps` i `src/ui/PropertiesPanel.tsx`. Markeringen är
+  `{ kind: 'multi', items }` i `store.ts`, kopian `clipMulti`.
+- **Provat i Drömhuset:** hela plan 1 speglad och vriden 90° gav exakt samma rum och ytor. WC:n flyttad 60 cm med väggar
+  och möbler, och WC + tvätt + hall kopierade till plan 2.
+- **Begränsningar:** väggar vrids bara i steg om 90°, eftersom rumsberäkningen blir fel för sneda hus. En kopia som
+  klistras in ovanpå andra väggar delar rummen där; den behöver dras till en fri plats. Speglingen gäller en våning i
+  taget.

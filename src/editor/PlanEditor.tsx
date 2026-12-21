@@ -82,6 +82,8 @@ import { snap, type SnapResult } from './snap';
 import { PlanCheckLayer } from './PlanCheckLayer';
 import { usePlanIssues } from '../ui/usePlanIssues';
 import { formatArea, formatM } from './format';
+import { addItems, allItems, itemKey, itemsBox, itemsInBox, roomItems, toggleItems, transformItems, wholeRooms, type MultiItem } from '../model/multisel';
+import { copySel, deleteSel, moveSel, pasteSel, rotateSel, selToItems, setItems } from './multiActions';
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; ox: number; oy: number }
@@ -98,7 +100,11 @@ type Drag =
   | { kind: 'plot'; start: Point; pts: Point[]; moved: boolean }
   | { kind: 'furniture'; id: string; start: Point; center: Point; rotation: number; moved: boolean }
   | { kind: 'furnRotate'; id: string; center: Point; moved: boolean }
-  | { kind: 'zoneEnd'; id: string; end: 'a' | 'b'; moved: boolean };
+  | { kind: 'zoneEnd'; id: string; end: 'a' | 'b'; moved: boolean }
+  /** Shift + klick eller ruta: lägg till i (eller ta bort ur) markeringen */
+  | { kind: 'box'; start: Point; hit: MultiItem[]; boxing: boolean }
+  /** Dra flera markerade saker */
+  | { kind: 'multi'; start: Point; items: MultiItem[]; d: Point; moved: boolean };
 
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
@@ -108,7 +114,8 @@ function furnHandle(f: { center: Point; rotation: number; d: number }, gap: numb
 const BG = '#f6f3ec';
 
 const HINTS: Record<string, string> = {
-  select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort.',
+  select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort. Shift-klicka eller dra en ruta med Shift för att markera flera, Ctrl+A markerar allt.',
+  multi: 'Dra för att flytta det markerade · piltangenter flyttar 1 cm (Shift 10 cm) · Q/E vrider 90° · Ctrl+C kopierar, Ctrl+V klistrar in (även på en annan våning) · Delete tar bort · Shift-klicka för att lägga till eller ta bort.',
   wallStart: 'Klicka där väggen ska börja.',
   wallNext: 'Klicka för nästa hörn · skriv längd i meter + Enter · Esc, högerklick eller dubbelklick avslutar.',
   rect: 'Klicka i ett hörn och sedan i motsatt hörn – fyra väggar skapas.',
@@ -246,6 +253,8 @@ export function PlanEditor() {
     return snapToFurniture(floor, selfId, { type, ...size }, base, Math.max(200, px(20))) ?? base;
   };
   const [furnHint, setFurnHint] = useState<{ p: Point; label: string } | null>(null);
+  // Shift-ruta för att markera flera (i planens mm)
+  const [box, setBox] = useState<{ a: Point; b: Point } | null>(null);
   const [hover, setHover] = useState<{ raw: Point; snap: SnapResult } | null>(null);
   const [chain, setChain] = useState<{ start: Point; last: Point } | null>(null);
   const [rectStart, setRectStart] = useState<Point | null>(null);
@@ -393,9 +402,33 @@ export function PlanEditor() {
     placeWallTo({ x: Math.round(chain.last.x + d.x * L), y: Math.round(chain.last.y + d.y * L) });
   };
 
+  /** Det som går att markera bland flera under punkten (rum: väggarna runt och det som står i rummet) */
+  const hitItems = (raw: Point): MultiItem[] => {
+    const furn = (floor.furniture ?? []).filter((fu) => pointInPolygon(raw, furnCorners(fu))).sort((a, b) => furnTop(b) - furnTop(a))[0];
+    if (furn) return [{ kind: 'furniture', id: furn.id }];
+    const stair = (floor.stairs ?? []).find((s) => pointInPolygon(raw, stairGeometry(s, f2f).corners));
+    if (stair) return [{ kind: 'stair', id: stair.id }];
+    const wall = hitWall(floor, raw, px(3));
+    if (wall) return [{ kind: 'wall', id: wall.id }];
+    const zone = hitZone(floor, raw, px(4));
+    if (zone) return [{ kind: 'zone', id: zone.id }];
+    const room = roomAt(rooms, raw);
+    if (groundLevel && (!room || room.type === 'ute')) {
+      const pv = hitPaving(floor, raw);
+      if (pv) return [{ kind: 'paving', id: pv.id }];
+    }
+    if (lowestFloor && (!room || room.type === 'ute')) {
+      const fnd = hitFoundation(floor, raw);
+      if (fnd) return [{ kind: 'foundation', id: fnd.id }];
+    }
+    if (room) return roomItems(floor, room);
+    return [];
+  };
+
   const deleteSelection = () => {
     const sel = st().selection;
     if (!sel) return;
+    if (sel.kind === 'multi') return deleteSel();
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
@@ -443,6 +476,20 @@ export function PlanEditor() {
       void saveHouse();
       return;
     }
+    if (ctrl && e.key.toLowerCase() === 'a' && tool === 'select') {
+      e.preventDefault();
+      setItems(allItems(floor));
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === 'c' && selToItems(st().selection).length) {
+      if (copySel()) e.preventDefault();
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === 'v' && st().clipMulti) {
+      e.preventDefault();
+      pasteSel();
+      return;
+    }
     if (ctrl && e.key.toLowerCase() === 'c') {
       const sel = st().selection;
       const o = sel?.kind === 'opening' ? floor.openings.find((x) => x.id === sel.id) : undefined;
@@ -486,11 +533,24 @@ export function PlanEditor() {
         const step = e.shiftKey ? 15 : 90;
         const delta = e.key.toLowerCase() === 'q' ? -step : step;
         const sel = st().selection;
-        if (tool === 'furniture') st().setPlaceRot((((placeRot + delta) % 360) + 360) % 360);
+        // Väggar vrids bara i hela kvartsvarv (sneda hus räknas sämre); möbler m.m. går i 15°-steg
+        if (sel?.kind === 'multi') rotateSel(sel.items.some((i) => i.kind === 'wall') ? Math.sign(delta) * 90 : delta);
+        else if (tool === 'furniture') st().setPlaceRot((((placeRot + delta) % 360) + 360) % 360);
         else if (sel?.kind === 'furniture') {
           const fu = floor.furniture?.find((x) => x.id === sel.id);
           if (fu) st().apply((f) => updateFurniture(f, fu.id, { rotation: (((fu.rotation + delta) % 360) + 360) % 360 }));
         }
+        break;
+      }
+      case 'ArrowLeft':
+      case 'ArrowRight':
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        if (st().selection?.kind !== 'multi') break;
+        e.preventDefault();
+        const s = e.shiftKey ? 100 : 10;
+        const k = e.key;
+        moveSel({ x: k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, y: k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0 });
         break;
       }
       case 'm':
@@ -777,6 +837,23 @@ export function PlanEditor() {
       return;
     }
 
+    // Shift: lägg till eller ta bort ur markeringen – klick på en sak, eller dra en ruta
+    if (e.shiftKey) {
+      drag.current = { kind: 'box', start: raw, hit: hitItems(raw), boxing: false };
+      return;
+    }
+    // Flera markerade: dra i någon av dem flyttar alla
+    const selM = st().selection;
+    if (selM?.kind === 'multi') {
+      const keys = new Set(selM.items.map(itemKey));
+      const onSel = hitItems(raw).some((i) => keys.has(itemKey(i))) || wholeRooms(floor, selM.items, rooms).some((r) => pointInPolygon(raw, r.outline));
+      if (onSel) {
+        st().beginTransient();
+        drag.current = { kind: 'multi', start: raw, items: selM.items, d: { x: 0, y: 0 }, moved: false };
+        return;
+      }
+    }
+
     // Vridhandtag på markerad möbel
     const sel0 = st().selection;
     if (sel0?.kind === 'furniture') {
@@ -901,6 +978,20 @@ export function PlanEditor() {
       d.moved = d.moved || !samePoint(sn.p, d.from);
       st().transient((f) => moveNodes(f, [{ from: d.from, to: sn.p }]));
       setHover({ raw, snap: sn });
+      return;
+    }
+    if (d?.kind === 'box') {
+      if (!d.boxing && dist(raw, d.start) > px(5)) d.boxing = true;
+      if (d.boxing) setBox({ a: d.start, b: raw });
+      return;
+    }
+    if (d?.kind === 'multi') {
+      const step = view.scale > 0.6 ? 10 : 50;
+      const dd = { x: Math.round((raw.x - d.start.x) / step) * step, y: Math.round((raw.y - d.start.y) / step) * step };
+      if (dd.x === d.d.x && dd.y === d.d.y) return;
+      d.d = dd;
+      d.moved = dd.x !== 0 || dd.y !== 0;
+      st().transient((f) => transformItems(f, d.items, { kind: 'move', d: dd }, false).floor);
       return;
     }
     if (d?.kind === 'zoneEnd') {
@@ -1069,6 +1160,18 @@ export function PlanEditor() {
       setEquipDrag(null);
       return;
     }
+    if (d?.kind === 'box') {
+      setBox(null);
+      const cur = selToItems(st().selection);
+      if (d.boxing) setItems(addItems(cur, itemsInBox(floor, d.start, box?.b ?? d.start)));
+      else if (d.hit.length) setItems(toggleItems(cur, d.hit));
+      return;
+    }
+    if (d?.kind === 'multi') {
+      st().cancelTransient();
+      if (d.moved) moveSel(d.d);
+      return;
+    }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
     if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
@@ -1081,6 +1184,10 @@ export function PlanEditor() {
   const selOpening = selection?.kind === 'opening' ? floor.openings.find((o) => o.id === selection.id) : undefined;
   const selStairId = selection?.kind === 'stair' ? selection.id : null;
   const selFurnId = selection?.kind === 'furniture' ? selection.id : null;
+  const multi = selection?.kind === 'multi' ? selection.items : null;
+  const multiKeys = new Set((multi ?? []).map(itemKey));
+  const inMulti = (kind: MultiItem['kind'], id: string) => multiKeys.has(`${kind}:${id}`);
+  const multiBox = multi ? itemsBox(floor, multi, f2f) : null;
 
   const gridMinor = 100 * view.scale >= 8 ? 100 : 1000 * view.scale >= 8 ? 1000 : 5000;
   const gridMajor = gridMinor === 100 ? 1000 : gridMinor * 5;
@@ -1123,7 +1230,9 @@ export function PlanEditor() {
                   : HINTS.grund
             : paste
               ? HINTS.paste
-              : HINTS[tool];
+              : tool === 'select' && selection?.kind === 'multi'
+                ? HINTS.multi
+                : HINTS[tool];
 
   const previewEnd = hover?.snap.p;
 
@@ -1226,7 +1335,7 @@ export function PlanEditor() {
           {tool === 'tomt' && !plot && plotPts.length > 0 && <PlotDraft pts={plotPts} hover={hover ? roundPlot(hover.raw) : null} px={px} />}
           {/* Uppfart och hårdgjorda ytor (under rummen) */}
           {pavingSorted(floor.paving).map((pv) => {
-            const sel = selection?.kind === 'paving' && selection.id === pv.id;
+            const sel = (selection?.kind === 'paving' && selection.id === pv.id) || inMulti('paving', pv.id);
             const s = pavingShape(pv);
             return (
               <g key={pv.id}>
@@ -1258,7 +1367,7 @@ export function PlanEditor() {
           {/* Egna grunder (under rummen) */}
           {lowestFloor &&
             (floor.foundations ?? []).map((f) => {
-              const sel = selection?.kind === 'foundation' && selection.id === f.id;
+              const sel = (selection?.kind === 'foundation' && selection.id === f.id) || inMulti('foundation', f.id);
               const info = foundationInfo(f.kind);
               const poly = foundationPoly(f);
               return (
@@ -1322,7 +1431,7 @@ export function PlanEditor() {
 
           {/* Zongränser: streckade linjer (ingen vägg) */}
           {(floor.zones ?? []).map((z) => {
-            const sel = selection?.kind === 'zone' && selection.id === z.id;
+            const sel = (selection?.kind === 'zone' && selection.id === z.id) || inMulti('zone', z.id);
             return (
               <g key={z.id}>
                 <line x1={z.a.x} y1={z.a.y} x2={z.b.x} y2={z.b.y} stroke="#ffffff" strokeOpacity={0.8} strokeWidth={px(sel ? 6 : 4)} />
@@ -1421,7 +1530,7 @@ export function PlanEditor() {
           ))}
           {/* Trappor upp */}
           {(floor.stairs ?? []).map((s) => (
-            <StairSymbol key={s.id} s={s} f2f={f2f} px={px} mode={hasAbove ? 'up' : 'noFloor'} selected={selStairId === s.id} />
+            <StairSymbol key={s.id} s={s} f2f={f2f} px={px} mode={hasAbove ? 'up' : 'noFloor'} selected={selStairId === s.id || inMulti('stair', s.id)} />
           ))}
           {/* Startpunkt för gå-läget */}
           {(() => {
@@ -1470,7 +1579,7 @@ export function PlanEditor() {
           })}
           {/* Möbler */}
           {(floor.furniture ?? []).map((fu) => (
-            <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id} />
+            <FurnitureSymbol key={fu.id} f={fu} px={px} selected={selFurnId === fu.id || inMulti('furniture', fu.id)} />
           ))}
           {/* Vridhandtag för markerad möbel */}
           {tool === 'select' && selFurnId && (() => {
@@ -1521,6 +1630,38 @@ export function PlanEditor() {
               stroke="#2f6fde"
               strokeWidth={px(3)}
               strokeDasharray={`${px(8)} ${px(5)}`}
+            />
+          )}
+
+          {/* Flera markerade: väggarna och en streckad ram runt allt */}
+          {multi &&
+            floor.walls
+              .filter((w) => inMulti('wall', w.id))
+              .map((w) => <line key={`mw${w.id}`} x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke="#2f6fde" strokeOpacity={0.45} strokeWidth={w.thickness + px(6)} />)}
+          {multiBox && (
+            <rect
+              x={multiBox.x0 - px(8)}
+              y={multiBox.y0 - px(8)}
+              width={multiBox.x1 - multiBox.x0 + px(16)}
+              height={multiBox.y1 - multiBox.y0 + px(16)}
+              fill="none"
+              stroke="#2f6fde"
+              strokeWidth={px(1.2)}
+              strokeDasharray={`${px(6)} ${px(4)}`}
+              pointerEvents="none"
+            />
+          )}
+          {box && (
+            <rect
+              x={Math.min(box.a.x, box.b.x)}
+              y={Math.min(box.a.y, box.b.y)}
+              width={Math.abs(box.b.x - box.a.x)}
+              height={Math.abs(box.b.y - box.a.y)}
+              fill="#2f6fde"
+              fillOpacity={0.08}
+              stroke="#2f6fde"
+              strokeWidth={px(1)}
+              pointerEvents="none"
             />
           )}
 

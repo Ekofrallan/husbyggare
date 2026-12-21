@@ -860,7 +860,7 @@ function FloorGroup({
       )}
       {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (
-        <FurnitureMesh key={fu.id} f={fu} selected={selection?.kind === 'furniture' && selection.id === fu.id} floorId={floor.id} ground={furnDef(fu.type)?.outdoor && Math.abs(y) < 0.01 ? slope : null} />
+        <FurnitureMesh key={fu.id} f={fu} selected={(selection?.kind === 'furniture' && selection.id === fu.id) || (selection?.kind === 'multi' && selection.items.some((i) => i.kind === 'furniture' && i.id === fu.id))} floorId={floor.id} ground={furnDef(fu.type)?.outdoor && Math.abs(y) < 0.01 ? slope : null} />
       ))}
     </group>
   );
@@ -871,6 +871,8 @@ function isSelected(b: Box, sel: ReturnType<typeof useStore.getState>['selection
   if (sel.kind === 'wall') return b.part === 'wall' && b.wallId === sel.id;
   if (sel.kind === 'opening') return !!b.openingId && b.openingId === sel.id;
   if (sel.kind === 'stair') return !!b.stairId && b.stairId === sel.id;
+  if (sel.kind === 'multi')
+    return sel.items.some((i) => (i.kind === 'wall' && b.part === 'wall' && b.wallId === i.id) || (i.kind === 'stair' && b.stairId === i.id));
   return false;
 }
 

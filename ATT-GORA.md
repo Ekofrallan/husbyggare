@@ -68,12 +68,13 @@ Appen har redan mer än de enklare programmen när det gäller bygget, kalkylen 
 mest saker som gör det snabbare att rita, och papper till leverantörer och kommunen.
 
 ### Rita snabbare (finns i nästan alla program)
-- [ ] **Markera flera saker:** dra en ruta eller Shift-klicka, och flytta, kopiera, vrida eller ta bort allt på en gång.
-  Idag går det att markera en sak i taget.
+- [x] **Markera flera saker:** klart 2026-12-21 (se PLAN.md).
 - [ ] **Rita ovanpå en bild:** lägg in ett foto eller en PDF av en ritning eller nybyggnadskartan, ange ett känt mått
   så att skalan blir rätt, och rita väggarna ovanpå.
-- [ ] **Spegelvänd huset:** vänd hela planlösningen åt höger eller vänster, som husfabrikanterna erbjuder.
-- [ ] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler.
+- [ ] **Spegelvänd huset:** en våning i taget går sedan 2026-12-21 (Ctrl+A och Spegla). Kvar: en knapp som speglar alla
+  våningar, tomten och uppfarten på en gång så att de fortsätter passa ihop.
+- [x] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler: klart 2026-12-21 med flermarkeringen
+  (Ctrl+A eller Shift-klick i rummen, Ctrl+C, byt våning, Ctrl+V).
 - [ ] **Text och pilar på ritningen**, och egna måttlinjer där man själv vill ha dem.
 - [ ] **Börja från en mall:** några vanliga hus (1-plan, 1½-plan, 2-plan) att utgå från i stället för ett tomt papper.
 

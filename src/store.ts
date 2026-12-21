@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
+import type { MultiClip, MultiItem } from './model/multisel';
 import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
@@ -19,6 +20,8 @@ export type Selection =
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }
   | { kind: 'zone'; id: string }
+  /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
+  | { kind: 'multi'; items: MultiItem[] }
   | null;
 
 export type ViewMode = '2d' | '3d' | 'split';
@@ -82,6 +85,9 @@ interface State {
   /** Klistrar in kopian: dörr-/fönsterverktyget sätter ut kopior av clipOpening */
   pasting: boolean;
   copyOpening: (o: Opening) => void;
+  /** Kopierade saker (flera markerade, Ctrl+C) – klistras in med Ctrl+V, även på en annan våning */
+  clipMulti: MultiClip | null;
+  setClipMulti: (c: MultiClip | null) => void;
   /** Börja klistra in (Ctrl+V). Returnerar false om inget är kopierat */
   startPaste: () => boolean;
   /** Vilken sorts grund Grund-verktyget lägger ut */
@@ -249,7 +255,9 @@ export const useStore = create<State>((set, get) => ({
   setPavingMat: (pavingMat) => set({ pavingMat, tool: 'uppfart' }),
   clipOpening: null,
   pasting: false,
-  copyOpening: (o) => set({ clipOpening: o }),
+  copyOpening: (o) => set({ clipOpening: o, clipMulti: null }),
+  clipMulti: null,
+  setClipMulti: (clipMulti) => set({ clipMulti, clipOpening: clipMulti ? null : get().clipOpening }),
   startPaste: () => {
     const c = get().clipOpening;
     if (!c) return false;
