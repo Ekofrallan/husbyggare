@@ -34,6 +34,50 @@ export async function readUnderlayImage(file: File): Promise<{ src: string; pxW:
   }
 }
 
+/** Är filen en PDF? */
+export const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
+/**
+ * Läser en sida ur en PDF (t.ex. en ritning från arkitekten eller kommunen) och gör den till en bild.
+ * pdf.js laddas först när den behövs, så appen blir inte tyngre för den som inte använder PDF.
+ * Ger också sidans bredd på papperet, så att skalan kan anges som 1:100 i stället för med ett mått.
+ */
+export async function readUnderlayPdf(
+  file: File,
+  pageNo = 1,
+): Promise<{ src: string; pxW: number; pxH: number; paperW: number; page: number; pages: number }> {
+  const pdfjs = await import('pdfjs-dist');
+  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const doc = await task.promise;
+  try {
+    const pages = doc.numPages;
+    const page = Math.min(Math.max(1, pageNo), pages);
+    const p = await doc.getPage(page);
+    const base = p.getViewport({ scale: 1 }); // 1 enhet = 1 punkt = 1/72 tum
+    const k = MAX_PX / Math.max(base.width, base.height);
+    const vp = p.getViewport({ scale: k });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width);
+    c.height = Math.round(vp.height);
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvas: c, canvasContext: g, viewport: vp }).promise;
+    return { src: c.toDataURL('image/jpeg', 0.85), pxW: c.width, pxH: c.height, paperW: (base.width * 25.4) / 72, page, pages };
+  } finally {
+    void task.destroy();
+  }
+}
+
+/** "1:100", "1/50" eller bara "100" → 100 */
+export function parseScale(s: string): number | null {
+  const m = s.trim().replace(',', '.').match(/^(?:1\s*[:/]\s*)?(\d+(?:\.\d+)?)$/);
+  const v = m ? parseFloat(m[1]) : NaN;
+  return v >= 1 && v <= 100000 ? v : null;
+}
+
 export function setUnderlay(floor: Floor, u: Underlay | undefined): Floor {
   const f = { ...floor };
   if (u) f.underlay = u;

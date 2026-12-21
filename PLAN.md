@@ -815,3 +815,7 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   genomskinligt och linjerna syns över rummen. På en tom våning ligger den under allt.
 - Bilden syns bara i 2D-ritningen, inte i 3D eller på utskrivna ritningar. Reglagen blir ett ångra-steg per dragning.
 - Autosparningen i webbläsaren tål nu att utrymmet tar slut (huset sparas ändå på servern och i fil).
+- **PDF (samma dag):** paketet pdfjs-dist läser en PDF-sida och gör den till en bild (2 400 bildpunkter på längden).
+  pdf.js laddas först när någon väljer en PDF, så appen blir inte tyngre annars. Sidans bredd på papperet sparas
+  (`underlay.paperW`), så skalan kan skrivas som **1:100** i stället för att mäta (gäller en PDF i originalstorlek).
+  Har PDF:en flera sidor bläddrar man med ◀ ▶ och skalan behålls. Efter omladdning måste filen väljas igen för att bläddra.

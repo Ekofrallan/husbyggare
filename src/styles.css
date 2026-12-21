@@ -1540,6 +1540,9 @@ button.tool { position: relative; }
 .note3d.sel { border-color: #2f6fde; box-shadow: 0 0 0 2px #2f6fde; }
 
 /* Underlägg: stegen när man anger skalan */
+.underlay-ratio { margin: 6px 0; font-size: 12px; }
+.underlay-ratio input { width: 90px; }
+.underlay-pages { align-items: center; gap: 6px; }
 .underlay-cal {
   background: #fdf0ee;
   border: 1px solid #e3b4ad;

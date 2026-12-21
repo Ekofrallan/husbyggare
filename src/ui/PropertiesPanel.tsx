@@ -1,7 +1,7 @@
 import { decorateFloor } from '../model/decorate';
 import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
 import type { House, Measure, Note, Point } from '../model/types';
-import { calibrateUnderlay, parseLength, patchUnderlay, readUnderlayImage, setUnderlay } from '../model/underlay';
+import { calibrateUnderlay, isPdf, parseLength, parseScale, patchUnderlay, readUnderlayImage, readUnderlayPdf, setUnderlay } from '../model/underlay';
 import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName, updateNote } from '../model/notes';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
@@ -1146,6 +1146,9 @@ function underlaySlider(patch: (v: number) => Parameters<typeof patchUnderlay>[1
   };
 }
 
+/** PDF-filen per våning hålls kvar (tills sidan laddas om), så att man kan bläddra mellan sidorna */
+const underlayPdfs = new Map<string, File>();
+
 /** Underlägg: en bild att rita ovanpå (inskannad ritning, foto av en planritning, nybyggnadskarta) */
 function UnderlaySection({ floor }: { floor: Floor }) {
   const ue = useStore((s) => s.underlayEdit);
@@ -1154,12 +1157,21 @@ function UnderlaySection({ floor }: { floor: Floor }) {
   const [len, setLen] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [, setPdfTick] = useState(0);
+  const pdf = underlayPdfs.get(floor.id) ?? null;
+  const setPdf = (file: File | null) => {
+    if (file) underlayPdfs.set(floor.id, file);
+    else underlayPdfs.delete(floor.id);
+    setPdfTick((t) => t + 1);
+  };
+  const [ratio, setRatio] = useState('');
   const u = floor.underlay;
   const load = async (file: File) => {
     setErr('');
     setBusy(true);
     try {
-      const img = await readUnderlayImage(file);
+      const img = isPdf(file) ? await readUnderlayPdf(file) : await readUnderlayImage(file);
+      setPdf(isPdf(file) ? file : null);
       const { view, viewport } = useStore.getState();
       // Bilden läggs mitt i det man ser, 80 % av bredden – skalan ställs in efteråt
       const c = { x: Math.round((viewport.w / 2 - view.ox) / view.scale), y: Math.round((viewport.h / 2 - view.oy) / view.scale) };
@@ -1168,7 +1180,23 @@ function UnderlaySection({ floor }: { floor: Floor }) {
       apply((f) => setUnderlay(f, { ...img, c, w, opacity: 0.6, onTop: f.underlay?.onTop ?? f.walls.length > 0 }));
       setUnderlayEdit({ mode: 'cal' });
     } catch {
-      setErr('Bilden gick inte att läsa. Prova en JPG- eller PNG-bild (en PDF kan sparas som bild först).');
+      setErr(isPdf(file) ? 'PDF:en gick inte att läsa. Är den lösenordsskyddad? Prova annars att spara sidan som bild.' : 'Bilden gick inte att läsa. Prova en JPG-, PNG- eller PDF-fil.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Byt sida i PDF:en – skalan och platsen behålls */
+  const gotoPage = async (n: number) => {
+    if (!pdf) return;
+    setErr('');
+    setBusy(true);
+    try {
+      const img = await readUnderlayPdf(pdf, n);
+      apply((f) =>
+        f.underlay ? patchUnderlay(f, { ...img, w: f.underlay.paperW ? (f.underlay.w * img.paperW) / f.underlay.paperW : f.underlay.w }) : f,
+      );
+    } catch {
+      setErr('Sidan gick inte att läsa.');
     } finally {
       setBusy(false);
     }
@@ -1177,7 +1205,7 @@ function UnderlaySection({ floor }: { floor: Floor }) {
     <input
       ref={fileRef}
       type="file"
-      accept="image/*"
+      accept="image/*,application/pdf,.pdf"
       hidden
       onChange={(e) => {
         const file = e.target.files?.[0];
@@ -1191,11 +1219,12 @@ function UnderlaySection({ floor }: { floor: Floor }) {
       <>
         <h3>Underlägg</h3>
         <p className="note">
-          Lägg en bild under ritningen – en inskannad ritning, ett foto av en planritning eller nybyggnadskartan – och rita väggarna
-          ovanpå. Du anger ett mått du känner på bilden så att skalan blir rätt.
+          Lägg en bild under ritningen – en inskannad ritning, ett foto av en planritning, nybyggnadskartan eller en PDF från
+          arkitekten – och rita väggarna ovanpå. Du anger ett mått du känner på bilden (eller skalan, t.ex. 1:100) så att storleken
+          blir rätt.
         </p>
         <button disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? 'Läser bilden …' : '🖼 Lägg in en bild …'}
+          {busy ? 'Läser bilden …' : '🖼 Lägg in en bild eller PDF …'}
         </button>
         {err && <p className="warn">{err}</p>}
         {fileInput}
@@ -1204,6 +1233,13 @@ function UnderlaySection({ floor }: { floor: Floor }) {
   const cal = ue?.mode === 'cal' ? ue : null;
   const onImage = cal?.a && cal.b ? Math.hypot(cal.b.x - cal.a.x, cal.b.y - cal.a.y) : 0;
   const real = parseLength(len);
+  const scaleN = parseScale(ratio);
+  const applyRatio = () => {
+    if (!scaleN) return;
+    apply((f) => (f.underlay?.paperW ? patchUnderlay(f, { w: f.underlay.paperW * scaleN, scaled: true }) : f));
+    setRatio('');
+    setUnderlayEdit(null);
+  };
   const applyScale = () => {
     if (!cal?.a || !cal.b || !real) return;
     apply((f) => (f.underlay ? { ...f, underlay: { ...calibrateUnderlay(f.underlay, cal.a!, cal.b!, real), scaled: true } } : f));
@@ -1239,6 +1275,22 @@ function UnderlaySection({ floor }: { floor: Floor }) {
               </p>
             </>
           )}
+          {u.paperW && !cal.a && (
+            <div className="underlay-ratio">
+              <span>Eller skriv skalan som står på ritningen (gäller bara en PDF i originalstorlek):</span>
+              <div className="row">
+                <input
+                  value={ratio}
+                  placeholder="1:100"
+                  onChange={(e) => setRatio(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && applyRatio()}
+                />
+                <button disabled={!scaleN} onClick={applyRatio}>
+                  Använd skalan
+                </button>
+              </div>
+            </div>
+          )}
           <div className="row">
             <button className="primary" disabled={!real || !cal.b} onClick={applyScale}>
               Ställ in skalan
@@ -1257,6 +1309,25 @@ function UnderlaySection({ floor }: { floor: Floor }) {
           <button className={ue?.mode === 'move' ? 'active' : ''} onClick={() => setUnderlayEdit(ue?.mode === 'move' ? null : { mode: 'move' })}>
             {ue?.mode === 'move' ? '✓ Klar' : '✥ Flytta bilden'}
           </button>
+        </div>
+      )}
+      {(u.pages ?? 1) > 1 && (
+        <div className="row underlay-pages">
+          <span>
+            Sida {u.page} av {u.pages}
+          </span>
+          {pdf ? (
+            <>
+              <button disabled={busy || (u.page ?? 1) <= 1} title="Föregående sida" onClick={() => void gotoPage((u.page ?? 1) - 1)}>
+                ◀
+              </button>
+              <button disabled={busy || (u.page ?? 1) >= (u.pages ?? 1)} title="Nästa sida" onClick={() => void gotoPage((u.page ?? 1) + 1)}>
+                ▶
+              </button>
+            </>
+          ) : (
+            <span className="note">välj PDF:en igen med Byt bild för att bläddra</span>
+          )}
         </div>
       )}
       <label className="field">

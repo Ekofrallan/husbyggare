@@ -392,6 +392,10 @@ export interface Underlay {
   rot?: number;
   /** Hur synlig bilden är, 0–1 */
   opacity: number;
+  /** Kom bilden från en PDF: sidans bredd på papperet (mm), sidnummer och antal sidor – ger skalan direkt (t.ex. 1:100) */
+  paperW?: number;
+  page?: number;
+  pages?: number;
   hidden?: boolean;
   /** Skalan är inställd med ett känt mått */
   scaled?: boolean;
