@@ -78,8 +78,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 - [x] **Markera flera saker:** klart 2026-12-21 (se PLAN.md).
 - [x] **Rita ovanpå en bild:** klart 2026-12-21 för JPG, PNG och PDF (se PLAN.md). Idé: komma ihåg PDF:en efter
   omladdning så att man kan bläddra sidor utan att välja filen igen.
-- [ ] **Spegelvänd huset:** en våning i taget går sedan 2026-12-21 (Ctrl+A och Spegla). Kvar: en knapp som speglar alla
-  våningar, tomten och uppfarten på en gång så att de fortsätter passa ihop.
+- [x] **Spegelvänd huset:** klart 2026-12-21 (se PLAN.md), Hus-fliken → Spegelvänd hela huset. Idé: möbler som inte är
+  symmetriska (hörnsoffa, L-kök) vrids men blir inte spegelvända – en spegelvänd variant av dem.
 - [x] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler: klart 2026-12-21 med flermarkeringen
   (Ctrl+A eller Shift-klick i rummen, Ctrl+C, byt våning, Ctrl+V).
 - [ ] **Text och pilar på ritningen**, och egna måttlinjer där man själv vill ha dem.

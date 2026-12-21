@@ -396,6 +396,8 @@ export interface Underlay {
   paperW?: number;
   page?: number;
   pages?: number;
+  /** Spegelvänd bild (när huset speglats) */
+  flipX?: boolean;
   hidden?: boolean;
   /** Skalan är inställd med ett känt mått */
   scaled?: boolean;

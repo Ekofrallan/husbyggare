@@ -2542,7 +2542,12 @@ function UnderlayImage({ u }: { u: Underlay }) {
       height={h}
       preserveAspectRatio="none"
       opacity={u.opacity}
-      transform={u.rot ? `rotate(${u.rot} ${u.c.x} ${u.c.y})` : undefined}
+      transform={
+        [
+          u.rot ? `rotate(${u.rot} ${u.c.x} ${u.c.y})` : '',
+          u.flipX ? `translate(${2 * u.c.x} 0) scale(-1 1)` : '',
+        ].join(' ').trim() || undefined
+      }
       pointerEvents="none"
       style={u.onTop ? { mixBlendMode: 'multiply' } : undefined}
     />

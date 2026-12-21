@@ -5,6 +5,7 @@ import { calibrateUnderlay, isPdf, parseLength, parseScale, patchUnderlay, readU
 import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName, updateNote } from '../model/notes';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
+import { mirrorHouse } from '../model/mirrorHouse';
 import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
@@ -1925,6 +1926,29 @@ function HouseTab() {
         <dt>Våningar</dt>
         <dd>{house.floors.length} st</dd>
       </dl>
+      <div className="mirror-house">
+        <span>Spegelvänd hela huset</span>
+        <div className="row">
+          <button
+            title="Alla våningar, taket, uppfarten och tomtytorna, tekniken och måtten speglas kring husets mitt. Tomtgränsen och norr ligger kvar."
+            onClick={() => {
+              useStore.getState().setSelection(null);
+              applyHouse((h) => mirrorHouse(h, 'x'));
+            }}
+          >
+            ⇆ Vänster–höger
+          </button>
+          <button
+            title="Alla våningar, taket, uppfarten och tomtytorna, tekniken och måtten speglas kring husets mitt. Tomtgränsen och norr ligger kvar."
+            onClick={() => {
+              useStore.getState().setSelection(null);
+              applyHouse((h) => mirrorHouse(h, 'y'));
+            }}
+          >
+            ⇅ Upp–ner
+          </button>
+        </div>
+      </div>
       <PlanCheckSection />
       <PlotSection />
       <h3>Utsida</h3>

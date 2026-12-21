@@ -819,3 +819,14 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   pdf.js laddas först när någon väljer en PDF, så appen blir inte tyngre annars. Sidans bredd på papperet sparas
   (`underlay.paperW`), så skalan kan skrivas som **1:100** i stället för att mäta (gäller en PDF i originalstorlek).
   Har PDF:en flera sidor bläddrar man med ◀ ▶ och skalan behålls. Efter omladdning måste filen väljas igen för att bläddra.
+
+## Spegelvänd hela huset (2026-12-21)
+- **Hus-fliken → Spegelvänd hela huset:** ⇆ Vänster–höger eller ⇅ Upp–ner, kring husets mitt (alla våningars väggar),
+  så att våningarna fortsätter passa ihop. Ett ångra-steg. `src/model/mirrorHouse.ts`.
+- Speglas: väggar (sidornas färger byter plats), dörrar och fönster (slår åt samma håll i det speglade rummet), rum,
+  möbler, trappor (svänger åt andra hållet), zongränser, all el (även ute), grunder, uppfart och tomtytor, mått,
+  anteckningar, underlägg (bilden vänds), tekniken, gå-lägets start, uteplatsen och sektionslinjerna.
+- **Taket:** egna nockriktningar följer med. Pulpettakets höga sida och nockar som flyttats i sidled provas åt båda
+  hållen, och det som ger samma tak som före speglingen behålls (jämförs med takhöjden i 81 punkter).
+- Ligger kvar: tomtgränsen och prickmarken, norr och markens lutning – de är verkligheten.
+- Möbler vrids men spegelvänds inte (en hörnsoffa blir inte en hörnsoffa åt andra hållet).

@@ -182,7 +182,14 @@ const nearWalls = (p: Point, walls: Wall[], tol: number) => walls.some((w) => pr
  * med (som när man drar i ett hörn). Med normalize = false (under ett drag) städas väggnätet inte.
  * Returnerar den nya våningen och markeringen (väggarnas id kan ändras när väggnätet städas).
  */
-export function transformItems(floor: Floor, items: MultiItem[], x: Xform, normalize = true): { floor: Floor; items: MultiItem[] } {
+export function transformItems(
+  floor: Floor,
+  items: MultiItem[],
+  x: Xform,
+  normalize = true,
+  /** Hela våningen flyttas: all el följer med, även lampor ute i trädgården */
+  whole = false,
+): { floor: Floor; items: MultiItem[] } {
   const P = pointFn(x);
   const V = vecFn(x);
   const mirror = x.kind === 'mirror';
@@ -202,7 +209,7 @@ export function transformItems(floor: Floor, items: MultiItem[], x: Xform, norma
   // Zongränser: markerade, eller med båda ändarna på markerade väggar
   const onSel = (p: Point) => selWalls.some((w) => projectOnSegment(p, w.a, w.b).dist <= 2);
   const zoneIds = idsOf(items, 'zone');
-  const elMoves = (p: Point) => inMovedRoom(p) || (selWalls.length > 0 && nearWalls(p, selWalls, 120));
+  const elMoves = (p: Point) => whole || inMovedRoom(p) || (selWalls.length > 0 && nearWalls(p, selWalls, 120));
 
   const furn = idsOf(items, 'furniture');
   const stairs = idsOf(items, 'stair');
@@ -245,7 +252,7 @@ export function transformItems(floor: Floor, items: MultiItem[], x: Xform, norma
       return { ...g, a: add(g.a, d), b: add(g.b, d) };
     }),
   };
-  if (floor.el && (rooms.length || selWalls.length)) {
+  if (floor.el && (rooms.length || selWalls.length || whole)) {
     const moveDev = (dv: ElDevice): ElDevice => {
       if (!elMoves(dv.at)) return dv;
       const nd: ElDevice = { ...dv, at: P(dv.at) };
