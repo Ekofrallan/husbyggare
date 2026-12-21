@@ -364,11 +364,20 @@ export interface Floor {
    * planlösning). Varje zon blir ett eget "rum" med egen typ, area och golv, men det blir ingen vägg.
    */
   zones?: ZoneLine[];
+  /** Mått som lagts ut med måttbandet (ligger kvar tills de tas bort) */
+  measures?: Measure[];
   /**
    * Vindsvåning under snedtak: knäväggarnas höjd (mm). Taket vilar då på de låga ytterväggarna och
    * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
    */
   knee?: number;
+}
+
+/** Ett mått som ligger kvar på ritningen (måttbandet) */
+export interface Measure {
+  id: Id;
+  a: Point;
+  b: Point;
 }
 
 /** En zongräns – ändarna sitter mot väggar (eller mot en annan zongräns) */

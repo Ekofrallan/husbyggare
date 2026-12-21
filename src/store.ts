@@ -7,7 +7,7 @@ import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingM
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -20,6 +20,7 @@ export type Selection =
   | { kind: 'el'; key: string }
   | { kind: 'room'; at: Point }
   | { kind: 'zone'; id: string }
+  | { kind: 'measure'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;

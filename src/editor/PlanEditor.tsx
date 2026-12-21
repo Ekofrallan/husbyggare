@@ -83,6 +83,7 @@ import { PlanCheckLayer } from './PlanCheckLayer';
 import { usePlanIssues } from '../ui/usePlanIssues';
 import { formatArea, formatM } from './format';
 import { addItems, allItems, itemKey, itemsBox, itemsInBox, roomItems, toggleItems, transformItems, wholeRooms, type MultiItem } from '../model/multisel';
+import { addMeasure, deleteMeasure, hitMeasure, measureLabel, measureLength, measureSnap, measureTargets, updateMeasure, type MeasureSnap } from '../model/measure';
 import { copySel, deleteSel, moveSel, pasteSel, rotateSel, selToItems, setItems } from './multiActions';
 
 type Drag =
@@ -104,7 +105,9 @@ type Drag =
   /** Shift + klick eller ruta: lägg till i (eller ta bort ur) markeringen */
   | { kind: 'box'; start: Point; hit: MultiItem[]; boxing: boolean }
   /** Dra flera markerade saker */
-  | { kind: 'multi'; start: Point; items: MultiItem[]; d: Point; moved: boolean };
+  | { kind: 'multi'; start: Point; items: MultiItem[]; d: Point; moved: boolean }
+  /** Dra i en ände på ett mått */
+  | { kind: 'measureEnd'; id: string; end: 'a' | 'b'; moved: boolean };
 
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
@@ -136,6 +139,8 @@ const HINTS: Record<string, string> = {
   zonNext: 'Klicka på väggen (eller en annan zongräns) där gränsen ska sluta. Esc avbryter.',
   tomt: 'Klicka i tomtgränsens hörn ett i taget. Klicka på första hörnet, dubbelklicka eller tryck Enter för att stänga gränsen. Måtten finns på kommunens karta.',
   tomtEdit: 'Dra i ett hörn för att flytta det, eller i en gränslinje för att flytta hela tomten. Dubbelklicka på en linje för ett nytt hörn och på ett hörn för att ta bort det. Vrid tomten i panelen under Hus.',
+  matt: 'Klicka där mätningen ska börja. Punkten fäster mot väggarnas ytor och hörn, dörrarnas och fönstrens kanter och möblernas kanter (Alt = fritt). Dra i en ände på ett mått för att flytta den.',
+  mattNext: 'Klicka där mätningen ska sluta – den fäster gärna vinkelrätt mot en yta. Shift = vågrätt eller lodrätt. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
 
@@ -290,8 +295,15 @@ export function PlanEditor() {
   const space = useRef(false);
   const fitted = useRef(false);
 
+  // Måttband: första punkten, och punkten under markören
+  const [measureStart, setMeasureStart] = useState<Point | null>(null);
+  const [measureHover, setMeasureHover] = useState<MeasureSnap | null>(null);
+  const measureTgt = useMemo(() => measureTargets(floor, wallPolys, f2f), [floor, wallPolys, f2f]);
+
   // Avbryt pågående ritning när verktyg byts
   useEffect(() => {
+    setMeasureStart(null);
+    setMeasureHover(null);
     setChain(null);
     setRectStart(null);
     setPavePts([]);
@@ -402,6 +414,17 @@ export function PlanEditor() {
     placeWallTo({ x: Math.round(chain.last.x + d.x * L), y: Math.round(chain.last.y + d.y * L) });
   };
 
+  /** Änden på ett mått under punkten (bara det markerade om onlySelected) */
+  const measureEndAt = (raw: Point, onlySelected = false): { id: string; end: 'a' | 'b' } | null => {
+    const sel = st().selection;
+    for (const m of floor.measures ?? []) {
+      if (onlySelected && !(sel?.kind === 'measure' && sel.id === m.id)) continue;
+      if (dist(raw, m.a) < px(8)) return { id: m.id, end: 'a' };
+      if (dist(raw, m.b) < px(8)) return { id: m.id, end: 'b' };
+    }
+    return null;
+  };
+
   /** Det som går att markera bland flera under punkten (rum: väggarna runt och det som står i rummet) */
   const hitItems = (raw: Point): MultiItem[] => {
     const furn = (floor.furniture ?? []).filter((fu) => pointInPolygon(raw, furnCorners(fu))).sort((a, b) => furnTop(b) - furnTop(a))[0];
@@ -429,6 +452,7 @@ export function PlanEditor() {
     const sel = st().selection;
     if (!sel) return;
     if (sel.kind === 'multi') return deleteSel();
+    if (sel.kind === 'measure') st().apply((f) => deleteMeasure(f, sel.id));
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
@@ -562,7 +586,8 @@ export function PlanEditor() {
         st().setTool('el');
         break;
       case 'Escape':
-        if (st().placeEl) st().setPlaceEl(null);
+        if (measureStart) setMeasureStart(null);
+        else if (st().placeEl) st().setPlaceEl(null);
         else if (st().tool === 'furniture' && st().placeType) useStore.setState({ placeType: null });
         else if (st().pasting) st().setTool('select');
         else if (chain) endChain();
@@ -608,6 +633,10 @@ export function PlanEditor() {
       case 'z':
       case 'Z':
         st().setTool('zon');
+        break;
+      case 'a':
+      case 'A':
+        st().setTool('matt');
         break;
       case 'u':
       case 'U':
@@ -733,6 +762,32 @@ export function PlanEditor() {
       }
       return;
     }
+    if (tool === 'matt') {
+      // Dra i en ände på ett befintligt mått
+      const end = measureStart ? null : measureEndAt(raw);
+      if (end) {
+        st().setSelection({ kind: 'measure', id: end.id });
+        st().beginTransient();
+        drag.current = { kind: 'measureEnd', id: end.id, end: end.end, moved: false };
+        return;
+      }
+      const sn = e.altKey ? { p: raw, kind: 'free' as const } : measureSnap(raw, measureTgt, px(10), measureStart, e.shiftKey);
+      if (!measureStart) {
+        setMeasureStart(sn.p);
+        return;
+      }
+      if (dist(sn.p, measureStart) >= 5) {
+        let id = '';
+        st().apply((f) => {
+          const r = addMeasure(f, measureStart, sn.p);
+          id = r.id;
+          return r.floor;
+        });
+        st().setSelection({ kind: 'measure', id });
+      }
+      setMeasureStart(null);
+      return;
+    }
     if (tool === 'zon') {
       // Klick på en befintlig zongräns markerar den
       if (!zoneStart) {
@@ -850,6 +905,21 @@ export function PlanEditor() {
       if (onSel) {
         st().beginTransient();
         drag.current = { kind: 'multi', start: raw, items: selM.items, d: { x: 0, y: 0 }, moved: false };
+        return;
+      }
+    }
+
+    // Mått: dra i ändarna på det markerade, klicka på linjen för att markera
+    {
+      const end = measureEndAt(raw, true);
+      if (end) {
+        st().beginTransient();
+        drag.current = { kind: 'measureEnd', id: end.id, end: end.end, moved: false };
+        return;
+      }
+      const hm = hitMeasure(floor, raw, px(5));
+      if (hm) {
+        st().setSelection({ kind: 'measure', id: hm.id });
         return;
       }
     }
@@ -978,6 +1048,16 @@ export function PlanEditor() {
       d.moved = d.moved || !samePoint(sn.p, d.from);
       st().transient((f) => moveNodes(f, [{ from: d.from, to: sn.p }]));
       setHover({ raw, snap: sn });
+      return;
+    }
+    if (d?.kind === 'measureEnd') {
+      const m = activeFloorOf(st().transientBase).measures?.find((x) => x.id === d.id);
+      if (!m) return;
+      const other = d.end === 'a' ? m.b : m.a;
+      const sn = e.altKey ? { p: raw, kind: 'free' as const } : measureSnap(raw, measureTgt, px(10), other, e.shiftKey);
+      d.moved = true;
+      setMeasureHover(sn);
+      st().transient((f) => updateMeasure(f, d.id, { [d.end]: sn.p }));
       return;
     }
     if (d?.kind === 'box') {
@@ -1130,6 +1210,7 @@ export function PlanEditor() {
       }
       return;
     }
+    if (tool === 'matt') setMeasureHover(e.altKey ? { p: raw, kind: 'free' } : measureSnap(raw, measureTgt, px(10), measureStart, e.shiftKey));
     setHover({ raw, snap: computeSnap(raw) });
     setHoverNode(tool === 'select' ? hitNode(floor, raw, px(8)) : null);
   };
@@ -1174,7 +1255,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1214,6 +1295,10 @@ export function PlanEditor() {
             ? placeEl
               ? HINTS.elPlace
               : HINTS.el
+            : tool === 'matt'
+              ? measureStart
+                ? HINTS.mattNext
+                : HINTS.matt
             : tool === 'zon'
               ? (zoneMsg ?? (zoneStart ? HINTS.zonNext : HINTS.zon))
             : tool === 'uppfart'
@@ -1675,6 +1760,23 @@ export function PlanEditor() {
               stroke="#2f6fde"
               strokeOpacity={0.45}
               strokeWidth={selWall.thickness + px(6)}
+            />
+          )}
+
+          {/* Mått (måttbandet) – ligger kvar tills de tas bort */}
+          {(floor.measures ?? []).map((m) => (
+            <MeasureSymbol key={m.id} a={m.a} b={m.b} px={px} selected={selection?.kind === 'measure' && selection.id === m.id} />
+          ))}
+          {tool === 'matt' && measureStart && measureHover && <MeasureSymbol a={measureStart} b={measureHover.p} px={px} live />}
+          {tool === 'matt' && measureHover && (
+            <circle
+              cx={measureHover.p.x}
+              cy={measureHover.p.y}
+              r={px(measureHover.kind === 'free' ? 3 : 5)}
+              fill={measureHover.kind === 'free' ? '#d35400' : 'none'}
+              stroke="#d35400"
+              strokeWidth={px(1.6)}
+              pointerEvents="none"
             />
           )}
 
@@ -2231,6 +2333,42 @@ function WcTurn({ floor, wc, px }: { floor: Floor; wc: Furniture; px: (n: number
       <text x={t.center.x} y={t.center.y + px(4)} textAnchor="middle" fontSize={px(11)} fill={c} fontWeight={600}>
         {t.blocked ? 'Vändyta Ø 1,3 m ryms inte (krävs i minst ett badrum)' : 'Vändyta Ø 1,3 m'}
       </text>
+    </g>
+  );
+}
+
+/** Ett mått: linje med ändstreck och längden mitt på (live = medan man mäter) */
+function MeasureSymbol({ a, b, px, selected, live }: { a: Point; b: Point; px: (n: number) => number; selected?: boolean; live?: boolean }) {
+  const L = dist(a, b);
+  if (L < 1) return null;
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+  const n = { x: -u.y, y: u.x };
+  const t = px(6);
+  const col = selected ? '#2f6fde' : '#d35400';
+  // Texten läses alltid från vänster eller nerifrån
+  let ang = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+  if (ang > 90) ang -= 180;
+  if (ang <= -90) ang += 180;
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const label = measureLabel(measureLength({ a, b }));
+  const fs = px(12);
+  const w = label.length * fs * 0.58 + px(8);
+  return (
+    <g pointerEvents="none" opacity={live ? 0.9 : 1}>
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeOpacity={0.8} strokeWidth={px(4)} />
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={col} strokeWidth={px(selected ? 2 : 1.4)} strokeDasharray={live ? `${px(5)} ${px(3)}` : undefined} />
+      {[a, b].map((p, i) => (
+        <g key={i}>
+          <line x1={p.x - n.x * t} y1={p.y - n.y * t} x2={p.x + n.x * t} y2={p.y + n.y * t} stroke={col} strokeWidth={px(1.4)} />
+          <circle cx={p.x} cy={p.y} r={px(selected ? 4 : 2.2)} fill={selected ? '#ffffff' : col} stroke={col} strokeWidth={px(1.4)} />
+        </g>
+      ))}
+      <g transform={`translate(${mid.x} ${mid.y}) rotate(${ang})`}>
+        <rect x={-w / 2} y={-fs * 0.75} width={w} height={fs * 1.5} rx={px(4)} fill="#ffffff" stroke={col} strokeWidth={px(1)} />
+        <text x={0} y={fs * 0.36} fontSize={fs} textAnchor="middle" fill={col} fontWeight={600}>
+          {label}
+        </text>
+      </g>
     </g>
   );
 }

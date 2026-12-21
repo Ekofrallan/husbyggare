@@ -768,3 +768,23 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Begränsningar:** väggar vrids bara i steg om 90°, eftersom rumsberäkningen blir fel för sneda hus. En kopia som
   klistras in ovanpå andra väggar delar rummen där; den behöver dras till en fri plats. Speglingen gäller en våning i
   taget.
+
+## Måttband i 2D och 3D (2026-12-21)
+- **Verktyget Mät (A)** under Rita: klicka på två punkter för att mäta. Måttet ritas som en orange linje med
+  ändstreck och längden i mitten (under 10 m i mm, annars i meter), och ligger kvar tills man tar bort det.
+- **Fästpunkter:** väggarnas färdiga ytor och hörn, smygen i dörr- och fönsteröppningar, och möblernas och trappornas
+  kanter och hörn. Den andra punkten fäster gärna vinkelrätt mot en yta, så att man får kortaste avståndet. Shift =
+  vågrätt eller lodrätt (fäster där linjen möter en kant), Alt = fritt.
+- **Ändra:** klicka på ett mått för att markera det och dra i ändarna. Delete tar bort det. Panelen visar längden och,
+  för sneda mått, den vågräta och lodräta delen. Med verktyget valt listar panelen alla mått på våningen, med en
+  knapp som tar bort alla.
+- **Sparas** i våningen (`floor.measures`), följer med i ångra och sparas med huset.
+- **3D: knappen 📏 Mät** i 3D-vyn. Klicka på två ställen på väggar, golv, möbler eller marken. Längden visas vid
+  linjen, och när punkterna ligger på olika höjd även höjdskillnaden och längden längs golvet. Måtten i 3D sparas inte;
+  de rensas med "Rensa mått" eller när Mät stängs av. Klicken markerar inte väggar medan man mäter, och kameran går
+  att snurra som vanligt.
+- **Kod:** `src/model/measure.ts` (fästpunkter, lägga till, ändra, ta bort), `MeasureSymbol` i
+  `src/editor/PlanEditor.tsx`, `MeasureProps` och `MeasureList` i `src/ui/PropertiesPanel.tsx`,
+  `src/view3d/Measure3D.tsx`.
+- **Provat i Drömhuset:** vardagsrummet mellan väggytorna 9 803 mm, soffan till ytterväggen 1 960 mm, och i 3D över
+  golvet och från trappan.

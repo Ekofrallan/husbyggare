@@ -56,10 +56,17 @@ Valda av användaren. Föreslagen ordning: tomten först, sedan budgeten.
 - [x] **Höjder på tomten:** klart 2026-12-15 (se PLAN.md). Kvar som idé: mark som lutar åt två håll eller ritas med egna höjdpunkter, stödmurar, och slänter runt husets gavlar (idag räknas marken i ett tvärsnitt).
 
 ## Nya funktioner, valda 2026-12-21
-- [ ] **Måttband i 2D och 3D:** klicka på två punkter och se avståndet, till exempel "får soffan plats mellan
-  dörren och fönstret?". Fäster mot hörn, väggytor och möbelkanter. Måttet ligger kvar tills man tar bort det.
+- [x] **Måttband i 2D och 3D:** klart 2026-12-21 (se PLAN.md). Kvar som idé: visa de sparade måtten från ritningen
+  även i 3D, och fästa mot hörn när man mäter i 3D.
 - [ ] **Anteckningar på ritningen:** lappar som fästs på en plats i huset ("fråga om bärande vägg här"). Ni kan
   skriva till varandra, svara och bocka av. Syns i 2D och 3D och sparas med huset på servern.
+
+## Fristående program (beslut 2026-12-21: väntar)
+- [ ] Göra Husbyggare till ett eget program som fungerar utan servern och webbläsaren. Två vägar har diskuterats:
+  **Tauri** (liten .exe som använder Windows inbyggda webbläsardel, nästan all kod återanvänds, ca 2–4 dagar) och
+  **Electron** (hela webbläsaren och servern packas ihop, ca 150–200 MB, ett par dagar). En enklare första
+  variant är att göra appen installerbar (PWA). Electron finns i baktanken till senare. Att skriva om allt som ett
+  "äkta" program (34 000 rader) är inte värt det.
 
 ## Förslag efter granskning mot proffsprogram (2026-12-21)
 Inte beslutade ännu. Jämfört med proffsprogram för arkitekter (ArchiCAD, Revit), program för villor (Chief

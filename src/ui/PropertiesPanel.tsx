@@ -1,4 +1,6 @@
 import { decorateFloor } from '../model/decorate';
+import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
+import type { Measure } from '../model/types';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
 import { FURN_MODELS } from '../model/furnmodels';
@@ -83,6 +85,11 @@ export function PropertiesPanel() {
   let content: React.ReactNode = null;
   if (tool === 'el') content = <ElPanel />;
   else if (tool === 'furniture') content = <FurnitureCatalog />;
+  else if (tool === 'matt' && selection?.kind !== 'measure') content = <MeasureList floor={floor} />;
+  else if (selection?.kind === 'measure') {
+    const m = (floor.measures ?? []).find((x) => x.id === selection.id);
+    content = m ? <MeasureProps m={m} /> : null;
+  }
   else if (selection?.kind === 'wall') {
     const w = floor.walls.find((x) => x.id === selection.id);
     content = w ? <WallProps w={w} /> : null;
@@ -1111,6 +1118,81 @@ function EntranceButton({ o, floor }: { o: Opening; floor: Floor }) {
         🚶 Gör till entré (gå-läget börjar här)
       </button>
     </div>
+  );
+}
+
+/** Ett mått från måttbandet */
+function MeasureProps({ m }: { m: Measure }) {
+  const { apply, setSelection } = useStore.getState();
+  const dx = Math.abs(m.b.x - m.a.x);
+  const dy = Math.abs(m.b.y - m.a.y);
+  const slanted = dx > 5 && dy > 5;
+  return (
+    <section>
+      <h3>Mått</h3>
+      <p className="big">{measureLabel(measureLength(m))}</p>
+      <dl className="facts">
+        <dt>Längd</dt>
+        <dd>{Math.round(measureLength(m)).toLocaleString('sv-SE')} mm</dd>
+        {slanted && (
+          <>
+            <dt>Vågrätt</dt>
+            <dd>{Math.round(dx).toLocaleString('sv-SE')} mm</dd>
+            <dt>Lodrätt</dt>
+            <dd>{Math.round(dy).toLocaleString('sv-SE')} mm</dd>
+          </>
+        )}
+      </dl>
+      <p className="note">Dra i en ände för att flytta den. Den fäster mot väggarnas ytor och hörn och möblernas kanter (Alt = fritt, Shift = vågrätt eller lodrätt).</p>
+      <button
+        className="danger"
+        onClick={() => {
+          apply((f) => deleteMeasure(f, m.id));
+          setSelection(null);
+        }}
+      >
+        Ta bort måttet
+      </button>
+    </section>
+  );
+}
+
+/** Måttbandet: alla mått på våningen */
+function MeasureList({ floor }: { floor: Floor }) {
+  const { apply, setSelection } = useStore.getState();
+  const list = floor.measures ?? [];
+  return (
+    <section>
+      <h3>Måttband</h3>
+      <p className="note">
+        Klicka på två punkter i ritningen för att mäta. Punkterna fäster mot väggarnas färdiga ytor och hörn, kanterna i dörrar och
+        fönster, och möblernas och trappornas kanter. Den andra punkten fäster gärna vinkelrätt mot en yta, så att du får kortaste
+        avståndet. Håll Shift för vågrätt eller lodrätt och Alt för att mäta fritt. I 3D finns knappen Mät.
+      </p>
+      {list.length > 0 ? (
+        <>
+          <ul className="room-list">
+            {list.map((m, i) => (
+              <li key={m.id} onClick={() => setSelection({ kind: 'measure', id: m.id })}>
+                <span>Mått {i + 1}</span>
+                <b>{measureLabel(measureLength(m))}</b>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="danger"
+            onClick={() => {
+              apply(clearMeasures);
+              setSelection(null);
+            }}
+          >
+            Ta bort alla mått på våningen
+          </button>
+        </>
+      ) : (
+        <p>Inga mått på den här våningen än.</p>
+      )}
+    </section>
   );
 }
 

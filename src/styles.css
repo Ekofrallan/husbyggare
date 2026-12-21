@@ -1446,3 +1446,27 @@ button.tool.active {
 
 /* Knappen Åtgärda under en anmärkning i kontrollen av planlösningen */
 .plan-cat button.plan-fix { margin: 2px 0 6px 26px; padding: 2px 8px; font-size: 12px; }
+
+/* Måttbandet: längden stort i panelen */
+.panel p.big {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 4px 0 8px;
+  color: #d35400;
+}
+
+/* Måttband i 3D: längden vid linjen */
+.measure3d-label {
+  background: #fff;
+  color: #d35400;
+  border: 1px solid #d35400;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font: 600 13px system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.measure3d-label small {
+  font-weight: 400;
+  color: #7a4a20;
+}

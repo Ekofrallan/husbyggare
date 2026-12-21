@@ -2,7 +2,8 @@ import { OrbitControls } from '@react-three/drei';
 import { GltfFurniture, ModelBoundary } from './FurnitureModel';
 import { furnModel } from '../model/furnmodels';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Measure3D, type Measure3, type V3 } from './Measure3D';
 import { equipmentOf } from '../construction';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -247,6 +248,10 @@ export default function View3D() {
   const house = useStore((s) => s.house);
   // Gå-läget: gå omkring i huset i ögonhöjd
   const [walk, setWalk] = useState(false);
+  // Måttband i 3D: punkterna man klickat på (sparas inte)
+  const [measuring, setMeasuring] = useState(false);
+  const [m3, setM3] = useState<Measure3[]>([]);
+  const onMeasurePoint = useCallback((p: V3) => setM3((l) => (l.length && !l[l.length - 1].b ? [...l.slice(0, -1), { ...l[l.length - 1], b: p }] : [...l, { a: p }])), []);
   const [savedStart, setSavedStart] = useState(false);
   // Snygg eller snabb bild (sparas i webbläsaren)
   const [quality, setQuality] = useState<Quality>(loadQuality);
@@ -321,6 +326,7 @@ export default function View3D() {
         {night > 0.6 && <Stars night={night} />}
         {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
+        <Measure3D active={measuring} list={m3} onPoint={onMeasurePoint} />
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         <EyeAdapt house={house} night={night} />
@@ -449,6 +455,17 @@ export default function View3D() {
           </button>
         </div>
         {!walk && <button onClick={resetCamera}>⟲ Kamera</button>}
+        <button
+          className={measuring ? 'active' : ''}
+          onClick={() => {
+            setMeasuring(!measuring);
+            setM3([]);
+          }}
+          title="Måttband: klicka på två ställen (väggar, golv, möbler) för att se avståndet"
+        >
+          📏 Mät
+        </button>
+        {measuring && m3.length > 0 && <button onClick={() => setM3([])}>Rensa mått</button>}
         <button
           className={walk ? 'active' : ''}
           onClick={() => {
@@ -586,7 +603,9 @@ export default function View3D() {
         />
       )}
       <div className="view3d-hint" hidden={film.hour !== null}>
-        {walk
+        {measuring
+          ? 'Klicka på två ställen för att mäta mellan dem · dra för att snurra kameran som vanligt · klicka på Mät igen för att sluta'
+          : walk
           ? 'W A S D eller pilarna: gå och vrid · dra i bilden: titta runt · Shift: spring · Esc: sluta gå'
           : 'Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera'}
       </div>

@@ -17,6 +17,7 @@ const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: strin
       { id: 'wall', label: 'Vägg', key: 'W', tip: 'Rita vägg för vägg' },
       { id: 'zon', label: 'Zon', key: 'Z', tip: 'Dela ett stort rum i zoner med en osynlig gräns, t.ex. kök och vardagsrum' },
       { id: 'grund', label: 'Grund', key: 'G', tip: 'Lägg ut en egen grund (carport, förråd, altan)' },
+      { id: 'matt', label: 'Mät', key: 'A', tip: 'Måttband: klicka på två punkter för att mäta avståndet. Fäster mot väggarnas ytor, hörn och möblernas kanter. Shift = vågrätt eller lodrätt. Måtten ligger kvar tills du tar bort dem.' },
       { id: 'uppfart', label: 'Tomt', key: 'U', tip: 'Rita på tomten: uppfart och gångar i grus eller asfalt, gräsmatta och rabatter. Träd och buskar finns under Möbler → Trädgård.' },
     ],
   },

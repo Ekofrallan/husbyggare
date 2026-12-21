@@ -7,6 +7,12 @@ const PATHS: Record<string, React.ReactNode> = {
   select: <path {...P} d="M4 2.5 V13 L6.8 10.4 L8.8 14.5 L10.6 13.6 L8.7 9.6 H12.4 Z" />,
   rect: <rect {...P} x={2.5} y={3.5} width={11} height={9} strokeWidth={2.2} />,
   wall: <path {...P} d="M2.5 11.5 L11.5 2.5 L13.5 4.5 L4.5 13.5 Z" />,
+  matt: (
+    <>
+      <path {...P} d="M1.8 10.5 L10.5 1.8 L14.2 5.5 L5.5 14.2 Z" />
+      <path {...P} d="M4.6 7.7 L6.2 9.3 M6.9 5.4 L8 6.5 M9.2 3.1 L10.8 4.7" strokeWidth={1.1} />
+    </>
+  ),
   zon: (
     <>
       <rect {...P} x={2} y={3} width={12} height={10} />
