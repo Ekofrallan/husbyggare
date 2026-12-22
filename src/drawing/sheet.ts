@@ -1,11 +1,13 @@
 // Sätter ihop ritningar på ritningsblad (A3/A4 liggande) med titelruta, skalstock och norrpil.
 import { formatArea } from '../editor/format';
 import { planRuleLines } from '../model/detaljplan';
+import { openingList } from '../model/openinglist';
 import { detectRooms } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
 import type { House } from '../model/types';
 import { buildElevation, sideLabel, SIDES } from './elevations';
 import { northDeg, rotateCW } from '../model/north';
+import { openingTablePages } from './openingtable';
 import { buildPlanDrawing } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { buildSection, sectionLines, sectionMarkPrims } from './section';
@@ -41,6 +43,8 @@ export interface SheetOptions {
   date: string;
   /** Rita ut möbler på planritningarna */
   furniture: boolean;
+  /** Fönster- och dörrförteckning, med beteckningarna (F1, D1 …) på planritningarna */
+  openings?: boolean;
 }
 
 const M = 10; // marginal
@@ -103,12 +107,13 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
   // --- Planritningar, ett blad per våning (samma skala på alla) ---
   const fits = (d: Drawing, s: number, aw: number, ah: number) =>
     (d.bbox.maxX - d.bbox.minX) / s <= aw && (d.bbox.maxY - d.bbox.minY) / s <= ah;
+  const list = opt.openings ? openingList(house) : null;
   const drawFloors = floors.filter((f) => f.walls.length > 0);
   const cuts = sectionLines(house);
   // Planritningar med snittlinjerna för sektionerna utritade
   const plansAt = (s: number) =>
     drawFloors.map((f) => {
-      const d = buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture });
+      const d = buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture, marks: list?.marks });
       const prims = [...d.prims, ...cuts.flatMap((c) => sectionMarkPrims(house, c, s))];
       return { prims, bbox: bboxOf(prims, s) };
     });
@@ -198,10 +203,27 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
     sheets.push({ w, h, paper: opt.paper, title: 'Sektioner', views: secViews, overlay: secOverlay });
   }
 
+  // --- Fönster- och dörrförteckning ---
+  if (list?.rows.length) {
+    const pages = openingTablePages(list.rows, area);
+    pages.forEach((prims, i) => {
+      const extra = ['Beteckningarna syns på planritningarna'];
+      if (pages.length > 1) extra.push(`Blad ${i + 1} av ${pages.length}`);
+      sheets.push({
+        w,
+        h,
+        paper: opt.paper,
+        title: pages.length > 1 ? `Fönster och dörrar ${i + 1}` : 'Fönster och dörrar',
+        views: [],
+        overlay: [...titleBlock(w, h, house.name, 'Fönster- och dörrförteckning', null, opt, extra), ...prims],
+      });
+    });
+  }
+
   return sheets;
 }
 
-function titleBlock(w: number, h: number, houseName: string, title: string, scale: number, opt: SheetOptions, extra: string[]): Prim[] {
+function titleBlock(w: number, h: number, houseName: string, title: string, scale: number | null, opt: SheetOptions, extra: string[]): Prim[] {
   const x0 = M;
   const x1 = w - M;
   const y0 = h - M - TB;
@@ -236,7 +258,7 @@ function titleBlock(w: number, h: number, houseName: string, title: string, scal
 
   out.push(small(c1 + 3, y0 + 5, 'RITNING'));
   out.push(txt(c1 + 3, y0 + 13, title, 4.5, true));
-  out.push(txt(c1 + 3, y0 + 21, `Skala 1:${scale} (${opt.paper})`, 3));
+  out.push(txt(c1 + 3, y0 + 21, scale === null ? `Tabell (${opt.paper})` : `Skala 1:${scale} (${opt.paper})`, 3));
 
   out.push(small(c2 + 3, y0 + 5, 'DATUM'));
   out.push(txt(c2 + 3, y0 + 12, opt.date, 3.2));

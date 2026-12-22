@@ -841,3 +841,15 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Utskrift:** texter med pilar och måttbandets kvarliggande mått (måttlinje med snedstreck och längden i mm, vriden
   längs linjen) kommer med på planritningarna i PDF och DXF.
 - Spegelvänd hela huset tar med texterna och pilarna.
+
+## Fönster- och dörrförteckning (2026-12-22)
+- **Ritningar… → Fönster och dörrar:** ett blad med alla fönster (F1 …), dörrar (D1 …) och garageportar (P1 …):
+  beteckning, antal, typ, bredd, höjd, bröstning, utförande och i vilka rum de sitter, med summa per grupp och fönsteryta.
+  Lång lista delas på flera blad. Kryssrutan "Fönster- och dörrförteckning" stänger av bladet och beteckningarna.
+- Likadana får samma beteckning. Räknas fram i `src/model/openinglist.ts` och sparas inte, så numren kan ändras när
+  huset ändras. Tabellen ritas i `src/drawing/openingtable.ts`. Öppningar utan dörr är inte med.
+- **Hängning:** högerhängd = gångjärnen till höger när man står på sidan dörren öppnas mot. Höger- och vänsterhängda
+  får olika beteckning. Ytterdörrar har också inåt eller utåt.
+- **Planritningen (PDF och DXF):** beteckningen i en liten ruta vid varje öppning – utanför ytterväggen innanför
+  måttkedjan, och för innerdörrar på sidan dörren inte slår upp mot.
+- Måtten är de ritade och räknas som karmens yttermått. Fönstrens öppningssätt och glas finns inte i modellen.

@@ -48,8 +48,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(0);
   const [furniture, setFurniture] = useState(true);
+  const [openings, setOpenings] = useState(true);
 
-  const sheets = useMemo(() => buildSheets(house, { paper, scale, date: today(), furniture }), [house, paper, scale, furniture]);
+  const sheets = useMemo(() => buildSheets(house, { paper, scale, date: today(), furniture, openings }), [house, paper, scale, furniture, openings]);
+  // Antalet blad kan minska när ett val ändras
+  const cur = Math.min(page, sheets.length - 1);
   const svgs = useMemo(() => sheets.map(sheetToSvg), [sheets]);
   const fileName = `${house.name.replace(/[\\/:*?"<>|]/g, '') || 'hus'} – ritningar`;
   const empty = house.floors[0].walls.length === 0;
@@ -83,9 +86,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={furniture} onChange={(e) => setFurniture(e.target.checked)} />
             Visa möbler
           </label>
+          <label className="check" style={{ marginBottom: 8 }} title="Ett blad med alla fönster, dörrar och portar, och beteckningarna (F1, D1 …) på planritningarna">
+            <input type="checkbox" checked={openings} onChange={(e) => setOpenings(e.target.checked)} />
+            Fönster- och dörrförteckning
+          </label>
           <div className="seg page-tabs">
             {sheets.map((s, i) => (
-              <button key={i} className={page === i ? 'active' : ''} onClick={() => setPage(i)}>
+              <button key={i} className={cur === i ? 'active' : ''} onClick={() => setPage(i)}>
                 {i + 1}. {s.title}
               </button>
             ))}
@@ -107,17 +114,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           >
             {busy ? 'Skapar PDF …' : 'Ladda ner PDF'}
           </button>
-          <button disabled={empty} onClick={() => downloadDxf(house, fileName, furniture)} title="Planritningen i skala 1:1 för CAD-program">
+          <button disabled={empty} onClick={() => downloadDxf(house, fileName, furniture, openings)} title="Planritningen i skala 1:1 för CAD-program">
             Ladda ner DXF
           </button>
         </div>
 
-        {sheets[page]?.title !== 'Fasader' && sheets[page]?.title !== 'Situationsplan' && <SectionPlacement />}
+        {sheets[cur]?.title !== 'Fasader' && sheets[cur]?.title !== 'Situationsplan' && !!sheets[cur]?.views.length && <SectionPlacement />}
 
-        <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[Math.min(page, svgs.length - 1)] }} />
+        <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[cur] }} />
 
         <p className="note">
-          PDF:en innehåller situationsplan (när tomtgränsen är ritad), planritningar, fasader och sektioner i skala – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
+          PDF:en innehåller situationsplan (när tomtgränsen är ritad), planritningar, fasader och sektioner i skala, och fönster- och dörrförteckningen – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
           papperet. DXF-filen innehåller planritningen i skala 1:1 (millimeter) och kan öppnas i arkitektens CAD-program.
           {house.north === undefined && ' Planens uppåt antas vara norr – ställ in var norr är under Hus.'}
         </p>

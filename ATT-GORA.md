@@ -90,8 +90,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 ### Papper till leverantörer och kommunen
 - [ ] **Areor enligt svensk standard (SS 21054):** BOA, BIA, BTA och OPA per våning och totalt, i en tabell på
   ritningen. Kommunen och banken frågar efter dem.
-- [ ] **Fönster- och dörrförteckning:** en lista med beteckning (F1, D1 …), mått, typ, öppningsriktning och antal, och
-  beteckningarna på planritningen. Används för att begära offert.
+- [x] **Fönster- och dörrförteckning:** klart 2026-12-22 (se PLAN.md). Idéer: välja hur fönstren öppnas (fast, sidohängt,
+  vridfönster) och glastyp per fönster, en liten bild av varje fönster i listan, och listan som Excel-fil.
 - [ ] **Rumsbeskrivning:** golv, väggar, tak, el och utrustning per rum i en tabell, för offerter och hantverkare.
 - [ ] **Läslänk:** en länk som någon kan öppna i mobilen och gå runt i huset utan att kunna ändra.
 

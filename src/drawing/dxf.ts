@@ -1,6 +1,7 @@
 // DXF-export (AutoCAD R12, ASCII) av planritningen i skala 1:1, enhet millimeter.
 // Kan öppnas i de flesta CAD-program som arkitekter använder.
 import { cross } from '../model/geometry';
+import { openingList } from '../model/openinglist';
 import { detectRooms } from '../model/rooms';
 import type { House, Point } from '../model/types';
 import { buildPlanDrawing } from './plan';
@@ -22,7 +23,8 @@ const LAYERS: Record<Layer, number> = {
 /** Text-skala: texthöjder motsvarar utskrift i 1:100 */
 const TEXT_SCALE = 100;
 
-export function buildDxf(house: House, furniture = true): string {
+export function buildDxf(house: House, furniture = true, openings = false): string {
+  const marks = openings ? openingList(house).marks : undefined;
   const out: string[] = [];
   const g = (code: number, value: string | number) => out.push(String(code), typeof value === 'number' ? fmt(value) : value);
   // DXF har y uppåt – vänd planens y. Varje våning läggs bredvid den förra.
@@ -60,7 +62,7 @@ export function buildDxf(house: House, furniture = true): string {
   let cursor = 0;
   for (const floor of sortedFloors(house)) {
     if (!floor.walls.length) continue;
-    const d = buildPlanDrawing(floor, detectRooms(floor), TEXT_SCALE, house, { furniture });
+    const d = buildPlanDrawing(floor, detectRooms(floor), TEXT_SCALE, house, { furniture, marks });
     offX = cursor - d.bbox.minX;
     for (const p of d.prims) writePrim(p);
     writePrim({ t: 'text', p: { x: d.bbox.minX, y: d.bbox.minY - 600 }, text: floor.name.toUpperCase(), size: 5, layer: 'TEXT' });
@@ -135,8 +137,8 @@ export function buildDxf(house: House, furniture = true): string {
 
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(3));
 
-export function downloadDxf(house: House, fileName: string, furniture = true) {
-  const text = buildDxf(house, furniture);
+export function downloadDxf(house: House, fileName: string, furniture = true, openings = false) {
+  const text = buildDxf(house, furniture, openings);
   // R12 läser text som Windows-1252: å, ä, ö, ² m.fl. har samma kod som i Latin-1
   const bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) {

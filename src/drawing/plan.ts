@@ -19,7 +19,7 @@ import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape, pavingSorted } from '
 import { furnDef } from '../model/furniture';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
-export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean } = {}): Drawing {
+export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean; marks?: Map<string, string> } = {}): Drawing {
   // Automatiska öppningar där en trappa kommer upp genom en vägg
   const floor = house ? withStairOpenings(house, floor0) : floor0;
   const prims: Prim[] = [];
@@ -105,6 +105,13 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
 
   prims.push(...roomDimPrims(rooms, P));
   prims.push(...dimensionPrims(floor, rooms, polys, P));
+  // Beteckningar (F1, D1 …) vid fönster och dörrar, som i förteckningen
+  if (opts.marks)
+    for (const o of floor0.openings) {
+      const mark = opts.marks.get(o.id);
+      const w = floor.walls.find((x) => x.id === o.wallId);
+      if (mark && w) prims.push(...markPrims(mark, o, shiftedWall(floor, w), rooms, P));
+    }
   // Egna mått (måttbandet) och egna texter med pilar
   for (const m of floor0.measures ?? []) prims.push(...measurePrims(m.a, m.b, P));
   for (const t of floor0.texts ?? []) prims.push(...textPrims(t, scale));
@@ -112,6 +119,22 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
 }
 
 const layerOf = (w: Wall) => (isOuterKind(w.kind) ? 'VAGG_YTTER' : 'VAGG_INNER');
+
+/** Beteckningen i en liten ruta: utanför ytterväggen (innanför måttkedjan), annars på sidan dörren inte slår upp mot */
+function markPrims(mark: string, o: Opening, w: Wall, rooms: Room[], P: (n: number) => number): Prim[] {
+  const u = wallDir(w);
+  const n = isOuterKind(w.kind) ? (outwardNormal(w, rooms) ?? leftNormal(u)) : mul(leftNormal(u), -o.swing);
+  const hw = P(0.7 + mark.length * 0.6);
+  const hh = P(1.4);
+  // Avståndet från väggen till rutans mitt beror på åt vilket håll väggen går
+  const d = w.thickness / 2 + P(0.9) + Math.abs(n.x) * hw + Math.abs(n.y) * hh;
+  const c = add(add(w.a, mul(u, o.offset)), mul(n, d));
+  const box = [{ x: c.x - hw, y: c.y - hh }, { x: c.x + hw, y: c.y - hh }, { x: c.x + hw, y: c.y + hh }, { x: c.x - hw, y: c.y + hh }];
+  return [
+    { t: 'poly', pts: box, closed: true, fill: '#fff', stroke: '#000', width: LW.hair, layer: 'TEXT' },
+    { t: 'text', p: { x: c.x, y: c.y + P(0.72) }, text: mark, size: 2, anchor: 'middle', bold: true, layer: 'TEXT' },
+  ];
+}
 
 function openingPrims(o: Opening, w: Wall, P: (n: number) => number): Prim[] {
   const out: Prim[] = [];
