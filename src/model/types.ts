@@ -158,6 +158,9 @@ export interface RoomTag {
   wallMat?: string;
   /** Räkna rummet som boarea eller biarea. Saknas = automatiskt efter typen */
   areaAs?: 'boa' | 'bia';
+  /** Rumsbeskrivningen: innertaket och övrigt, med egna ord */
+  ceilingText?: string;
+  descText?: string;
 }
 
 export type RoofType = 'sadel' | 'valm' | 'pulpet' | 'platt';

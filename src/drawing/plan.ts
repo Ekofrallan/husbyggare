@@ -19,7 +19,7 @@ import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape, pavingSorted } from '
 import { furnDef } from '../model/furniture';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 
-export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean; marks?: Map<string, string> } = {}): Drawing {
+export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, house?: House, opts: { furniture?: boolean; marks?: Map<string, string>; roomNos?: Map<string, string> } = {}): Drawing {
   // Automatiska öppningar där en trappa kommer upp genom en vägg
   const floor = house ? withStairOpenings(house, floor0) : floor0;
   const prims: Prim[] = [];
@@ -99,7 +99,7 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
 
   // Rumstexter
   for (const r of rooms) {
-    prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y - P(0.6) }, text: r.name, size: 3, anchor: 'middle', bold: true, layer: 'TEXT' });
+    prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y - P(0.6) }, text: opts.roomNos?.has(r.key) ? `${opts.roomNos.get(r.key)} ${r.name}` : r.name, size: 3, anchor: 'middle', bold: true, layer: 'TEXT' });
     prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y + P(3.4) }, text: formatArea(r.area), size: 2.5, anchor: 'middle', layer: 'TEXT' });
   }
 

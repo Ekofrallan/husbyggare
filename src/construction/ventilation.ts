@@ -76,6 +76,56 @@ function lRoute(p: Point, q: Point, xFirst = true): Point[] {
 }
 const ductSize = (ls: number) => (ls <= 12 ? 100 : ls <= 25 ? 125 : ls <= 45 ? 160 : 200);
 
+interface FlowRoom {
+  r: Room;
+  fi: number;
+  q: number;
+  at?: Point;
+  label?: string;
+}
+
+/** Luftflödet (l/s) i varje rum: frånluft i våta rum och kök, tilluft i torra. rooms = de ventilerade rummen per våning */
+function flowsOf(floors: Floor[], rooms: Room[][]) {
+  const atemp = rooms.flat().reduce((s, r) => s + r.area, 0);
+  const exhaustRooms: FlowRoom[] = floors.flatMap((_, fi) =>
+    rooms[fi].filter((r) => EXHAUST[r.type]).map((r) => ({ r, fi, q: EXHAUST[r.type]! })),
+  );
+  // Öppen planlösning: ett rum med spis eller diskbänk som inte är typat som kök får ändå frånluft vid köket
+  floors.forEach((f, fi) => {
+    for (const r of rooms[fi]) {
+      if (r.type === 'kok') continue;
+      const k = (f.furniture ?? []).find((fu) => (fu.type === 'spis' || fu.type === 'diskbank') && pointInPolygon(fu.center, r.outline));
+      if (k) exhaustRooms.push({ r, fi, q: 10, at: toPlan(k, { x: 0, y: k.d / 2 + 400 }), label: `Kök i ${r.name.toLowerCase()}` });
+    }
+  });
+  const supplyRooms: FlowRoom[] = floors.flatMap((_, fi) => rooms[fi].filter((r) => DRY.includes(r.type)).map((r) => ({ r, fi, q: 0 })));
+  // Saknas våtrum: ta frånluften från det största rummet
+  if (!exhaustRooms.length) {
+    const big = floors.flatMap((_, fi) => rooms[fi].map((r) => ({ r, fi }))).sort((a, b) => b.r.area - a.r.area)[0];
+    if (big) exhaustRooms.push({ ...big, q: 10 });
+  }
+  const minTotal = 0.35 * atemp;
+  const exSum = exhaustRooms.reduce((s, x) => s + x.q, 0);
+  const total = Math.max(minTotal, exSum);
+  for (const x of exhaustRooms) x.q *= total / exSum;
+  const dryArea = supplyRooms.reduce((s, x) => s + x.r.area, 0);
+  for (const x of supplyRooms) x.q = Math.max(x.r.type === 'sovrum' ? 8 : 5, (total * x.r.area) / Math.max(1, dryArea));
+  return { atemp, exhaustRooms, supplyRooms, minTotal, total };
+}
+
+const ventilated = (rs: Room[]) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum' && r.type !== 'luftrum' && r.type !== 'carport');
+
+/** Från- och tilluft per rum (för rumsbeskrivningen) */
+export function roomFlows(house: House) {
+  const floors = sortedFloors(house).filter((f) => f.walls.some((w) => w.kind === 'yttervagg'));
+  const rooms = floors.map((f) => ventilated(detectRooms(f)));
+  const ftx = energySettings(house).vent === 'ftx';
+  if (!rooms.some((rs) => rs.length)) return { exhaust: [], supply: [], ftx };
+  const { exhaustRooms, supplyRooms } = flowsOf(floors, rooms);
+  const out = (list: FlowRoom[]) => list.map((x) => ({ r: x.r, floorId: floors[x.fi].id, q: x.q }));
+  return { exhaust: out(exhaustRooms), supply: out(supplyRooms), ftx };
+}
+
 export function buildVentilation(house: House): LayerResult {
   const res: LayerResult = { id: 'vent', title: 'Ventilation och energi', summary: 'Rita rum så räknas ventilationen fram', parts: [], qty: [], notes: [], steps: [] };
   const floors = sortedFloors(house).filter((f) => f.walls.some((w) => w.kind === 'yttervagg'));
@@ -90,36 +140,13 @@ export function buildVentilation(house: House): LayerResult {
   // Uterum är ouppvärmda: ingen värme, ingen ventilation och de räknas inte i Atemp
   const allRooms = floors.map((f) => detectRooms(f));
   // Luftrum har inget golv – de räknas varken i Atemp eller får värme/don (luften ventileras via rummet under)
-  const rooms = allRooms.map((rs) => rs.filter((r) => r.type !== 'ute' && r.type !== 'uterum' && r.type !== 'luftrum' && r.type !== 'carport'));
+  const rooms = allRooms.map(ventilated);
   const carports = allRooms.flatMap((rs, fi) => rs.filter((r) => r.type === 'carport').map((r) => ({ r, fi })));
   const uterum = allRooms.flatMap((rs, fi) => rs.filter((r) => r.type === 'uterum').map((r) => ({ r, fi })));
   const L0 = floors[0];
 
   // ---------- Luftflöden ----------
-  const atemp = rooms.flat().reduce((s, r) => s + r.area, 0);
-  const exhaustRooms: { r: Room; fi: number; q: number; at?: Point; label?: string }[] = floors.flatMap((_, fi) =>
-    rooms[fi].filter((r) => EXHAUST[r.type]).map((r) => ({ r, fi, q: EXHAUST[r.type]! })),
-  );
-  // Öppen planlösning: ett rum med spis eller diskbänk som inte är typat som kök får ändå frånluft vid köket
-  floors.forEach((f, fi) => {
-    for (const r of rooms[fi]) {
-      if (r.type === 'kok') continue;
-      const k = (f.furniture ?? []).find((fu) => (fu.type === 'spis' || fu.type === 'diskbank') && pointInPolygon(fu.center, r.outline));
-      if (k) exhaustRooms.push({ r, fi, q: 10, at: toPlan(k, { x: 0, y: k.d / 2 + 400 }), label: `Kök i ${r.name.toLowerCase()}` });
-    }
-  });
-  const supplyRooms = floors.flatMap((_, fi) => rooms[fi].filter((r) => DRY.includes(r.type)).map((r) => ({ r, fi, q: 0 })));
-  // Saknas våtrum: ta frånluften från det största rummet
-  if (!exhaustRooms.length) {
-    const big = floors.flatMap((_, fi) => rooms[fi].map((r) => ({ r, fi }))).sort((a, b) => b.r.area - a.r.area)[0];
-    if (big) exhaustRooms.push({ ...big, q: 10 });
-  }
-  const minTotal = 0.35 * atemp;
-  const exSum = exhaustRooms.reduce((s, x) => s + x.q, 0);
-  const total = Math.max(minTotal, exSum);
-  for (const x of exhaustRooms) x.q *= total / exSum;
-  const dryArea = supplyRooms.reduce((s, x) => s + x.r.area, 0);
-  for (const x of supplyRooms) x.q = Math.max(x.r.type === 'sovrum' ? 8 : 5, (total * x.r.area) / Math.max(1, dryArea));
+  const { atemp, exhaustRooms, supplyRooms, minTotal, total } = flowsOf(floors, rooms);
 
   // ---------- Aggregat ----------
   const vaParts = buildPlumbing(house).parts;

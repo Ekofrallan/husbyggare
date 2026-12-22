@@ -8,6 +8,8 @@ import type { House } from '../model/types';
 import { buildElevation, sideLabel, SIDES } from './elevations';
 import { northDeg, rotateCW } from '../model/north';
 import { areaTablePrims, m2 } from './areatable';
+import { roomDescriptions, roomMarks } from '../model/roomdesc';
+import { roomTablePages } from './roomtable';
 import { openingTablePages } from './openingtable';
 import { buildPlanDrawing } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
@@ -48,6 +50,8 @@ export interface SheetOptions {
   openings?: boolean;
   /** Blad med areorna (BOA, BIA, BTA, OPA, BYA) */
   areas?: boolean;
+  /** Rumsbeskrivning, och rumsnumren på planritningarna */
+  roomDesc?: boolean;
 }
 
 const M = 10; // marginal
@@ -111,12 +115,14 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
   const fits = (d: Drawing, s: number, aw: number, ah: number) =>
     (d.bbox.maxX - d.bbox.minX) / s <= aw && (d.bbox.maxY - d.bbox.minY) / s <= ah;
   const list = opt.openings ? openingList(house) : null;
+  const descs = opt.roomDesc ? roomDescriptions(house) : [];
+  const nosOf = (floorId: string) => new Map(descs.filter((r) => r.floorId === floorId).map((r) => [r.key, r.no]));
   const drawFloors = floors.filter((f) => f.walls.length > 0);
   const cuts = sectionLines(house);
   // Planritningar med snittlinjerna för sektionerna utritade
   const plansAt = (s: number) =>
     drawFloors.map((f) => {
-      const d = buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture, marks: list?.marks });
+      const d = buildPlanDrawing(f, roomsBy.get(f.id)!, s, house, { furniture: opt.furniture, marks: list?.marks, roomNos: nosOf(f.id) });
       const prims = [...d.prims, ...cuts.flatMap((c) => sectionMarkPrims(house, c, s))];
       return { prims, bbox: bboxOf(prims, s) };
     });
@@ -216,6 +222,22 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
       views: [],
       overlay: [...titleBlock(w, h, house.name, 'Areor', null, opt, []), ...areaTablePrims(areas, area)],
     });
+
+  // --- Rumsbeskrivning ---
+  if (descs.length) {
+    const marks = new Map(list ? floors.map((f) => [f.id, roomMarks(f, list.marks)]) : []);
+    const pages = roomTablePages(descs.map((r) => ({ ...r, marks: marks.get(r.floorId)?.get(r.key) ?? [] })), area);
+    pages.forEach((prims, i) =>
+      sheets.push({
+        w,
+        h,
+        paper: opt.paper,
+        title: pages.length > 1 ? `Rumsbeskrivning ${i + 1}` : 'Rumsbeskrivning',
+        views: [],
+        overlay: [...titleBlock(w, h, house.name, 'Rumsbeskrivning', null, opt, pages.length > 1 ? [`Blad ${i + 1} av ${pages.length}`] : []), ...prims],
+      }),
+    );
+  }
 
   // --- Fönster- och dörrförteckning ---
   if (list?.rows.length) {

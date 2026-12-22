@@ -9,6 +9,7 @@ import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/mu
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
 import { mirrorHouse } from '../model/mirrorHouse';
 import { autoAreaKind, houseAreas } from '../model/areas';
+import { roomDescriptions } from '../model/roomdesc';
 import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
@@ -1903,6 +1904,74 @@ function ZoneProps({ z, rooms }: { z: ZoneLine; rooms: Room[] }) {
   );
 }
 
+/** Fritext om ett rum. Sparas när man lämnar rutan, också när man klickar direkt i ritningen så att panelen byts. */
+function RoomTextArea({ label, value, placeholder, rows, onSave }: { label: string; value: string; placeholder: string; rows: number; onSave: (t: string) => void }) {
+  const [text, setText] = useState(value);
+  const last = useRef({ text, value, onSave });
+  last.current = { text, value, onSave };
+  useEffect(() => setText(value), [value]);
+  const commit = () => {
+    const c = last.current;
+    const t = c.text.trim();
+    if (t === c.value) return;
+    c.value = t; // sparas bara en gång
+    c.onSave(t);
+  };
+  useEffect(() => commit, []);
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <textarea className="note-input" rows={rows} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} />
+    </label>
+  );
+}
+
+/** Rumsbeskrivningen: egna ord om taket och övrigt, och vad appen redan vet om rummet */
+function RoomDescSection({ r }: { r: Room }) {
+  const house = useStore((s) => s.house);
+  const floorId = useStore((s) => s.floorId);
+  const d = useMemo(() => roomDescriptions(house).find((x) => x.floorId === floorId && x.key === r.key), [house, floorId, r.key]);
+  if (!d) return null;
+  // Rummet kan ha fått en etikett sedan rutan ritades (två fält efter varandra), så den aktuella läses vid sparandet
+  const save = (patch: { ceilingText?: string; descText?: string }) =>
+    useStore.getState().applyHouse((h) => ({
+      ...h,
+      floors: h.floors.map((f) => {
+        if (f.id !== floorId) return f;
+        const tag = roomAt(detectRooms(f), r.label)?.tag;
+        return upsertRoomTag(f, { ...(tag ?? { id: newId('r'), at: r.label, name: r.name, type: r.type }), ...patch });
+      }),
+    }));
+  const field = (key: 'ceilingText' | 'descText', label: string, placeholder: string, rows: number) => (
+    <RoomTextArea key={`${floorId}:${Math.round(r.label.x)},${Math.round(r.label.y)}:${key}`} label={label} value={r.tag?.[key] ?? ''} placeholder={placeholder} rows={rows} onSave={(t) => save({ [key]: t || undefined })} />
+  );
+  const line = (label: string, list: string[]) => (
+    <li>
+      {label}: {list.length ? list.join(', ') : '–'}
+    </li>
+  );
+  return (
+    <>
+      <h3>Rumsbeskrivning</h3>
+      {field('ceilingText', 'Tak', 'T.ex. Målat vitt, eller vit träpanel', 1)}
+      {field('descText', 'Övrigt', 'T.ex. Vita golvlister, dimmer vid sängen', 3)}
+      <details>
+        <summary>Det här kommer med av sig självt</summary>
+        <ul className="area-bia">
+          {line('Rumsnummer', [d.no])}
+          {line('Takhöjd', [d.height])}
+          {line('Golv', [d.golv])}
+          {line('Väggar', [d.vagg])}
+          {line('El', d.el)}
+          {line('Värme och luft', d.klimat)}
+          {line('Inredning och utrustning', d.inredning)}
+        </ul>
+      </details>
+      <p className="note">Rumsbeskrivningen för hela huset finns under Ritningar… och kommer med i PDF:en.</p>
+    </>
+  );
+}
+
 /** Boarea eller biarea för rummet: automatiskt efter typen, eller eget val */
 function AreaKindField({ r }: { r: Room }) {
   const house = useStore((s) => s.house);
@@ -2101,6 +2170,7 @@ function RoomProps({ r }: { r: Room }) {
         <dd>{formatM(r.perimeter)}</dd>
       </dl>
       <p className="note">Rummet hittas automatiskt utifrån väggarna. Arean mäts på väggarnas insida.</p>
+      <RoomDescSection r={r} />
     </section>
   );
 }

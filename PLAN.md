@@ -868,3 +868,14 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   eller räcke mot ute. **Luftrum** räknas inte, men trappan i det gör det.
 - **Förenklat:** ytan under en utskjutande övervåning blir OPA bara om den är ritad som rum med öppna sidor. BYA tar inte
   med takutsprång. Kravet på 60 cm bredd med full höjd och schakt tjockare än 30 cm hanteras inte särskilt.
+
+## Rumsbeskrivning (2026-12-22)
+- **Ritningar… → Rumsbeskrivning:** en tabell med ett rum per rad: nummer, namn, area, takhöjd, golv, väggar, tak, el, värme
+  och luft, fast inredning och teknik, beteckningarna på fönster och dörrar, och övrigt. Delas på flera blad om den är lång.
+  Kryssrutan "Rumsbeskrivning" stänger av bladen och rumsnumren.
+- **Rumsnummer:** 101 … på entréplanet, 201 … på plan 2, 001 … i källaren. Står på planritningarna i PDF:en (inte i DXF).
+  De räknas uppifrån och ner i ritningen och kan ändras när huset ändras.
+- Räknas fram i `src/model/roomdesc.ts` ur rummens material, elpunkterna, `roomFlows` (från- och tilluft, utbruten ur
+  `ventilation.ts`), tekniken och möblerna. Tabellen ritas i `src/drawing/roomtable.ts`.
+- **I rummets panel:** egna texter för Tak och Övrigt (`tag.ceilingText`, `tag.descText`), och en lista med det som kommer med
+  av sig självt. "(förslag)" = appens standard, "Ej valt" = inget är bestämt.

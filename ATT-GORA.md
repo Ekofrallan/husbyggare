@@ -92,7 +92,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   övervåning som öppenarea, och takutsprång i byggnadsarean.
 - [x] **Fönster- och dörrförteckning:** klart 2026-12-22 (se PLAN.md). Idéer: välja hur fönstren öppnas (fast, sidohängt,
   vridfönster) och glastyp per fönster, en liten bild av varje fönster i listan, och listan som Excel-fil.
-- [ ] **Rumsbeskrivning:** golv, väggar, tak, el och utrustning per rum i en tabell, för offerter och hantverkare.
+- [x] **Rumsbeskrivning:** klart 2026-12-22 (se PLAN.md). Idéer: golvlister, dörrfoder och takmaterial som egna val, listan
+  som Excel-fil, och rumsnumren också i DXF.
 - [ ] **Läslänk:** en länk som någon kan öppna i mobilen och gå runt i huset utan att kunna ändra.
 
 ### Mer hus

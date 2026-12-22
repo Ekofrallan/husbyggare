@@ -50,8 +50,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [furniture, setFurniture] = useState(true);
   const [openings, setOpenings] = useState(true);
   const [areas, setAreas] = useState(true);
+  const [roomDesc, setRoomDesc] = useState(true);
 
-  const sheets = useMemo(() => buildSheets(house, { paper, scale, date: today(), furniture, openings, areas }), [house, paper, scale, furniture, openings, areas]);
+  const sheets = useMemo(() => buildSheets(house, { paper, scale, date: today(), furniture, openings, areas, roomDesc }), [house, paper, scale, furniture, openings, areas, roomDesc]);
   // Antalet blad kan minska när ett val ändras
   const cur = Math.min(page, sheets.length - 1);
   const svgs = useMemo(() => sheets.map(sheetToSvg), [sheets]);
@@ -95,6 +96,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={areas} onChange={(e) => setAreas(e.target.checked)} />
             Areor
           </label>
+          <label className="check" style={{ marginBottom: 8 }} title="En tabell med golv, väggar, tak, el, värme och inredning för varje rum, och rumsnummer på planritningarna">
+            <input type="checkbox" checked={roomDesc} onChange={(e) => setRoomDesc(e.target.checked)} />
+            Rumsbeskrivning
+          </label>
           <div className="seg page-tabs">
             {sheets.map((s, i) => (
               <button key={i} className={cur === i ? 'active' : ''} onClick={() => setPage(i)}>
@@ -129,7 +134,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <div className="sheet-preview" dangerouslySetInnerHTML={{ __html: svgs[cur] }} />
 
         <p className="note">
-          PDF:en innehåller situationsplan (när tomtgränsen är ritad), planritningar, fasader och sektioner i skala, areorna och fönster- och dörrförteckningen – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
+          PDF:en innehåller situationsplan (när tomtgränsen är ritad), planritningar, fasader och sektioner i skala, areorna, rumsbeskrivningen och fönster- och dörrförteckningen – skriv ut i 100 % (ingen anpassning) för att kunna mäta på
           papperet. DXF-filen innehåller planritningen i skala 1:1 (millimeter) och kan öppnas i arkitektens CAD-program.
           {house.north === undefined && ' Planens uppåt antas vara norr – ställ in var norr är under Hus.'}
         </p>
