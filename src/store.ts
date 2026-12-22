@@ -144,7 +144,6 @@ interface State {
   undo: () => void;
   redo: () => void;
   load: (h: House) => void;
-  newHouse: () => void;
 }
 
 const STORAGE_KEY = 'husbyggare.house.v1';
@@ -391,7 +390,6 @@ export const useStore = create<State>((set, get) => ({
   },
   load: (h) =>
     set((s) => ({ house: h, floorId: validFloor(h, ''), past: [...s.past, s.house], future: [], selection: null })),
-  newHouse: () => get().load(emptyHouse()),
 }));
 
 function validFloor(h: House, id: string) {

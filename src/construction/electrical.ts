@@ -12,7 +12,7 @@ import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { JOIST } from '../model/defaults';
 import { furnCorners, toPlan } from '../model/furniture';
 import { wallDir, wallLength } from '../model/ops';
-import { buildingFootprint, detectRooms, type Room } from '../model/rooms';
+import { buildingFootprint, detectRooms, roomAt, type Room } from '../model/rooms';
 import type { ElDevice, ElKind, Floor, House, Point, RoomType, Wall } from '../model/types';
 import { isConcrete } from '../model/types';
 import { buildPlumbing } from './plumbing';
@@ -456,10 +456,15 @@ function buildElectrical0(house: House): LayerResult {
 
   // Varning: uttag nära dusch/badkar
   const warns: string[] = [];
+  /** Ett uttag på andra sidan väggen räknas inte */
+  const sameRoom = (fi: number, a: Point, b: Point) => {
+    const ra = roomAt(rooms[fi], a), rb = roomAt(rooms[fi], b);
+    return !ra || !rb || ra === rb;
+  };
   floors.forEach((f, fi) => {
     const wet = (f.furniture ?? []).filter((x) => x.type === 'dusch' || x.type === 'badkar');
     for (const p of points)
-      if (p.fi === fi && p.kind === 'uttag' && wet.some((x) => distToPoly(p.at, furnCorners(x)) < 600))
+      if (p.fi === fi && p.kind === 'uttag' && wet.some((x) => distToPoly(p.at, furnCorners(x)) < 600 && sameRoom(fi, p.at, x.center)))
         warns.push(`${p.name} sitter närmare än 0,6 m från dusch/badkar – flytta uttaget (zon 2 i badrum).`);
   });
   // Rum utan strömbrytare

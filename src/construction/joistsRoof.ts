@@ -394,7 +394,8 @@ function scoreLayout(floor: Floor, regions: JoistRegion[], clip: { solid: Point[
         .filter((w) => {
           const lo = Math.min(reg.alongX ? w.a.x : w.a.y, reg.alongX ? w.b.x : w.b.y);
           const hi = Math.max(reg.alongX ? w.a.x : w.a.y, reg.alongX ? w.b.x : w.b.y);
-          return r >= lo && r <= hi;
+          // Den yttersta bjälken ligger ovanpå ytterväggen, strax utanför den bärande väggens ände
+          return r >= lo - 200 && r <= hi + 200;
         })
         .map((w) => (reg.alongX ? (w.a.y + w.b.y) / 2 : (w.a.x + w.b.x) / 2))
         .filter((c) => c > a0 && c < a1);

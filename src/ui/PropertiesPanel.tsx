@@ -2390,7 +2390,7 @@ function DecorSection({ floor }: { floor: Floor }) {
           onClick={() => {
             let added = 0;
             apply((fl) => {
-              const r = decorateFloor(fl);
+              const r = decorateFloor(fl, useStore.getState().house);
               added = r.added;
               return r.floor;
             });

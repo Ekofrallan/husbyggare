@@ -879,3 +879,13 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   `ventilation.ts`), tekniken och möblerna. Tabellen ritas i `src/drawing/roomtable.ts`.
 - **I rummets panel:** egna texter för Tak och Övrigt (`tag.ceilingText`, `tag.descText`), och en lista med det som kommer med
   av sig självt. "(förslag)" = appens standard, "Ej valt" = inget är bestämt.
+
+## Mallar att börja från (2026-12-22)
+- **Nytt…** öppnar en dialog (`src/ui/NewHouseDialog.tsx`) med tre mallar och Tomt papper. Varje mall visas med små
+  planritningar, boarea, hur mycket av tomten huset tar och antal sovrum. Kryssrutan "Med möbler i mallen" kan stängas av.
+- **Mallarna** byggs i `src/model/templates.ts` med korta hjälpfunktioner (väggar, dörrar, fönster, trappa, möbler), så att de
+  följer appens standardmått: 1-plan (15,3 × 8,9 m, 122 m² boarea), 1½-plan (11,8 × 8,3 m, vindsvåning med takkupa) och
+  2-plan (10,5 × 8,7 m). Planlösningarna är egna och ger inga varningar i Kontroll av planlösningen.
+- Huset som skapas är inte kopplat till servern, så att det gamla huset inte skrivs över. Ångra tar tillbaka det gamla.
+- **Rättat samtidigt:** Inred rummen ställer inte längre saker i trappor och trapphål. Elvarningen om uttag nära dusch gäller
+  bara uttag i samma rum. Bjälklagets längsta spann räknar med stödet även för den yttersta bjälken (Drömhuset: 9,70 → 7,35 m).

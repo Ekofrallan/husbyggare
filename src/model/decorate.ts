@@ -4,10 +4,10 @@
 // Sakerna märks som automatiska: nästa gång man trycker tas de bort och läggs om efter hur rummen ser ut då.
 import { furnCorners, furnDef, furnTop, toPlan } from './furniture';
 import { pointInPolygon, projectOnSegment } from './geometry';
-import { floorHeight } from './levels';
+import { floorBelow, floorHeight, floorToFloor, stairGeometry } from './levels';
 import { newId, wallDir } from './ops';
 import { detectRooms, type Room } from './rooms';
-import type { Floor, Furniture, Point } from './types';
+import type { Floor, Furniture, House, Point } from './types';
 
 const SOFAS = new Set(['soffa2', 'soffa3']);
 const isBed = (t: string) => t.startsWith('sang');
@@ -20,7 +20,14 @@ function overlaps(a: Point[], b: Point[]) {
   return a.some((p) => pointInPolygon(p, b)) || b.some((p) => pointInPolygon(p, a));
 }
 
-export function decorateFloor(floor: Floor): { floor: Floor; added: number } {
+/** Trappor på våningen och trapphål från våningen under – där får inget ställas */
+function stairAreas(house: House, floor: Floor): Point[][] {
+  const below = floorBelow(house, floor);
+  return [floor, ...(below ? [below] : [])].flatMap((f) => (f.stairs ?? []).map((s) => stairGeometry(s, floorToFloor(f)).outline));
+}
+
+export function decorateFloor(floor: Floor, house?: House): { floor: Floor; added: number } {
+  const stairs = house ? stairAreas(house, floor) : [];
   const kept = (floor.furniture ?? []).filter((f) => !f.auto);
   const rooms = detectRooms(floor).filter((r) => r.type !== 'ute' && r.type !== 'luftrum');
   const added: Furniture[] = [];
@@ -60,6 +67,7 @@ export function decorateFloor(floor: Floor): { floor: Floor; added: number } {
   const floorFree = (f: Pick<Furniture, 'center' | 'rotation' | 'w' | 'd'>, room: Room) => {
     const c = furnCorners(f);
     if (!c.every((p) => pointInPolygon(p, room.inner)) || nearDoor(f.center)) return false;
+    if (stairs.some((s) => overlaps(c, s) || pointInPolygon(f.center, s))) return false;
     return !solid().some((o) => overlaps(c, furnCorners(o)));
   };
   /** Finns en vägg precis bakom punkten (för tavlor) */

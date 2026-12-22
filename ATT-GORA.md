@@ -85,7 +85,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 - [x] **Text och pilar på ritningen**, och egna måttlinjer: klart 2026-12-22 (se PLAN.md). Måttbandets mått är de egna
   måttlinjerna och kommer nu med på utskrifterna. Idé: texter, mått och lappar följer med när man markerar och flyttar
   hela våningen (Ctrl+A).
-- [ ] **Börja från en mall:** några vanliga hus (1-plan, 1½-plan, 2-plan) att utgå från i stället för ett tomt papper.
+- [x] **Börja från en mall:** klart 2026-12-22 (se PLAN.md), 1-plan, 1½-plan och 2-plan under Nytt… Idéer: fler mallar (hus med
+  garage, vinkelhus, suterräng, attefallshus) och att spara ett eget hus som mall.
 
 ### Papper till leverantörer och kommunen
 - [x] **Areor enligt svensk standard (SS 21054):** klart 2026-12-22 (se PLAN.md). Idéer: räkna ytan under en utskjutande

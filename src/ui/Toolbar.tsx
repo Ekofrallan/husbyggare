@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { ExportDialog } from './ExportDialog';
+import { NewHouseDialog } from './NewHouseDialog';
 import { OpenDialog } from './OpenDialog';
 import { ResultDialog } from './ResultDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
-import { formatTime, isDirty, saveHouse, unlinkHouse, useRemote } from '../io/server';
+import { formatTime, isDirty, saveHouse, useRemote } from '../io/server';
 import { useStore, type Tool, type ViewMode } from '../store';
 import { Icon } from './icons';
 import { openNotes } from '../model/notes';
@@ -56,6 +57,7 @@ export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const server = useRemote((r) => r.available);
   const link = useRemote((r) => r.link);
@@ -125,16 +127,10 @@ export function Toolbar() {
       <div className="spacer" />
 
       <div className="group">
-        <button
-          onClick={() => {
-            if (confirm('Börja om med ett tomt hus? (Du kan ångra med Ctrl+Z)')) {
-              s().newHouse();
-              unlinkHouse();
-            }
-          }}
-        >
-          Nytt
+        <button onClick={() => setNewOpen(true)} title="Börja på ett nytt hus: tomt papper eller en mall (1-plan, 1½-plan, 2-plan)">
+          Nytt…
         </button>
+        {newOpen && <NewHouseDialog onClose={() => setNewOpen(false)} />}
         {server ? (
           <>
             <button onClick={() => setArchiveOpen(true)} title="Hus som sparats på servern">
