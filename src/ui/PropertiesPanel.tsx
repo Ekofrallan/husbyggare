@@ -8,6 +8,7 @@ import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName,
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
 import { copySel, deleteSel, mirrorSel, pasteSel, rotateSel } from '../editor/multiActions';
 import { mirrorHouse } from '../model/mirrorHouse';
+import { autoAreaKind, houseAreas } from '../model/areas';
 import { FURN_MODELS } from '../model/furnmodels';
 import { equipmentOf } from '../construction';
 import { canChangeFloor, equipCheck, equipInfo, freePlaceOn, fromPlace, toPlace, type Equip } from '../construction/equipment';
@@ -1902,6 +1903,88 @@ function ZoneProps({ z, rooms }: { z: ZoneLine; rooms: Room[] }) {
   );
 }
 
+/** Boarea eller biarea för rummet: automatiskt efter typen, eller eget val */
+function AreaKindField({ r }: { r: Room }) {
+  const house = useStore((s) => s.house);
+  const floor = useStore((s) => s.house.floors.find((f) => f.id === s.floorId));
+  const { apply, setSelection } = useStore.getState();
+  if (!floor || r.type === 'luftrum' || r.type === 'ute') return null;
+  const auto = autoAreaKind(house, floor, r) === 'boa' ? 'boarea' : 'biarea';
+  return (
+    <label className="field">
+      <span>Räknas som (areor)</span>
+      <select
+        value={r.tag?.areaAs ?? ''}
+        onChange={(e) => {
+          e.target.blur();
+          const tag = { ...r.tag, id: r.tag?.id ?? newId('r'), at: r.label, name: r.name, type: r.type, areaAs: (e.target.value || undefined) as 'boa' | 'bia' | undefined };
+          apply((f) => upsertRoomTag(f, tag));
+          setSelection({ kind: 'room', at: r.label });
+        }}
+      >
+        <option value="">Automatiskt ({auto})</option>
+        <option value="boa">Boarea (BOA)</option>
+        <option value="bia">Biarea (BIA)</option>
+      </select>
+    </label>
+  );
+}
+
+/** Husets areor per våning: BOA, BIA, BTA, OPA och byggnadsarean */
+function AreaSection() {
+  const house = useStore((s) => s.house);
+  const a = useMemo(() => houseAreas(house), [house]);
+  if (!a.floors.length) return null;
+  const n = (v: number) => v.toFixed(1).replace('.', ',');
+  const cells = (x: { boa: number; bia: number; bta: number; opa: number }) => [x.boa, x.bia, x.bta, x.opa].map((v, i) => <td key={i}>{n(v)}</td>);
+  return (
+    <>
+      <h3>Areor (m²)</h3>
+      <table className="area-table">
+        <thead>
+          <tr>
+            <th />
+            <th title="Boarea: bostadens golv innanför ytterväggarna, med innerväggar och trappor">BOA</th>
+            <th title="Biarea: garage, teknikrum, uterum, förråd som bara nås utifrån och källare">BIA</th>
+            <th title="Bruttoarea: våningen mätt till ytterväggarnas utsida">BTA</th>
+            <th title="Öppenarea: carport, altan och balkong som är ritade med öppna sidor">OPA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {a.floors.map((f) => (
+            <tr key={f.id}>
+              <th>{f.name}</th>
+              {cells(f)}
+            </tr>
+          ))}
+          {a.floors.length > 1 && (
+            <tr className="sum">
+              <th>Hela huset</th>
+              {cells(a.total)}
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {a.biaParts.length > 0 && (
+        <details>
+          <summary>Vad som är biarea</summary>
+          <ul className="area-bia">
+            {a.biaParts.map((p, i) => (
+              <li key={i}>
+                {p.floor}: {p.room}, {n(p.area)} m² ({p.why})
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="note">
+        Räknat enligt huvudreglerna i svensk standard (SS 21054).{a.low > 0.05 ? ` ${n(a.low)} m² golv under snedtaket är för lågt och räknas inte.` : ''} Klicka
+        på ett rum för att välja om det är boarea eller biarea.
+      </p>
+    </>
+  );
+}
+
 function RoomProps({ r }: { r: Room }) {
   const { apply, setSelection } = useStore.getState();
   const save = (name: string, type: RoomType) => {
@@ -1958,6 +2041,7 @@ function RoomProps({ r }: { r: Room }) {
           ))}
         </select>
       </label>
+      <AreaKindField r={r} />
       {r.type === 'carport' && (
         <p className="note">
           Carport/garage är ouppvärmd: ingen värme eller ventilation, den räknas inte i boytan eller Atemp och ingår inte i husets
@@ -2085,6 +2169,7 @@ function HouseTab() {
           </button>
         </div>
       </div>
+      <AreaSection />
       <PlanCheckSection />
       <PlotSection />
       <h3>Utsida</h3>

@@ -9,7 +9,7 @@ const NOTES = [
 ];
 
 /** Bryter en text i rader som ryms på bredden (Helvetica är i snitt ungefär halva texthöjden bred) */
-function wrap(text: string, width: number, size: number): string[] {
+export function wrap(text: string, width: number, size: number): string[] {
   const max = Math.max(4, Math.floor(width / (size * 0.52)));
   const out: string[] = [];
   let line = '';

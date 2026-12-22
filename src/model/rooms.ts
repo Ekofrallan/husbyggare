@@ -57,7 +57,7 @@ interface Corner {
   wall: Wall;
 }
 
-function insetPolygon(corners: Corner[], floor: Floor, zoneIds?: Set<string>): Point[] {
+function insetPolygon(corners: Corner[], floor: Floor, zoneIds?: Set<string>, offs?: number[]): Point[] {
   const n = corners.length;
   // Hur långt in från centrumlinjen väggens yta ligger, sett åt vänster i färdriktningen
   const half = (c: Corner, d: Point) => {
@@ -75,8 +75,8 @@ function insetPolygon(corners: Corner[], floor: Floor, zoneIds?: Set<string>): P
     const d2 = normalize(sub(next.p, cur.p));
     const n1 = leftNormal(d1);
     const n2 = leftNormal(d2);
-    const h1 = half(prev, d1);
-    const h2 = half(cur, d2);
+    const h1 = offs ? offs[(i - 1 + n) % n] : half(prev, d1);
+    const h2 = offs ? offs[i] : half(cur, d2);
     const p1 = add(prev.p, mul(n1, h1));
     const p2 = add(cur.p, mul(n2, h2));
     const x = Math.abs(cross(d1, d2)) < 1e-6 ? null : lineIntersection(p1, d1, p2, d2);
@@ -86,6 +86,45 @@ function insetPolygon(corners: Corner[], floor: Floor, zoneIds?: Set<string>): P
       continue;
     }
     out.push(x ?? add(cur.p, mul(n2, h2)));
+  }
+  return out;
+}
+
+/** En väggbit runt ett rum, från a till b längs väggens centrumlinje */
+export interface RoomEdge {
+  wall: Wall;
+  a: Point;
+  b: Point;
+  mid: Point;
+  /** Riktning ut från rummet */
+  out: Point;
+  /** Avstånd från linjen till väggens yta i rummet och på andra sidan (mm) */
+  inner: number;
+  outer: number;
+}
+
+/**
+ * Rummens polygoner (samma ordning som detectRooms) med kanterna lagda där `off` säger: så många mm in i
+ * rummet från väggens centrumlinje (negativt = utåt). Zongränser ligger alltid mitt i.
+ */
+export function roomPolygons(floor: Floor, off: (e: RoomEdge, room: number) => number): Point[][] {
+  const segs = zoneSegments(floor);
+  const zoneIds = new Set(segs.map((s) => s.id));
+  const out: Point[][] = [];
+  for (const face of traceFaces(segs.length ? floorWithZones(floor, segs) : floor)) {
+    if (face.length < 3 || polygonArea(face.map((c) => c.p)) <= 1e5) continue; // samma villkor som i detectRooms
+    const room = out.length;
+    const offs = face.map((c, i) => {
+      if (zoneIds.has(c.wall.id)) return 0;
+      const b = face[(i + 1) % face.length].p;
+      const d = normalize(sub(b, c.p));
+      const u = wallDir(c.wall);
+      const hv = wallHalves(floor, c.wall);
+      const same = d.x * u.x + d.y * u.y > 0;
+      const e = { wall: c.wall, a: c.p, b, mid: { x: (c.p.x + b.x) / 2, y: (c.p.y + b.y) / 2 }, out: mul(leftNormal(d), -1) };
+      return off({ ...e, inner: same ? hv.left : hv.right, outer: same ? hv.right : hv.left }, room);
+    });
+    out.push(insetPolygon(face, floor, zoneIds, offs));
   }
   return out;
 }

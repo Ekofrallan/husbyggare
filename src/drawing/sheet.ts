@@ -1,12 +1,13 @@
 // Sätter ihop ritningar på ritningsblad (A3/A4 liggande) med titelruta, skalstock och norrpil.
-import { formatArea } from '../editor/format';
 import { planRuleLines } from '../model/detaljplan';
+import { houseAreas, type AreaSums } from '../model/areas';
 import { openingList } from '../model/openinglist';
 import { detectRooms } from '../model/rooms';
 import { sortedFloors } from '../model/levels';
 import type { House } from '../model/types';
 import { buildElevation, sideLabel, SIDES } from './elevations';
 import { northDeg, rotateCW } from '../model/north';
+import { areaTablePrims, m2 } from './areatable';
 import { openingTablePages } from './openingtable';
 import { buildPlanDrawing } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
@@ -45,6 +46,8 @@ export interface SheetOptions {
   furniture: boolean;
   /** Fönster- och dörrförteckning, med beteckningarna (F1, D1 …) på planritningarna */
   openings?: boolean;
+  /** Blad med areorna (BOA, BIA, BTA, OPA, BYA) */
+  areas?: boolean;
 }
 
 const M = 10; // marginal
@@ -57,8 +60,8 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
   const { w, h } = PAPER[opt.paper];
   const area = { x: M, y: M, w: w - 2 * M, h: h - 2 * M - TB - 4 };
   const roomsBy = new Map(floors.map((f) => [f.id, detectRooms(f)]));
-  const areaOf = (id: string) => roomsBy.get(id)!.filter((r) => r.type !== 'ute').reduce((s, r) => s + r.area, 0);
-  const houseArea = floors.reduce((s, f) => s + areaOf(f.id), 0);
+  const areas = houseAreas(house);
+  const areaLine = (name: string, a: AreaSums) => `${name}: BOA ${m2(a.boa)} · BIA ${m2(a.bia)} · BTA ${m2(a.bta)} m²`;
   const sheets: Sheet[] = [];
 
   // --- Situationsplan, när tomtgränsen är ritad ---
@@ -133,8 +136,8 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
     const plan = plans[i];
     const pw = (plan.bbox.maxX - plan.bbox.minX) / planScale;
     const ph = (plan.bbox.maxY - plan.bbox.minY) / planScale;
-    const extra = [`Golvarea ${floor.name.toLowerCase()}: ${formatArea(areaOf(floor.id))}`];
-    if (floors.length > 1) extra.push(`Golvarea hela huset: ${formatArea(houseArea)}`);
+    const extra = [areaLine(floor.name, areas.floors.find((x) => x.id === floor.id)!)];
+    if (floors.length > 1) extra.push(areaLine('Hela huset', areas.total));
     sheets.push({
       w,
       h,
@@ -202,6 +205,17 @@ export function buildSheets(house: House, opt: SheetOptions): Sheet[] {
     });
     sheets.push({ w, h, paper: opt.paper, title: 'Sektioner', views: secViews, overlay: secOverlay });
   }
+
+  // --- Areor ---
+  if (opt.areas && areas.floors.length)
+    sheets.push({
+      w,
+      h,
+      paper: opt.paper,
+      title: 'Areor',
+      views: [],
+      overlay: [...titleBlock(w, h, house.name, 'Areor', null, opt, []), ...areaTablePrims(areas, area)],
+    });
 
   // --- Fönster- och dörrförteckning ---
   if (list?.rows.length) {

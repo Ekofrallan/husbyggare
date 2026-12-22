@@ -42,7 +42,7 @@ export interface OpeningList {
 export const isRightHung = (o: Opening) => (o.swing === 1) !== o.hingeAtStart;
 
 /** Rummen på båda sidor om öppningen (null = ute). [sidan swing = 1, sidan swing = −1] */
-function sides(o: Opening, w: Wall, rooms: Room[]): [Room | null, Room | null] {
+export function openingSides(o: Opening, w: Wall, rooms: Room[]): [Room | null, Room | null] {
   const u = wallDir(w);
   const n = leftNormal(u);
   const c = add(w.a, mul(u, o.offset));
@@ -98,7 +98,7 @@ export function openingList(house: House): OpeningList {
       if (o.kind === 'oppning') continue; // ett hål utan dörr – inget att beställa
       const w = floor.walls.find((x) => x.id === o.wallId);
       if (!w) continue;
-      const s = sides(o, w, rooms);
+      const s = openingSides(o, w, rooms);
       const d = describe(o, w, s);
       const name = (r: Room | null) => (r ? r.name || 'Rum' : 'ute');
       const inside = s.filter((r) => !isOutside(r));

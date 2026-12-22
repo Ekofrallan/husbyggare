@@ -88,8 +88,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 - [ ] **Börja från en mall:** några vanliga hus (1-plan, 1½-plan, 2-plan) att utgå från i stället för ett tomt papper.
 
 ### Papper till leverantörer och kommunen
-- [ ] **Areor enligt svensk standard (SS 21054):** BOA, BIA, BTA och OPA per våning och totalt, i en tabell på
-  ritningen. Kommunen och banken frågar efter dem.
+- [x] **Areor enligt svensk standard (SS 21054):** klart 2026-12-22 (se PLAN.md). Idéer: räkna ytan under en utskjutande
+  övervåning som öppenarea, och takutsprång i byggnadsarean.
 - [x] **Fönster- och dörrförteckning:** klart 2026-12-22 (se PLAN.md). Idéer: välja hur fönstren öppnas (fast, sidohängt,
   vridfönster) och glastyp per fönster, en liten bild av varje fönster i listan, och listan som Excel-fil.
 - [ ] **Rumsbeskrivning:** golv, väggar, tak, el och utrustning per rum i en tabell, för offerter och hantverkare.

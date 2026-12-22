@@ -853,3 +853,18 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Planritningen (PDF och DXF):** beteckningen i en liten ruta vid varje öppning – utanför ytterväggen innanför
   måttkedjan, och för innerdörrar på sidan dörren inte slår upp mot.
 - Måtten är de ritade och räknas som karmens yttermått. Fönstrens öppningssätt och glas finns inte i modellen.
+
+## Areor enligt SS 21054 (2026-12-22)
+- **BOA, BIA, BTA och OPA per våning och totalt, och BYA:** på fliken Hus (Areor), som ett eget blad under Ritningar…
+  (kryssrutan "Areor") och som en rad i planritningarnas namnruta. Räknas i `src/model/areas.ts`, tabellen ritas i
+  `src/drawing/areatable.ts`. Rummens polygoner med valfritt avstånd till väggarna: `roomPolygons` i `rooms.ts`.
+- **Källor:** huvudreglerna så som SIS broschyr (2009 års utgåva) och Skatteverkets sida (hänvisar till 2020 års utgåva)
+  beskriver dem. Själva standarden (SIS, säljs) är inte läst.
+- **BOA och BIA:** insidan av ytterväggarna, med innerväggar (högst 15 cm från varje sida) och trappor på varje plan.
+  Biarea: garage, teknikrum (som pannrum), uterum, förråd som bara nås utifrån, källare. I suterräng är det som ligger inom
+  6 m från en yttervägg i nivå med eller över marken boarea. Rummets panel har "Räknas som" för eget val (`tag.areaAs`).
+- **Snedtak (vindsvåning):** golvet där takhöjden är minst 1,90 m och 60 cm till. Takkupor räknas med.
+- **BTA:** till ytterväggarnas utsida; på en vindsvåning samma gräns under snedtaket. **OPA:** rum med öppna sidor
+  eller räcke mot ute. **Luftrum** räknas inte, men trappan i det gör det.
+- **Förenklat:** ytan under en utskjutande övervåning blir OPA bara om den är ritad som rum med öppna sidor. BYA tar inte
+  med takutsprång. Kravet på 60 cm bredd med full höjd och schakt tjockare än 30 cm hanteras inte särskilt.

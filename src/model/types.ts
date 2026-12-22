@@ -156,6 +156,8 @@ export interface RoomTag {
   floorRot?: number;
   /** Material-id för väggarnas insida i rummet */
   wallMat?: string;
+  /** Räkna rummet som boarea eller biarea. Saknas = automatiskt efter typen */
+  areaAs?: 'boa' | 'bia';
 }
 
 export type RoofType = 'sadel' | 'valm' | 'pulpet' | 'platt';
