@@ -19,6 +19,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path {...P} d="M13.5 10 H10 V13.5 M5 6 H11 M5 8.5 H8.5" strokeWidth={1.2} />
     </>
   ),
+  text: (
+    <>
+      <path {...P} d="M2.5 4 V2.5 H9.5 V4 M6 2.5 V10.5 M4.5 10.5 H7.5" />
+      <path {...P} d="M9.5 13.5 L14 9 M14 9 H11 M14 9 V12" strokeWidth={1.2} />
+    </>
+  ),
   zon: (
     <>
       <rect {...P} x={2} y={3} width={12} height={10} />

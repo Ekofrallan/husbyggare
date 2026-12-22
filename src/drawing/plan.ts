@@ -7,7 +7,8 @@ import { foundationPoly, plintPoints } from '../model/foundations';
 import { add, dot, leftNormal, mul, pointInPolygon } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { Room } from '../model/rooms';
-import type { Floor, House, Opening, Point, Wall } from '../model/types';
+import type { Floor, House, Opening, PlanText, Point, Wall } from '../model/types';
+import { arrowHead, arrowStart, TEXT_PAPER, textH, textLines } from '../model/planText';
 import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } from '../model/levels';
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
@@ -104,6 +105,9 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
 
   prims.push(...roomDimPrims(rooms, P));
   prims.push(...dimensionPrims(floor, rooms, polys, P));
+  // Egna mått (måttbandet) och egna texter med pilar
+  for (const m of floor0.measures ?? []) prims.push(...measurePrims(m.a, m.b, P));
+  for (const t of floor0.texts ?? []) prims.push(...textPrims(t, scale));
   return { prims, bbox: bboxOf(prims, scale) };
 }
 
@@ -272,6 +276,44 @@ function dedupe(v: number[]) {
 }
 
 /** En måttlinje med snedstreck vid varje mått och värden i mm */
+/** Ett eget mått: måttlinje med snedstreck i ändarna och längden (mm) ovanför, i linjens riktning */
+function measurePrims(a: Point, b: Point, P: (n: number) => number): Prim[] {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  if (L < 1) return [];
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+  // Normalen åt "uppåt" i läsriktningen; texten vänds så att den aldrig står upp och ner
+  let ang = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+  if (ang > 90.01 || ang <= -90) ang += ang > 0 ? -180 : 180;
+  const r = (ang * Math.PI) / 180;
+  const up = { x: Math.sin(r), y: -Math.cos(r) };
+  const d = P(1.1);
+  // Snedstrecket: 45° mot linjen
+  const sl = { x: (u.x - u.y) * Math.SQRT1_2 * d, y: (u.y + u.x) * Math.SQRT1_2 * d };
+  const out: Prim[] = [{ t: 'line', a, b, width: LW.hair, layer: 'MATT' }];
+  for (const p of [a, b]) out.push({ t: 'line', a: { x: p.x - sl.x, y: p.y - sl.y }, b: { x: p.x + sl.x, y: p.y + sl.y }, width: LW.medium, layer: 'MATT' });
+  const mid = { x: (a.x + b.x) / 2 + up.x * P(0.9), y: (a.y + b.y) / 2 + up.y * P(0.9) };
+  out.push({ t: 'text', p: mid, text: String(Math.round(L)), size: 2, anchor: 'middle', rotate: ang || undefined, layer: 'MATT' });
+  return out;
+}
+
+/** En egen text (en rad per textrad) och dess pil */
+function textPrims(t: PlanText, scale: number): Prim[] {
+  const out: Prim[] = [];
+  const size = TEXT_PAPER[t.size ?? 'm'];
+  const h = textH(t, scale);
+  const lines = textLines(t);
+  const y0 = t.at.y - ((lines.length - 1) * 1.25 * h) / 2 + 0.35 * h;
+  lines.forEach((l, i) => {
+    if (l.trim()) out.push({ t: 'text', p: { x: t.at.x, y: y0 + i * 1.25 * h }, text: l, size, anchor: 'middle', layer: 'TEXT' });
+  });
+  const s = arrowStart(t, h);
+  if (s && t.arrow) {
+    out.push({ t: 'line', a: s, b: t.arrow, width: LW.thin, layer: 'TEXT' });
+    out.push({ t: 'poly', pts: [t.arrow, ...arrowHead(s, t.arrow, h * 0.9)], closed: true, fill: '#000', stroke: '#000', width: LW.hair, layer: 'TEXT' });
+  }
+  return out;
+}
+
 function dimChain(xs: number[], line: number, horizontal: boolean, base: number, dir: number, P: (n: number) => number): Prim[] {
   const out: Prim[] = [];
   const pt = (along: number, across: number): Point => (horizontal ? { x: along, y: across } : { x: across, y: along });

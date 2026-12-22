@@ -830,3 +830,14 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   hållen, och det som ger samma tak som före speglingen behålls (jämförs med takhöjden i 81 punkter).
 - Ligger kvar: tomtgränsen och prickmarken, norr och markens lutning – de är verkligheten.
 - Möbler vrids men spegelvänds inte (en hörnsoffa blir inte en hörnsoffa åt andra hållet).
+
+## Text och pilar på ritningen (2026-12-22)
+- **Verktyget Text (X):** klicka där texten ska stå, eller dra från det pilen ska peka på till där texten ska stå för en
+  text med pil. Texten skrivs i panelen och syns i ritningen medan man skriver (Enter sätter in, Shift+Enter ny rad).
+  Sparas i `floor.texts` (`PlanText`: at, text, size, arrow), logik i `src/model/planText.ts`.
+- Tre storlekar: 2,5, 3,5 och 5 mm på papperet. I ritverktyget ritas texten i ritningens mått som en utskrift i 1:100.
+- Markera-verktyget: klicka på en text för att ändra den, dra för att flytta (pilspetsen ligger kvar), dra i pilspetsen
+  för att peka på något annat. Lägg till eller ta bort pilen i panelen. Delete tar bort. En tömd text tas bort.
+- **Utskrift:** texter med pilar och måttbandets kvarliggande mått (måttlinje med snedstreck och längden i mm, vriden
+  längs linjen) kommer med på planritningarna i PDF och DXF.
+- Spegelvänd hela huset tar med texterna och pilarna.

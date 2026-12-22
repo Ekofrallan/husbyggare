@@ -20,6 +20,7 @@ const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: strin
       { id: 'grund', label: 'Grund', key: 'G', tip: 'Lägg ut en egen grund (carport, förråd, altan)' },
       { id: 'matt', label: 'Mät', key: 'A', tip: 'Måttband: klicka på två punkter för att mäta avståndet. Fäster mot väggarnas ytor, hörn och möblernas kanter. Shift = vågrätt eller lodrätt. Måtten ligger kvar tills du tar bort dem.' },
       { id: 'lapp', label: 'Lapp', key: 'N', tip: 'Anteckningar: klicka där lappen ska sitta och skriv, t.ex. "fråga om bärande vägg här". Andra kan svara och bocka av. Lapparna sparas med huset.' },
+      { id: 'text', label: 'Text', key: 'X', tip: 'Text och pilar på ritningen: klicka där texten ska stå. Dra från det pilen ska peka på till där texten ska stå för att få en pil. Texterna kommer med på utskrivna ritningar.' },
       { id: 'uppfart', label: 'Tomt', key: 'U', tip: 'Rita på tomten: uppfart och gångar i grus eller asfalt, gräsmatta och rabatter. Träd och buskar finns under Möbler → Trädgård.' },
     ],
   },

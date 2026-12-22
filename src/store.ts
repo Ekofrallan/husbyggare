@@ -3,11 +3,19 @@ import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/op
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
 import type { MultiClip, MultiItem } from './model/multisel';
-import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, Point, WallKind } from './model/types';
+import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp';
+/** En ny text som håller på att skrivas (Text-verktyget) – visas i ritningen medan man skriver */
+export interface TextDraft {
+  at: Point;
+  arrow?: Point;
+  text?: string;
+  size?: PlanTextSize;
+}
+
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -22,6 +30,7 @@ export type Selection =
   | { kind: 'zone'; id: string }
   | { kind: 'measure'; id: string }
   | { kind: 'note'; id: string }
+  | { kind: 'text'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;
@@ -74,6 +83,9 @@ interface State {
   setUnderlayEdit: (e: State['underlayEdit']) => void;
   /** Platsen för en ny anteckning som håller på att skrivas (Lapp-verktyget) */
   noteDraft: Point | null;
+  /** En ny text som håller på att skrivas: var den ska stå och var pilen pekar */
+  textDraft: TextDraft | null;
+  setTextDraft: (d: TextDraft | null) => void;
   setNoteDraft: (p: Point | null) => void;
   /** Visa anteckningarna i ritningen och i 3D (sparas i webbläsaren) */
   showNotes: boolean;
@@ -233,6 +245,7 @@ export const useStore = create<State>((set, get) => ({
       tool,
       pasting: false,
       noteDraft: null,
+      textDraft: null,
       underlayEdit: null,
       placeType: tool === 'furniture' ? s.placeType : null,
       placeEl: tool === 'el' ? s.placeEl : null,
@@ -244,12 +257,14 @@ export const useStore = create<State>((set, get) => ({
   },
   placeEl: null,
   setPlaceEl: (placeEl) => set((s) => ({ placeEl, tool: 'el', selection: null, viewMode: s.viewMode === '3d' ? 'split' : s.viewMode })),
-  setSelection: (selection) => set({ selection, noteDraft: null }),
-  setFloor: (floorId) => set({ floorId, selection: null, noteDraft: null, underlayEdit: null }),
+  setSelection: (selection) => set({ selection, noteDraft: null, textDraft: null }),
+  setFloor: (floorId) => set({ floorId, selection: null, noteDraft: null, textDraft: null, underlayEdit: null }),
   underlayEdit: null,
   setUnderlayEdit: (underlayEdit) => set((s) => ({ underlayEdit, selection: underlayEdit ? null : s.selection, tool: underlayEdit ? 'select' : s.tool, viewMode: underlayEdit && s.viewMode === '3d' ? 'split' : s.viewMode })),
   noteDraft: null,
   setNoteDraft: (noteDraft) => set({ noteDraft, selection: null }),
+  textDraft: null,
+  setTextDraft: (textDraft) => set({ textDraft, selection: null }),
   showNotes: localStorage.getItem('husbyggare.showNotes') !== '0',
   setShowNotes: (showNotes) => {
     localStorage.setItem('husbyggare.showNotes', showNotes ? '1' : '0');

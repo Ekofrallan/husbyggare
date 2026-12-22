@@ -35,6 +35,7 @@ export function mirrorHouse(house: House, axis: MirrorAxis): House {
     let f = transformItems(f0, allItems(f0), { kind: 'mirror', c, axis }, true, true).floor;
     if (f.measures) f = { ...f, measures: f.measures.map((m) => ({ ...m, a: P(m.a), b: P(m.b) })) };
     if (f.notes) f = { ...f, notes: f.notes.map((n) => ({ ...n, at: P(n.at) })) };
+    if (f.texts) f = { ...f, texts: f.texts.map((t) => ({ ...t, at: P(t.at), ...(t.arrow ? { arrow: P(t.arrow) } : {}) })) };
     if (f.underlay) {
       // En spegelvänd bild: vänd den och vrid åt andra hållet (upp–ner = vänd + ett halvt varv)
       const u = f.underlay;

@@ -86,6 +86,8 @@ import { addItems, allItems, itemKey, itemsBox, itemsInBox, roomItems, toggleIte
 import { patchUnderlay, underlayH } from '../model/underlay';
 import type { Underlay } from '../model/types';
 import { deleteNote as deleteNoteOp, hitNote, noteShort, updateNote } from '../model/notes';
+import { arrowHead, arrowStart, deleteText, hitText, textBox, textH, textLines, updateText } from '../model/planText';
+import type { PlanText } from '../model/types';
 import type { Note } from '../model/types';
 import { addMeasure, deleteMeasure, hitMeasure, measureLabel, measureLength, measureSnap, measureTargets, updateMeasure, type MeasureSnap } from '../model/measure';
 import { copySel, deleteSel, moveSel, pasteSel, rotateSel, selToItems, setItems } from './multiActions';
@@ -114,6 +116,10 @@ type Drag =
   | { kind: 'measureEnd'; id: string; end: 'a' | 'b'; moved: boolean }
   /** Dra en anteckning (lapp) */
   | { kind: 'note'; id: string; start: Point; at0: Point; moved: boolean }
+  /** Dra en text (pilens spets ligger kvar), dra i pilspetsen, eller dra ut en ny text med pil */
+  | { kind: 'text'; id: string; start: Point; at0: Point; moved: boolean }
+  | { kind: 'textTip'; id: string; moved: boolean }
+  | { kind: 'textNew'; start: Point }
   /** Flytta underlägget (bilden under ritningen) */
   | { kind: 'underlay'; start: Point; c0: Point; moved: boolean };
 
@@ -153,6 +159,7 @@ const HINTS: Record<string, string> = {
   underlayB: 'Klicka i andra änden av måttet (Shift = vågrätt eller lodrätt). Skriv sedan längden i panelen.',
   underlayLen: 'Skriv hur långt det är mellan punkterna i verkligheten i panelen till höger. Klicka på bilden igen för att börja om.',
   lapp: 'Klicka där lappen ska sitta och skriv texten i panelen till höger. Klicka på en lapp för att läsa, svara eller bocka av – dra i den för att flytta den.',
+  text: 'Klicka där texten ska stå och skriv i panelen till höger. För en pil: dra från det pilen ska peka på till där texten ska stå. Dra i en text eller pilspets för att flytta den.',
   mattNext: 'Klicka där mätningen ska sluta – den fäster gärna vinkelrätt mot en yta. Shift = vågrätt eller lodrätt. Esc avbryter.',
   stair: 'Klicka där trappan ska stå. Den går upp till våningen ovanför – vrid och ändra mått i panelen.',
 };
@@ -314,6 +321,9 @@ export function PlanEditor() {
 
   // Måttband: första punkten, och punkten under markören
   const [measureStart, setMeasureStart] = useState<Point | null>(null);
+  /** En ny text med pil som dras ut: a = pilspetsen, b = texten */
+  const [textNew, setTextNew] = useState<{ a: Point; b: Point } | null>(null);
+  const textDraft = useStore((s) => s.textDraft);
   const [measureHover, setMeasureHover] = useState<MeasureSnap | null>(null);
   const measureTgt = useMemo(() => measureTargets(floor, wallPolys, f2f), [floor, wallPolys, f2f]);
 
@@ -474,6 +484,10 @@ export function PlanEditor() {
       st().apply((f) => deleteNoteOp(f, sel.id));
       st().setSelection(null);
     }
+    if (sel.kind === 'text') {
+      st().apply((f) => deleteText(f, sel.id));
+      st().setSelection(null);
+    }
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
     if (sel.kind === 'opening') st().apply((f) => deleteOpening(f, sel.id));
     if (sel.kind === 'stair') st().apply((f) => deleteStair(f, sel.id));
@@ -609,6 +623,7 @@ export function PlanEditor() {
       case 'Escape':
         if (st().underlayEdit) st().setUnderlayEdit(null);
         else if (st().noteDraft) st().setNoteDraft(null);
+        else if (st().textDraft) st().setTextDraft(null);
         else if (measureStart) setMeasureStart(null);
         else if (st().placeEl) st().setPlaceEl(null);
         else if (st().tool === 'furniture' && st().placeType) useStore.setState({ placeType: null });
@@ -664,6 +679,10 @@ export function PlanEditor() {
       case 'n':
       case 'N':
         st().setTool('lapp');
+        break;
+      case 'x':
+      case 'X':
+        st().setTool('text');
         break;
       case 'u':
       case 'U':
@@ -800,6 +819,20 @@ export function PlanEditor() {
         }
         setGrundStart(null);
       }
+      return;
+    }
+    if (tool === 'text') {
+      // Klick på en text markerar den (och den går att dra), annars börjar en ny text här (dra = med pil)
+      const ht = hitText(floor, raw, px(5));
+      if (ht) {
+        st().setSelection({ kind: 'text', id: ht.t.id });
+        st().beginTransient();
+        drag.current = ht.part === 'tip' ? { kind: 'textTip', id: ht.t.id, moved: false } : { kind: 'text', id: ht.t.id, start: raw, at0: ht.t.at, moved: false };
+        return;
+      }
+      st().setTextDraft(null);
+      drag.current = { kind: 'textNew', start: raw };
+      setTextNew({ a: raw, b: raw });
       return;
     }
     if (tool === 'lapp') {
@@ -972,6 +1005,17 @@ export function PlanEditor() {
       }
     }
 
+    // Texter och pilar: klick markerar, dra flyttar (pilspetsen för sig)
+    {
+      const ht = hitText(floor, raw, px(5));
+      if (ht) {
+        st().setSelection({ kind: 'text', id: ht.t.id });
+        st().beginTransient();
+        drag.current = ht.part === 'tip' ? { kind: 'textTip', id: ht.t.id, moved: false } : { kind: 'text', id: ht.t.id, start: raw, at0: ht.t.at, moved: false };
+        return;
+      }
+    }
+
     // Mått: dra i ändarna på det markerade, klicka på linjen för att markera
     {
       const end = measureEndAt(raw, true);
@@ -1117,6 +1161,22 @@ export function PlanEditor() {
       d.moved = true;
       const c = { x: Math.round(d.c0.x + raw.x - d.start.x), y: Math.round(d.c0.y + raw.y - d.start.y) };
       st().transient((f) => patchUnderlay(f, { c }));
+      return;
+    }
+    if (d?.kind === 'text') {
+      if (!d.moved && dist(raw, d.start) < px(4)) return;
+      d.moved = true;
+      const at = { x: Math.round(d.at0.x + raw.x - d.start.x), y: Math.round(d.at0.y + raw.y - d.start.y) };
+      st().transient((f) => updateText(f, d.id, { at }));
+      return;
+    }
+    if (d?.kind === 'textTip') {
+      d.moved = true;
+      st().transient((f) => updateText(f, d.id, { arrow: { x: Math.round(raw.x), y: Math.round(raw.y) } }));
+      return;
+    }
+    if (d?.kind === 'textNew') {
+      setTextNew({ a: d.start, b: raw });
       return;
     }
     if (d?.kind === 'note') {
@@ -1297,6 +1357,14 @@ export function PlanEditor() {
     drag.current = null;
     setDragJoint(null);
     setWallGuide(null);
+    if (d?.kind === 'textNew') {
+      const tn = textNew;
+      setTextNew(null);
+      const r = (p: Point) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+      if (tn && dist(tn.a, tn.b) > px(12)) st().setTextDraft({ at: r(tn.b), arrow: r(tn.a) });
+      else st().setTextDraft({ at: r(d.start) });
+      return;
+    }
     if (d?.kind === 'el') {
       const p = elPoints.find((x) => x.key === d.key);
       const dr = elDrag;
@@ -1332,7 +1400,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1382,6 +1450,8 @@ export function PlanEditor() {
               : HINTS.el
             : tool === 'lapp'
               ? HINTS.lapp
+            : tool === 'text'
+              ? HINTS.text
             : tool === 'matt'
               ? measureStart
                 ? HINTS.mattNext
@@ -1859,6 +1929,12 @@ export function PlanEditor() {
           {(floor.measures ?? []).map((m) => (
             <MeasureSymbol key={m.id} a={m.a} b={m.b} px={px} selected={selection?.kind === 'measure' && selection.id === m.id} />
           ))}
+          {/* Egna texter och pilar */}
+          {(floor.texts ?? []).map((t) => (
+            <TextSymbol key={t.id} t={t} px={px} selected={selection?.kind === 'text' && selection.id === t.id} />
+          ))}
+          {textNew && dist(textNew.a, textNew.b) > px(12) && <TextSymbol t={{ id: '', at: textNew.b, text: '', arrow: textNew.a }} px={px} draft />}
+          {textDraft && <TextSymbol t={{ id: '', at: textDraft.at, text: textDraft.text ?? '', size: textDraft.size, arrow: textDraft.arrow }} px={px} draft />}
           {tool === 'matt' && measureStart && measureHover && <MeasureSymbol a={measureStart} b={measureHover.p} px={px} live />}
           {tool === 'matt' && measureHover && (
             <circle
@@ -2470,6 +2546,54 @@ function MeasureSymbol({ a, b, px, selected, live }: { a: Point; b: Point; px: (
           {label}
         </text>
       </g>
+    </g>
+  );
+}
+
+/** En egen text på ritningen, med pil om den har en (ritas i ritningens mått, som på en utskrift i 1:100) */
+function TextSymbol({ t, px, selected, draft }: { t: PlanText; px: (n: number) => number; selected?: boolean; draft?: boolean }) {
+  const h = textH(t);
+  const lines = textLines(t);
+  const s = arrowStart(t, h);
+  const color = draft ? '#2b6cb0' : '#1a1a1a';
+  const { hw, hh } = textBox(t, h);
+  return (
+    <g className="plan-text" pointerEvents="none">
+      {(selected || draft) && (
+        <rect
+          x={t.at.x - hw}
+          y={t.at.y - hh}
+          width={hw * 2}
+          height={hh * 2}
+          fill={draft ? 'rgba(43,108,176,0.06)' : 'none'}
+          stroke="#2b6cb0"
+          strokeWidth={px(1.2)}
+          strokeDasharray={`${px(4)} ${px(3)}`}
+        />
+      )}
+      {s && t.arrow && (
+        <>
+          <line x1={s.x} y1={s.y} x2={t.arrow.x} y2={t.arrow.y} stroke={color} strokeWidth={Math.max(h * 0.08, px(1))} />
+          <polygon points={[t.arrow, ...arrowHead(s, t.arrow, h * 0.9)].map((p) => `${p.x},${p.y}`).join(' ')} fill={color} />
+          {selected && <circle cx={t.arrow.x} cy={t.arrow.y} r={px(5)} fill="#fff" stroke="#2b6cb0" strokeWidth={px(1.5)} />}
+        </>
+      )}
+      <text
+        x={t.at.x}
+        y={t.at.y - ((lines.length - 1) * 1.25 * h) / 2}
+        fontSize={h}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={color}
+        fillOpacity={t.text.trim() ? 1 : 0.45}
+        fontFamily="Arial, Helvetica, sans-serif"
+      >
+        {lines.map((l, i) => (
+          <tspan key={i} x={t.at.x} dy={i ? 1.25 * h : 0}>
+            {l || ' '}
+          </tspan>
+        ))}
+      </text>
     </g>
   );
 }

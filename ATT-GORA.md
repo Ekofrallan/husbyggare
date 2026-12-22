@@ -82,7 +82,9 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   symmetriska (hörnsoffa, L-kök) vrids men blir inte spegelvända – en spegelvänd variant av dem.
 - [x] **Kopiera en våning eller ett rum** med väggar, dörrar, fönster och möbler: klart 2026-12-21 med flermarkeringen
   (Ctrl+A eller Shift-klick i rummen, Ctrl+C, byt våning, Ctrl+V).
-- [ ] **Text och pilar på ritningen**, och egna måttlinjer där man själv vill ha dem.
+- [x] **Text och pilar på ritningen**, och egna måttlinjer: klart 2026-12-22 (se PLAN.md). Måttbandets mått är de egna
+  måttlinjerna och kommer nu med på utskrifterna. Idé: texter, mått och lappar följer med när man markerar och flyttar
+  hela våningen (Ctrl+A).
 - [ ] **Börja från en mall:** några vanliga hus (1-plan, 1½-plan, 2-plan) att utgå från i stället för ett tomt papper.
 
 ### Papper till leverantörer och kommunen

@@ -368,6 +368,8 @@ export interface Floor {
   measures?: Measure[];
   /** Anteckningar (lappar) som fästs på en plats på våningen */
   notes?: Note[];
+  /** Egna texter och pilar på ritningen (kommer med på utskrifterna) */
+  texts?: PlanText[];
   /** Underlägg: en bild att rita ovanpå (bara i 2D) */
   underlay?: Underlay;
   /**
@@ -406,6 +408,21 @@ export interface Underlay {
 }
 
 /** En anteckning på ritningen: en lapp med text, svar och avbockning */
+export type PlanTextSize = 's' | 'm' | 'l';
+
+/** En egen text på ritningen, med en pil om arrow finns */
+export interface PlanText {
+  id: Id;
+  /** Textens mittpunkt (mm) */
+  at: Point;
+  /** Texten (radbrytningar = flera rader) */
+  text: string;
+  /** Storlek: liten, mellan (standard) eller stor */
+  size?: PlanTextSize;
+  /** Pilens spets (mm) */
+  arrow?: Point;
+}
+
 export interface Note {
   id: Id;
   /** Platsen lappen pekar på */

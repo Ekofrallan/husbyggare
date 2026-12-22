@@ -1,6 +1,8 @@
 import { decorateFloor } from '../model/decorate';
 import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
-import type { House, Measure, Note, Point } from '../model/types';
+import type { House, Measure, Note, PlanText, PlanTextSize, Point } from '../model/types';
+import { addText, deleteText, TEXT_PAPER, TEXT_SIZE_LABEL, updateText } from '../model/planText';
+import type { TextDraft } from '../store';
 import { calibrateUnderlay, isPdf, parseLength, parseScale, patchUnderlay, readUnderlayImage, readUnderlayPdf, setUnderlay } from '../model/underlay';
 import { addNote, deleteNote, myName, noteShort, noteTime, replyNote, setMyName, updateNote } from '../model/notes';
 import { describeItems, itemsBox, wholeRooms, type MultiItem } from '../model/multisel';
@@ -87,10 +89,16 @@ export function PropertiesPanel() {
 
   let content: React.ReactNode = null;
   const noteDraft = useStore((s) => s.noteDraft);
+  const textDraft = useStore((s) => s.textDraft);
   const house = useStore((s) => s.house);
   const underlayEdit = useStore((s) => s.underlayEdit);
   if (underlayEdit && floor.underlay) content = <UnderlaySection floor={floor} />;
   else if (noteDraft) content = <NoteDraftForm at={noteDraft} />;
+  else if (textDraft) content = <TextDraftForm />;
+  else if (selection?.kind === 'text') {
+    const t = (floor.texts ?? []).find((x) => x.id === selection.id);
+    content = t ? <TextProps key={t.id} t={t} /> : null;
+  } else if (tool === 'text') content = <TextList floor={floor} />;
   else if (selection?.kind === 'note') {
     const i = (floor.notes ?? []).findIndex((x) => x.id === selection.id);
     content = i >= 0 ? <NoteProps key={selection.id} n={floor.notes![i]} num={i + 1} /> : null;
@@ -1447,6 +1455,133 @@ function NoteDraftForm({ at }: { at: Point }) {
   );
 }
 
+/** Storleksknappar för en text */
+function TextSizeRow({ size, onSize }: { size: PlanTextSize; onSize: (s: PlanTextSize) => void }) {
+  return (
+    <div className="row">
+      {(['s', 'm', 'l'] as const).map((s) => (
+        <button key={s} className={size === s ? 'active' : ''} onClick={() => onSize(s)} title={`${TEXT_PAPER[s].toLocaleString('sv-SE')} mm hög på en utskrift`}>
+          {TEXT_SIZE_LABEL[s]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** En ny text: skriv den här, den syns i ritningen medan man skriver */
+function TextDraftForm() {
+  const d = useStore((s) => s.textDraft)!;
+  const set = (p: Partial<TextDraft>) => useStore.setState((s) => ({ textDraft: s.textDraft ? { ...s.textDraft, ...p } : null }));
+  const add = () => {
+    if (!d.text?.trim()) return;
+    const st = useStore.getState();
+    let id = '';
+    st.apply((f) => {
+      const r = addText(f, d.at, d.arrow);
+      id = r.id;
+      return updateText(r.floor, id, { text: d.text!.trim(), ...(d.size && d.size !== 'm' ? { size: d.size } : {}) });
+    });
+    st.setSelection({ kind: 'text', id });
+  };
+  return (
+    <section>
+      <h3>{d.arrow ? 'Ny text med pil' : 'Ny text'}</h3>
+      <textarea
+        className="note-input"
+        autoFocus
+        rows={3}
+        value={d.text ?? ''}
+        placeholder="T.ex. Bärande vägg, Ny altan eller Befintligt träd"
+        onChange={(e) => set({ text: e.target.value })}
+        onKeyDown={(e) => enterSends(e, add)}
+      />
+      <TextSizeRow size={d.size ?? 'm'} onSize={(size) => set({ size })} />
+      <div className="row">
+        <button className="primary" disabled={!d.text?.trim()} onClick={add}>
+          Sätt in texten
+        </button>
+        <button onClick={() => useStore.getState().setTextDraft(null)}>Avbryt</button>
+      </div>
+      <p className="note">Enter sätter in texten, Shift+Enter ger en ny rad. Texten kommer med på utskrivna ritningar.</p>
+    </section>
+  );
+}
+
+/** En text på ritningen: ändra texten, storleken och pilen */
+function TextProps({ t }: { t: PlanText }) {
+  const s = useStore.getState;
+  return (
+    <section>
+      <h3>{t.arrow ? 'Text med pil' : 'Text'}</h3>
+      <textarea
+        className="note-input"
+        rows={3}
+        value={t.text}
+        onFocus={() => s().beginTransient()}
+        onChange={(e) => {
+          const text = e.target.value;
+          if (s().transientBase) s().transient((f) => updateText(f, t.id, { text }));
+          else s().apply((f) => updateText(f, t.id, { text }));
+        }}
+        onBlur={() => {
+          if (!t.text.trim()) {
+            s().cancelTransient();
+            s().apply((f) => deleteText(f, t.id));
+            s().setSelection(null);
+          } else s().endTransient();
+        }}
+      />
+      <TextSizeRow size={t.size ?? 'm'} onSize={(size) => s().apply((f) => updateText(f, t.id, { size: size === 'm' ? undefined : size }))} />
+      <div className="row">
+        {t.arrow ? (
+          <button onClick={() => s().apply((f) => updateText(f, t.id, { arrow: undefined }))}>Ta bort pilen</button>
+        ) : (
+          <button
+            title="Pilen hamnar snett nedanför texten – dra i spetsen dit den ska peka"
+            onClick={() => s().apply((f) => updateText(f, t.id, { arrow: { x: t.at.x + 1500, y: t.at.y + 1500 } }))}
+          >
+            ↘ Lägg till en pil
+          </button>
+        )}
+        <button
+          className="danger"
+          onClick={() => {
+            s().apply((f) => deleteText(f, t.id));
+            s().setSelection(null);
+          }}
+        >
+          Ta bort texten
+        </button>
+      </div>
+      <p className="note">Dra i texten för att flytta den{t.arrow ? ' (pilspetsen ligger kvar) och i den runda pilspetsen för att peka på något annat' : ''}. Texten kommer med på utskrivna ritningar.</p>
+    </section>
+  );
+}
+
+/** Text-verktyget utan något markerat: hjälp och våningens texter */
+function TextList({ floor }: { floor: Floor }) {
+  const list = floor.texts ?? [];
+  return (
+    <section>
+      <h3>Text och pilar</h3>
+      <p className="note">
+        Klicka i ritningen där texten ska stå. Vill du ha en pil: tryck där pilen ska peka, håll ner och dra till där texten ska
+        stå. Texterna är lika stora som på en ritning i skala 1:100 och kommer med när du skriver ut ritningarna.
+      </p>
+      {list.length > 0 && (
+        <ul className="room-list">
+          {list.map((t) => (
+            <li key={t.id} onClick={() => useStore.getState().setSelection({ kind: 'text', id: t.id })}>
+              <span>{t.text.split('\n')[0]}</span>
+              <b>{t.arrow ? '↗' : ''}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** En lapp: läs, svara, bocka av */
 function NoteProps({ n, num }: { n: Note; num: number }) {
   const { apply, setSelection } = useStore.getState();
@@ -1622,7 +1757,8 @@ function MeasureList({ floor }: { floor: Floor }) {
       <p className="note">
         Klicka på två punkter i ritningen för att mäta. Punkterna fäster mot väggarnas färdiga ytor och hörn, kanterna i dörrar och
         fönster, och möblernas och trappornas kanter. Den andra punkten fäster gärna vinkelrätt mot en yta, så att du får kortaste
-        avståndet. Håll Shift för vågrätt eller lodrätt och Alt för att mäta fritt. I 3D finns knappen Mät.
+        avståndet. Håll Shift för vågrätt eller lodrätt och Alt för att mäta fritt. I 3D finns knappen Mät. Måtten som ligger kvar
+        kommer med på utskrivna ritningar.
       </p>
       {list.length > 0 ? (
         <>
