@@ -104,8 +104,10 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 - [ ] Småfel i 3D och på ritning (fanns före takfönstren): en liten ljus prick i taket vid gaveln på 1½-plansmallen, och
   innertakets linje i sektionen går ut förbi väggarna på hus med vindsvåning.
 - [ ] **Fler taktyper:** brutet tak (mansardtak) och tak i två plan (tvåplanstak).
-- [ ] **Solceller på taket:** rita ut paneler, räkna årsproduktion efter riktning, lutning och skugga, och ta med dem
-  i kalkylen och månadskostnaden.
+- [x] **Solceller på taket** (2026-12-23): fyll ett takfall, flytta gruppen, ta bort enskilda paneler. Årsproduktion efter riktning,
+  lutning och skugga, med i kalkylen, månadskostnaden, 3D och ritningarna. Se PLAN.md.
+- [ ] Solceller, idéer: batteri, andra panelstorlekar, svarta takpannor med solceller, solel i energiberäkningen (primärenergitalet),
+  paneler på en plats i trädgården, och jämföra instrålningen med PVGIS när tjänsten är öppen igen (stängd till 4 januari 2027).
 - [ ] **Balkong på övervåningen** med räcke och bärning, om det inte räcker med rumstypen Ute.
 
 ### Visa och skicka

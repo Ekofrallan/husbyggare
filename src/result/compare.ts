@@ -107,7 +107,8 @@ export function compareRows(A: HouseFacts, B: HouseFacts): CompareRow[] {
     { label: 'Per månad utan amortering', a: A.bud.monthNoAmort, b: B.bud.monthNoAmort, unit: 'kr', better: 'lower' },
     { label: 'Byggtid', a: A.buildWeeks, b: B.buildWeeks, unit: 'v', better: 'lower' },
 
-    { group: 'Energi', label: 'Köpt energi per år', hint: 'Värme, varmvatten, fläktar och pumpar', a: kwh(A), b: kwh(B), unit: 'kwh', better: 'lower' },
+    { group: 'Energi', label: 'Köpt energi per år', hint: 'Värme, varmvatten, fläktar, pumpar och hushållsel, minus solel som används i huset', a: kwh(A), b: kwh(B), unit: 'kwh', better: 'lower' },
+    ...(A.bud.solar || B.bud.solar ? [{ label: 'Egen solel per år', a: A.bud.solar?.made ?? 0, b: B.bud.solar?.made ?? 0, unit: 'kwh' as const, better: 'higher' as const }] : []),
     { label: 'Primärenergital', hint: 'Det tal som BBR ställer krav på', a: A.ep ?? 0, b: B.ep ?? 0, unit: 'ep', better: 'lower' },
 
     { group: 'Planlösningen', label: 'Saker att se över', a: A.planWarn, b: B.planWarn, unit: 'st', better: 'lower' },

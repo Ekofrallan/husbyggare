@@ -61,7 +61,7 @@ export interface RoofWin {
 export const roofGlass = (rw: RoofWindow) => (Math.max(0, rw.width - 2 * ROOF_WINDOW_FRAME) * Math.max(0, rw.length - 2 * ROOF_WINDOW_FRAME)) / 1e6;
 
 /** Samma plan? (takytan kan vara delad i flera bitar, t.ex. runt en takkupa) */
-const samePlane = (p: RoofPoly, q: RoofPoly, at: Point) =>
+export const samePlane = (p: RoofPoly, q: RoofPoly, at: Point) =>
   [at, { x: at.x + 1000, y: at.y }, { x: at.x, y: at.y + 1000 }].every((x) => {
     const z1 = planeZ(p, x);
     const z2 = planeZ(q, x);
@@ -149,7 +149,7 @@ const near = (p: Point, poly: Point[], d: number) =>
   });
 
 /** Ligger två rektanglar på varandra, eller närmare än d? (skiljande axel) */
-function overlap(p: Point[], q: Point[], d: number): boolean {
+export function overlap(p: Point[], q: Point[], d: number): boolean {
   for (const poly of [p, q])
     for (let i = 0; i < 2; i++) {
       const e = { x: poly[i + 1].x - poly[i].x, y: poly[i + 1].y - poly[i].y };

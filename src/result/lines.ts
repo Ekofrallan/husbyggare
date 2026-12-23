@@ -10,6 +10,7 @@ import { isOuterKind } from '../model/types';
 import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
 import { chimneys } from '../model/chimney';
+import { PANEL, solarCount, solarPeak } from '../model/solar';
 import { builtRoofWindows } from '../model/roofwindow';
 import { groundFloorOf, isHard, PAVING_MATS, pavingAmounts } from '../model/paving';
 
@@ -143,6 +144,12 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
   add('Fönster och dörrar', 'Skjutdörr inomhus (vägghängd)', 'st', innerSlides);
   add('Fönster och dörrar', 'Skjutdörr i vägg (pocket) med kassett', 'st', pockets);
   add('Fönster och dörrar', 'Garageport (takskjutport)', 'st', garage);
+  // Solceller
+  const solar = solarCount(house);
+  if (solar) {
+    add('Solceller', `Solpaneler ${PANEL.watt} W med skenor, takfästen och montage`, 'st', solar, `${solarPeak(house).toFixed(1).replace('.', ',')} kW. Före skatteavdrag för grön teknik`);
+    add('Solceller', 'Växelriktare, kablar och elarbete för solceller', 'st', 1);
+  }
   // Tomt: uppfart och trädgård
   const TOMT = 'Tomt: uppfart och trädgård';
   const pav = groundFloorOf(house)?.paving ?? [];

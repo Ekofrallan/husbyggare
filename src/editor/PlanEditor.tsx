@@ -34,6 +34,8 @@ import { equipmentOf } from '../construction';
 import { equipCorners, equipInfo, toPlace, clearCorners, equipCheck, type Equip } from '../construction/equipment';
 import { projectOnSegment } from '../model/geometry';
 import { pointInPolygon } from '../model/geometry';
+import { roofModel } from '../model/roof';
+import { deleteSolar, solarGroups, togglePanel, updateSolar, type SolarGroup } from '../model/solar';
 import { addRoofWindow, deleteRoofWindow, roofWindows, tryRoofWindow, updateRoofWindow, type RoofWin } from '../model/roofwindow';
 import { FloorBar } from './FloorBar';
 import { PlotDraft, PlotLayer } from './PlotLayer';
@@ -122,6 +124,8 @@ type Drag =
   | { kind: 'textTip'; id: string; moved: boolean }
   | { kind: 'textNew'; start: Point }
   | { kind: 'roofwin'; id: string; start: Point; at0: Point; moved: boolean }
+  /** Flytta en grupp solpaneler (utan att dra: panelen man klickade på) */
+  | { kind: 'solar'; id: string; start: Point; at0: Point; panel: string; was: boolean; moved: boolean }
   /** Flytta underlägget (bilden under ritningen) */
   | { kind: 'underlay'; start: Point; c0: Point; moved: boolean };
 
@@ -144,9 +148,34 @@ function RoofWinSymbol({ w, px, selected, draft }: { w: RoofWin; px: (n: number)
   );
 }
 
+/** En grupp solpaneler sedd uppifrån. Rutor som inte får plats visas bara när gruppen är markerad. */
+function SolarSymbol({ g, px, selected }: { g: SolarGroup; px: (n: number) => number; selected: boolean }) {
+  return (
+    <g pointerEvents="none" className="solar-group">
+      {g.panels.map((p) => {
+        const on = !p.blocked && !p.off;
+        if (!on && !selected) return null;
+        return (
+          <polygon
+            key={p.key}
+            points={p.corners.map((q) => `${q.x},${q.y}`).join(' ')}
+            fill={on ? '#1d2a44' : 'none'}
+            fillOpacity={0.82}
+            stroke={on ? (selected ? '#2f6fde' : '#8ea3c4') : p.blocked ? '#c0392b' : '#2f6fde'}
+            strokeOpacity={on ? 1 : 0.55}
+            strokeWidth={px(on && selected ? 2 : 1)}
+            strokeDasharray={on ? undefined : `${px(4)} ${px(3)}`}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
 const BG = '#f6f3ec';
 
 const HINTS: Record<string, string> = {
+  solceller: 'Fyll ett takfall från panelen till höger. Dra i gruppen för att flytta den. Klicka på en panel i den markerade gruppen för att ta bort den eller lägga tillbaka den.',
   takfonster: 'Klicka i ritningen där takfönstret ska sitta. Dra för att flytta det. Röd ram = det går inte att bygga där, panelen säger varför.',
   select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort. Shift-klicka eller dra en ruta med Shift för att markera flera, Ctrl+A markerar allt.',
   multi: 'Dra för att flytta det markerade · piltangenter flyttar 1 cm (Shift 10 cm) · Q/E vrider 90° · Ctrl+C kopierar, Ctrl+V klistrar in (även på en annan våning) · Delete tar bort · Shift-klicka för att lägga till eller ta bort.',
@@ -344,6 +373,14 @@ export function PlanEditor() {
   const roofWinSize = useStore((s) => s.roofWinSize);
   // Takfönstren på våningen – det översta först när man klickar
   const roofWins = useMemo(() => roofWindows(house).filter((w) => w.floor.id === floor.id), [house, floor.id]);
+  const solar = tool === 'solceller' ? solarGroups(house) : [];
+  const solarRoofs = useMemo(() => (tool === 'solceller' ? (roofModel(house)?.polys ?? []).filter((p) => p.kind === 'roof') : []), [house, tool]);
+  /** Panelen under pekaren: den markerade gruppens tomma rutor går också att klicka på */
+  const hitSolar = (p: Point) => {
+    const id = selection?.kind === 'solar' ? selection.id : null;
+    for (const g of solar) for (const q of g.panels) if (!q.blocked && (!q.off || g.f.id === id) && pointInPolygon(p, q.corners)) return { g, q };
+    return null;
+  };
   const hitRoofWin = (p: Point) => roofWins.slice().reverse().find((w) => pointInPolygon(p, w.hole)) ?? null;
   const [measureHover, setMeasureHover] = useState<MeasureSnap | null>(null);
   const measureTgt = useMemo(() => measureTargets(floor, wallPolys, f2f), [floor, wallPolys, f2f]);
@@ -507,6 +544,10 @@ export function PlanEditor() {
     }
     if (sel.kind === 'text') {
       st().apply((f) => deleteText(f, sel.id));
+      st().setSelection(null);
+    }
+    if (sel.kind === 'solar') {
+      st().applyHouse((h) => deleteSolar(h, sel.id));
       st().setSelection(null);
     }
     if (sel.kind === 'roofwin') {
@@ -844,6 +885,15 @@ export function PlanEditor() {
         }
         setGrundStart(null);
       }
+      return;
+    }
+    if (tool === 'solceller') {
+      const hs = hitSolar(raw);
+      if (!hs) return st().setSelection(null);
+      const was = selection?.kind === 'solar' && selection.id === hs.g.f.id;
+      st().setSelection({ kind: 'solar', id: hs.g.f.id });
+      st().beginTransient();
+      drag.current = { kind: 'solar', id: hs.g.f.id, start: raw, at0: hs.g.f.at, panel: hs.q.key, was, moved: false };
       return;
     }
     if (tool === 'takfonster') {
@@ -1213,6 +1263,14 @@ export function PlanEditor() {
       st().transient((f) => patchUnderlay(f, { c }));
       return;
     }
+    if (d?.kind === 'solar') {
+      if (!d.moved && dist(raw, d.start) < px(4)) return;
+      d.moved = true;
+      const r = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / 10) * 10);
+      const at = { x: r(d.at0.x + raw.x - d.start.x), y: r(d.at0.y + raw.y - d.start.y) };
+      st().transientHouse((h) => updateSolar(h, d.id, { at }));
+      return;
+    }
     if (d?.kind === 'roofwin') {
       if (!d.moved && dist(raw, d.start) < px(4)) return;
       d.moved = true;
@@ -1458,8 +1516,14 @@ export function PlanEditor() {
       return;
     }
     if (!d || d.kind === 'pan') return;
+    // Klick på en panel i den markerade gruppen: ta bort den eller lägg tillbaka den
+    if (d.kind === 'solar' && !d.moved) {
+      st().cancelTransient();
+      if (d.was) st().applyHouse((h) => togglePanel(h, d.id, d.panel));
+      return;
+    }
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'roofwin' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'roofwin' || d.kind === 'solar' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1511,6 +1575,8 @@ export function PlanEditor() {
               ? HINTS.lapp
             : tool === 'text'
               ? HINTS.text
+            : tool === 'solceller'
+              ? HINTS.solceller
             : tool === 'takfonster'
               ? HINTS.takfonster
             : tool === 'matt'
@@ -1994,6 +2060,13 @@ export function PlanEditor() {
           {roofWins.map((w) => (
             <RoofWinSymbol key={w.rw.id} w={w} px={px} selected={selection?.kind === 'roofwin' && selection.id === w.rw.id} />
           ))}
+          {/* Solceller: takfallen uppifrån och panelerna, bara när verktyget är valt */}
+          {solarRoofs.map((p, i) => (
+            <polygon key={`sr${i}`} points={p.pts.map((q) => `${q.x},${q.y}`).join(' ')} fill="#c9b9a6" fillOpacity={0.45} stroke="#7a6a58" strokeWidth={px(1)} pointerEvents="none" />
+          ))}
+          {solar.map((g) => (
+            <SolarSymbol key={g.f.id} g={g} px={px} selected={selection?.kind === 'solar' && selection.id === g.f.id} />
+          ))}
           {tool === 'takfonster' && hover && !drag.current && !hitRoofWin(hover.raw) && (
             <RoofWinSymbol w={tryRoofWindow(house, floor, { id: '', at: hover.raw, width: roofWinSize.width, length: roofWinSize.length })} px={px} draft />
           )}
@@ -2137,7 +2210,7 @@ export function PlanEditor() {
         )}
 
         {/* Snäppmarkör */}
-        {hover && tool !== 'select' && tool !== 'takfonster' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
+        {hover && tool !== 'select' && tool !== 'solceller' && tool !== 'takfonster' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
           <SnapMarker s={toScreen(hover.snap.p)} kind={hover.snap.kind} />
         )}
         {tool === 'select' &&

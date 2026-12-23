@@ -3,6 +3,7 @@
 // passa ihop. Tomtgränsen, norr och markens lutning är verkligheten och ligger kvar.
 import { allItems, transformItems } from './multisel';
 import { roofModel, roofZAt } from './roof';
+import { solarGroups } from './solar';
 import type { EquipPlace, House, Point } from './types';
 
 export type MirrorAxis = 'x' | 'y';
@@ -56,6 +57,22 @@ export function mirrorHouse(house: House, axis: MirrorAxis): House {
       Object.entries(house.equipment).map(([k, e]): [string, EquipPlace] => [k, { ...e, p: P(e.p), rot: dirDeg(e.rot) }]),
     );
   }
+  if (house.solar)
+    // Kolumnerna räknas åt andra hållet i ett spegelvänt hus. På ett platt tak vetter panelerna fortfarande
+    // mot söder, så där är det raderna som vänds om speglingen går längs dem.
+    out.solar = {
+      ...house.solar,
+      fields: solarGroups(house).map(({ f, a, rack }) => {
+        const alongA = axis === 'x' ? Math.abs(a.x) > Math.abs(a.y) : Math.abs(a.y) > Math.abs(a.x);
+        const flip = (c: number, r: number): [number, number] => (rack && !alongA ? [c, f.rows - 1 - r] : [f.cols - 1 - c, r]);
+        return {
+          ...f,
+          at: P(f.at),
+          anchor: flip(...f.anchor),
+          ...(f.off ? { off: f.off.map((k) => { const [c, r] = k.split(':').map(Number); return flip(c, r).join(':'); }) } : {}),
+        };
+      }),
+    };
   if (house.sunSpot) out.sunSpot = P(house.sunSpot);
   if (house.sections) {
     const s = { ...house.sections };

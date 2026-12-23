@@ -10,6 +10,7 @@ import { wallInfills } from '../model/ceiling';
 import { studDepth } from './framing';
 import { planeOfPoly } from '../model/roofskew';
 import { roofTrim } from '../model/rooftrim';
+import { solarCount } from '../model/solar';
 import { builtRoofWindows, tryRoofWindow, type RoofWin } from '../model/roofwindow';
 import { planeZ } from '../model/ceiling';
 import { ABOVE_ROOF, chimneys, FIRE_GAP } from '../model/chimney';
@@ -613,6 +614,9 @@ export function buildRoofLayer(house: House): LayerResult {
     if (flat < 15) res.notes.push({ level: 'warn', text: `Takfönster på ${Math.round(flat)}° lutning: vanliga takfönster kräver ofta minst 15°. Välj en modell för låglutande eller platta tak, med uppbyggd sarg.` });
     res.notes.push({ level: 'info', text: 'Takfönster: tätningen mot underlagspappen och intäckningsplåten ska passa takmaterialet. Beställ dem tillsammans med fönstret.' });
   }
+
+  const solar = solarCount(house);
+  if (solar) res.notes.push({ level: 'info', text: `${solar} solpaneler väger ungefär 12–15 kg per m² med fästen. Säg till konstruktören och takstolstillverkaren, så att de räknar med vikten, snön och vinden. Takfästena ska passa takmaterialet.` });
 
   // ---------- Sneda väggar: delarna kapas där huset eller taket slutar ----------
   if (roof.skew) {

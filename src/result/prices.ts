@@ -15,6 +15,8 @@ type Rule = [RegExp, number, number, string?];
 // Ordningen spelar roll: första regeln som passar gäller (mer specifika först).
 const RULES: Rule[] = [
   // Namn som annars skulle fångas av en bredare regel
+  [/^Solpaneler/i, 2900, 1500],
+  [/^Växelriktare, kablar/i, 28000, 18000],
   // Uppfart
   [/^Uppfart grus/i, 300, 250],
   [/^Uppfart asfalt/i, 450, 400],

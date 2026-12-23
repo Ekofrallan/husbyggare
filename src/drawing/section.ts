@@ -15,6 +15,7 @@ import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { clipOutside, groundProfile, levelLabel } from './ground';
 import { withStairOpenings } from '../model/stairpass';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
+import { solarGroups } from '../model/solar';
 import { builtRoofWindows, roofWinCorners, shaftBottom } from '../model/roofwindow';
 import { isShaped, shapeSpan } from '../model/windowstyle';
 
@@ -361,6 +362,18 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
         { t: 'line', a: pt(a.x, a.z + 340), b: pt(b.x, b.z + 340), width: LW.medium, layer: 'TAK' },
         { t: 'line', a: pt(a.x, a.z + 290), b: pt(b.x, b.z + 290), width: LW.thin, layer: 'TAK' },
       );
+    }
+  // Solpaneler som snittet går igenom. Taket ritas med sin tjocklek ovanför takytan, så panelerna lyfts lika mycket.
+  for (const g of solarGroups(house))
+    for (const p of g.on) {
+      const hits = p.corners.flatMap((q, i) => {
+        const r = p.corners[(i + 1) % 4];
+        const dq = dot(sub(q, S.at), S.look), dr = dot(sub(r, S.at), S.look);
+        if (dq >= 0 === dr >= 0) return [];
+        const k = dq / (dq - dr);
+        return [pt(at({ x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k }), q.z + (r.z - q.z) * k + 310)];
+      });
+      if (hits.length === 2) cutFills.push({ t: 'line', a: hits[0], b: hits[1], width: LW.wall, layer: 'TAK' });
     }
   prims.push(...cutFills, ...texts);
   // Mark: följer lutningen utanför huset; den befintliga marken streckad

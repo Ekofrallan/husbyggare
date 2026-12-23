@@ -102,8 +102,9 @@ export function kalp(b: Budget, s: KalpSettings = {}): Kalp {
   const interest = yearInterest / 12;
   const deduction = deductionYear(yearInterest) / 12;
   const amort = b.amort;
-  // Driften utan hushållsel och vatten – de ingår redan i levnadskostnaderna
-  const drift = b.run.filter((r) => r.id !== 'hushallsel' && r.id !== 'vatten').reduce((a, r) => a + r.year, 0) / 12;
+  // Driften utan hushållsel och vatten – de ingår redan i levnadskostnaderna. Solelen räknas inte heller,
+  // för banken brukar inte räkna med den.
+  const drift = b.run.filter((r) => r.id !== 'hushallsel' && r.id !== 'vatten' && r.id !== 'solel').reduce((a, r) => a + r.year, 0) / 12;
   const other = s.otherMonth ?? 0;
   const left = income - living - (interest - deduction) - amort - drift - other;
   const debt = loan + (s.otherDebt ?? 0);

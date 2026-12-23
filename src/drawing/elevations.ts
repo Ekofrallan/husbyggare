@@ -18,6 +18,7 @@ import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
 import { chimneys } from '../model/chimney';
+import { PANEL_TOP, solarGroups } from '../model/solar';
 import { builtRoofWindows, ROOF_WINDOW_FRAME, roofWinCorners } from '../model/roofwindow';
 import { roofZAt } from '../model/roof';
 import { isShaped, insetConvex, shapeOutline, windowLayout } from '../model/windowstyle';
@@ -192,6 +193,16 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
         continue;
       }
       roofPrims.push({ t: 'poly', pts, closed: true, fill: poly.kind === 'roof' ? '#d9d9d9' : '#fff', stroke: '#000', width: LW.medium, layer: poly.kind === 'roof' ? 'TAK' : 'FASAD' });
+      // Solpanelerna på den här ytan
+      if (poly.kind === 'roof')
+        for (const g of solarGroups(house))
+          if (dot(g.n, S.toViewer) > 0.02)
+            for (const p of g.on) {
+              const z = pointInPolygon(p.c, poly.pts) ? planeZ(poly, p.c) : null;
+              // Uppställda paneler ligger högre över taket
+              if (z !== null && p.c.z - z > 0 && p.c.z - z < PANEL_TOP * 2 + (g.rack ? 400 : 0))
+                roofPrims.push({ t: 'poly', pts: p.corners.map((q) => ({ x: h(q), y: -q.z })), closed: true, fill: '#3c4657', stroke: '#000', width: LW.hair, layer: 'TAK' });
+            }
       // Takfönstren i den här ytan, om man ser den uppifrån
       if (poly.kind === 'roof')
         for (const w of builtRoofWindows(house))

@@ -1,6 +1,7 @@
 // Hela budgeten och månadskostnaden: tomt, lagfart, pantbrev, avgifter, anslutningar och reserv utöver
 // själva bygget, och vad lånet och driften kostar per månad. Förslagen är ungefärliga belopp för 2026 –
 // varje belopp går att ändra (sparas i house.budget).
+import { ownUseShare, solarYield } from '../model/solar';
 import { chimneys } from '../model/chimney';
 import type { BudgetSettings, House } from '../model/types';
 import type { CostSummary } from './prices';
@@ -21,7 +22,7 @@ export const RULES = {
   deductionLimit: 100000,
 };
 
-export const BUDGET_DEFAULTS = { reserve: 10, rate: 3.5, elPrice: 1.6, districtPrice: 1.0, householdKwh: 4500 };
+export const BUDGET_DEFAULTS = { reserve: 10, rate: 3.5, elPrice: 1.6, districtPrice: 1.0, householdKwh: 4500, solarSell: 0.5 };
 
 export interface BudgetItem {
   id: string;
@@ -72,8 +73,10 @@ export interface Budget {
   month: number;
   /** Per månad utan amortering (amorteringen är ett sparande) */
   monthNoAmort: number;
-  /** Köpt energi per år, kWh */
+  /** Köpt energi per år, kWh (solel man använder själv är borträknad) */
   kwh: number;
+  /** Solel per år: totalt, använt själv och sålt (kWh), och andelen man använder själv (0–1) */
+  solar: { made: number; used: number; sold: number; share: number; suggested: number } | null;
 }
 
 /** Amorteringskravet: 2 % över 70 % belåning, 1 % över 50 % */
@@ -189,6 +192,25 @@ export function budget(c: Ctx): Budget {
     year: runOwn.hushallsel ?? Math.round((hh + (district ? fanKwh : 0)) * elPrice),
     own: runOwn.hushallsel != null,
   });
+  // Solceller: el man slipper köpa, och överskott man säljer
+  const made = solarYield(c.house).year;
+  let solar: Budget['solar'] = null;
+  if (made > 0) {
+    const need = hh + fanKwh + (district ? 0 : heatKwh);
+    const suggested = ownUseShare(made, need);
+    const share = Math.min(b.solarOwn != null ? b.solarOwn / 100 : suggested, need / made);
+    const used = made * share;
+    solar = { made, used, sold: made - used, share, suggested };
+    const sell = b.solarSell ?? BUDGET_DEFAULTS.solarSell;
+    const n = (v: number) => (Math.round(v / 10) * 10).toLocaleString('sv-SE');
+    run.push({
+      id: 'solel',
+      label: 'Solceller, minskar elkostnaden',
+      hint: `Ger ca ${n(made)} kWh per år. Ni använder ca ${n(used)} kWh själva och säljer resten för ${sell.toFixed(2).replace('.', ',')} kr per kWh.`,
+      year: -Math.round(used * elPrice + (made - used) * sell),
+      own: false,
+    });
+  }
   for (const r of RUN) {
     const year = runOwn[r.id] ?? r.def(c);
     // Sotning bara när huset har en eldstad
@@ -214,6 +236,7 @@ export function budget(c: Ctx): Budget {
     runMonth,
     month,
     monthNoAmort: month - amort,
-    kwh: heatKwh + fanKwh + hh,
+    kwh: heatKwh + fanKwh + hh - (solar?.used ?? 0),
+    solar,
   };
 }

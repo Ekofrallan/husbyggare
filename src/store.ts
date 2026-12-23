@@ -16,7 +16,7 @@ export interface TextDraft {
   size?: PlanTextSize;
 }
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text' | 'takfonster';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text' | 'takfonster' | 'solceller';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -33,6 +33,7 @@ export type Selection =
   | { kind: 'note'; id: string }
   | { kind: 'text'; id: string }
   | { kind: 'roofwin'; id: string }
+  | { kind: 'solar'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;
@@ -230,7 +231,7 @@ export const useStore = create<State>((set, get) => ({
   },
   panelTab: 'hus',
   setPanelTab: (panelTab) =>
-    set((s) => ({ panelTab, selection: null, tool: s.tool === 'el' || s.tool === 'furniture' ? 'select' : s.tool, placeType: null, placeEl: null })),
+    set((s) => ({ panelTab, selection: null, tool: s.tool === 'el' || s.tool === 'furniture' || s.tool === 'solceller' ? 'select' : s.tool, placeType: null, placeEl: null })),
   toggleShow: (id) =>
     set((s) => {
       const show = { ...s.show, [id]: !s.show[id] };
@@ -253,7 +254,7 @@ export const useStore = create<State>((set, get) => ({
       underlayEdit: null,
       placeType: tool === 'furniture' ? s.placeType : null,
       placeEl: tool === 'el' ? s.placeEl : null,
-      selection: tool !== s.tool && (tool === 'el' || s.tool === 'el') ? null : s.selection,
+      selection: tool !== s.tool && (tool === 'el' || s.tool === 'el' || tool === 'solceller' || s.tool === 'solceller') ? null : s.selection,
       viewMode: tool !== 'select' && s.viewMode === '3d' ? 'split' : s.viewMode,
     }));
     // Tomtgränsen: visa hela tomten när verktyget väljs

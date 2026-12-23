@@ -398,6 +398,20 @@ export interface RoofWindow {
   opens?: RoofWindowOpening;
 }
 
+/** En grupp solpaneler på ett takfall, i rader och kolumner */
+export interface SolarField {
+  id: Id;
+  /** Mitten på fästpanelen (kolumn, rad), i planen. Takfallet under den punkten bestämmer riktning och lutning. */
+  at: Point;
+  anchor: [number, number];
+  cols: number;
+  rows: number;
+  /** Panelerna ligger ner (långsidan längs takfoten) */
+  lying?: boolean;
+  /** Paneler som tagits bort för hand, "kolumn:rad" */
+  off?: string[];
+}
+
 /** Underlägg: en bild som ligger under ritningen, med mittpunkt, bredd och vridning i ritningens mått */
 export interface Underlay {
   /** Bilden som data-URL (JPEG) */
@@ -530,6 +544,10 @@ export interface BudgetSettings {
   value?: number;
   /** Elpris allt inräknat (kr/kWh) */
   elPrice?: number;
+  /** Så stor del av solelen man använder själv (procent), saknas = uppskattas */
+  solarOwn?: number;
+  /** Vad man får för såld solel (kr/kWh) */
+  solarSell?: number;
   /** Hushållsel per år (kWh) */
   householdKwh?: number;
   /** Egna driftkostnader per år (post-id → kr) */
@@ -591,6 +609,8 @@ export interface House {
   roofMat?: string;
   /** Startpunkt för gå-läget (entrén) */
   walkStart?: WalkStart;
+  /** Solceller på taket */
+  solar?: { fields: SolarField[] };
   /** Teknik som användaren flyttat (nyckel → plats och vridning av framsidan i grader) */
   equipment?: Record<string, EquipPlace>;
   /** Kostnadskalkylens egna priser och marginal */

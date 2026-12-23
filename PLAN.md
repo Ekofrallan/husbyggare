@@ -916,3 +916,19 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   ritas inte ut, så där säger appen att den inte vet.
 - **Kommer med i:** planritning (streckat), fasader, sektioner, situationsplan, förteckningen (T1 …), rumsbeskrivning, dagsljus,
   soltimmar, energi, material och kostnad (schablon 8 000 + 6 000 kr per fönster), jämförelsen, spegling och läslänken.
+
+## Solceller (2026-12-23)
+- **Verktyget:** fliken Tak → Lägg till solceller (`src/ui/SolarSection.tsx`). Panelen listar takfallen med väderstreck, lutning och
+  kWh per kW. "Fyll takfallet" lägger så många paneler som får plats, stående eller liggande. Dra i ritningen för att flytta gruppen,
+  klicka på en panel i den markerade gruppen för att ta bort den eller lägga tillbaka den.
+- **Modellen** (`src/model/solar.ts`): `house.solar.fields` sparar fästpanelens läge, antal kolumner och rader, liggande och
+  borttagna paneler. Resten räknas ur taket. Paneler som krockar med kanten (200 mm fritt), nocken, takkupor, skorstenar eller
+  takfönster utelämnas. På tak under 5° ställs de upp 10° mot söder med luft mellan raderna.
+- **Elproduktionen:** varje halvtimme mitt i varje månad, med solens höjd för orten, direkt och diffust ljus (Hay-Davies) och
+  skuggor från `sunScene` och skorstenarna. Instrålningen är NASA POWER:s medelvärden per månad för sju orter (samma klimatorter som i energin).
+  Förluster 20 % (`PERFORMANCE`). Kontroll: Stockholm 40° söder 1 023 kWh/kW, öster/väster 30° 759, norr 30° 505. Snö, grannhus och skog
+  utanför tomten räknas inte.
+- **Pengarna:** 4 400 kr per panel (450 W) + 46 000 kr för växelriktare och el, schablon före avdraget för grön teknik. Budgeten har en
+  minuspost: egen användning × elpriset + såld el × 0,50 kr. Andelen man använder själv är en tumregel (`ownUseShare`), och går att ändra.
+  60-öringen för såld el finns inte sedan 1 januari 2026. Bankens kalkyl räknar inte med solelen.
+- **Kommer med i:** 3D, fasader, sektioner, situationsplan, materiallistan, kalkylen, jämförelsen, råden för tak och el, spegling och läslänken.

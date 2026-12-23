@@ -20,14 +20,14 @@ const RAD = Math.PI / 180;
 const LAT = 59;
 
 /** Solens höjd över horisonten och kompassriktning (0 = norr, 90 = öster), i grader, mitt i månaden */
-export function sunPosition(d: { hour: number; month: number }): { elevation: number; azimuth: number } {
+export function sunPosition(d: { hour: number; month: number }, lat = LAT): { elevation: number; azimuth: number } {
   const day = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][d.month - 1];
   const decl = 23.44 * Math.sin((2 * Math.PI * (284 + day)) / 365);
   // Svensk tid går efter 15° öst; sommartid är en timme före
   const summer = d.month >= 4 && d.month <= 10;
   const solar = d.hour - (summer ? 1 : 0);
   const H = 15 * (solar - 12) * RAD;
-  const phi = LAT * RAD;
+  const phi = lat * RAD;
   const dl = decl * RAD;
   const sinEl = Math.sin(phi) * Math.sin(dl) + Math.cos(phi) * Math.cos(dl) * Math.cos(H);
   const elevation = Math.asin(sinEl) / RAD;

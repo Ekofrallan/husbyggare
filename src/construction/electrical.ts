@@ -13,6 +13,7 @@ import { JOIST } from '../model/defaults';
 import { furnCorners, toPlan } from '../model/furniture';
 import { wallDir, wallLength } from '../model/ops';
 import { buildingFootprint, detectRooms, roomAt, type Room } from '../model/rooms';
+import { solarPeak } from '../model/solar';
 import type { ElDevice, ElKind, Floor, House, Point, RoomType, Wall } from '../model/types';
 import { isConcrete } from '../model/types';
 import { buildPlumbing } from './plumbing';
@@ -526,7 +527,10 @@ function buildElectrical0(house: House): LayerResult {
       level: 'info',
       text: 'Uttag och brytare på betongväggar: dosor och VP-rör gjuts in när väggen gjuts (eller fräses ur i efterhand), annars dras kablarna utanpå i kanal.',
     });
-  res.notes.push({ level: 'info', text: 'Förbered gärna för framtiden: tomrör till parkeringen för laddbox, och plats i centralen för värmepump och solceller.' });
+  const kw = solarPeak(house);
+  if (kw)
+    res.notes.push({ level: 'info', text: `Solceller ${kw.toFixed(1).replace('.', ',')} kW: planera plats för växelriktaren nära elcentralen, tomrör från taket och en brytare för solcellerna. Elinstallatören anmäler anläggningen till elnätsbolaget innan den kopplas in.` });
+  res.notes.push({ level: 'info', text: `Förbered gärna för framtiden: tomrör till parkeringen för laddbox, och plats i centralen för värmepump${kw ? '' : ' och solceller'}.` });
   if (noSwitch.length) res.notes.push({ level: 'info', text: `Rum utan strömbrytare: ${[...new Set(noSwitch)].join(', ')}. Lägg till en med El-verktyget, eller styr lamporna från rummet bredvid.` });
   for (const w of warns) res.notes.push({ level: 'warn', text: w });
   if (rooms.some((rs) => rs.some((r) => r.type === 'badrum')))

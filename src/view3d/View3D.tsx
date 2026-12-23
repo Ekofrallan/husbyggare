@@ -30,6 +30,8 @@ import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './mat
 import { ConstructionView } from './ConstructionView';
 import { builtRoofWindows, cutRoofPolys } from '../model/roofwindow';
 import { RoofWindows3D } from './RoofWindows3D';
+import { solarGroups } from '../model/solar';
+import { Solar3D } from './Solar3D';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } from './Look';
 import { FilmBar, FilmRecorder, useSunFilm } from './SunFilm';
@@ -427,6 +429,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
               polys={roofPolys}
               roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
             {/* Takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör */}
+            <Solar3D groups={solarGroups(house)} />
             <RoofWindows3D wins={roofWins} model={roof} glass={mat.glass} />
             <RoofTrim house={house} model={roof} roofColor={matOf(house, house.roofMat, DEFAULT_MAT.tak).color} />
           </>

@@ -161,7 +161,7 @@ async function writeShares(shares) {
 function publicHouse(h) {
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
   return {
-    ...pick(h, ['version', 'name', 'roof', 'va', 'basement', 'energy', 'facadeMat', 'roofMat', 'walkStart', 'equipment', 'north', 'slope']),
+    ...pick(h, ['version', 'name', 'roof', 'va', 'basement', 'energy', 'facadeMat', 'roofMat', 'walkStart', 'equipment', 'north', 'slope', 'solar']),
     materials: (h.materials ?? []).map((m) => ({ ...pick(m, ['id', 'category', 'tile', 'dataUrl', 'color']), name: '' })),
     ...(h.plot?.pts ? { plot: { pts: h.plot.pts } } : {}),
     floors: h.floors.map((f) => ({

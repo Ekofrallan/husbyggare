@@ -232,8 +232,8 @@ export function BudgetTab({ b, house }: { b: Budget; house: House }) {
                 <small>{r.hint}</small>
               </td>
               <td className="num">
-                <KrInput value={r.year} own={r.own} onCommit={(v) => setRun(r.id, v)} onReset={() => setRun(r.id, undefined)} />
-                <small>kr/år · {kr(r.year / 12)}/mån</small>
+                {r.id === 'solel' ? <span className="budget-calc">{kr(r.year)}</span> : <KrInput value={r.year} own={r.own} onCommit={(v) => setRun(r.id, v)} onReset={() => setRun(r.id, undefined)} />}
+                <small>{r.id === 'solel' ? 'per år' : 'kr/år'} · {kr(r.year / 12)}/mån</small>
               </td>
             </tr>
           ))}
@@ -249,6 +249,18 @@ export function BudgetTab({ b, house }: { b: Budget; house: House }) {
         <NumberField label="Elpris allt inräknat" value={s.elPrice ?? BUDGET_DEFAULTS.elPrice} unit="kr/kWh" decimals={2} onCommit={(v) => setBudget((x) => ({ ...x, elPrice: v === BUDGET_DEFAULTS.elPrice ? undefined : v }))} />
         <NumberField label="Hushållsel per år" value={s.householdKwh ?? BUDGET_DEFAULTS.householdKwh} unit="kWh" onCommit={(v) => setBudget((x) => ({ ...x, householdKwh: v === BUDGET_DEFAULTS.householdKwh ? undefined : v }))} />
       </div>
+      {b.solar && (
+        <>
+          <div className="result-options">
+            <NumberField label="Solel ni använder själva" value={Math.round(b.solar.share * 100)} unit="%" onCommit={(v) => setBudget((x) => ({ ...x, solarOwn: v === Math.round(b.solar!.suggested * 100) ? undefined : Math.min(100, v) }))} />
+            <NumberField label="Betalt för såld el" value={s.solarSell ?? BUDGET_DEFAULTS.solarSell} unit="kr/kWh" decimals={2} onCommit={(v) => setBudget((x) => ({ ...x, solarSell: v === BUDGET_DEFAULTS.solarSell ? undefined : v }))} />
+          </div>
+          <p className="note">
+            Andelen ni använder själva är en tumregel för ett hus utan batteri. Den blir högre om ni laddar bilen eller kör tvätt och varmvatten mitt på dagen. Skattereduktionen på 60 öre för såld el togs bort 1 januari
+            2026, så den räknas inte med. Priset för solcellerna i kalkylen är före avdraget för grön teknik (ca 15 %). Fråga Skatteverket om det gäller ert bygge.
+          </p>
+        </>
+      )}
       <p className="note">
         Driften blir ca {kr(yearRun)} per år. Elpriset ska vara med nätavgift, energiskatt och moms. Energin kommer från husets
         energiberäkning (ventilation, uppvärmning och klimatort under fliken Bygg). Regler för bolån och skatter gäller från 1 april 2026:
