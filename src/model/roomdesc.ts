@@ -150,7 +150,8 @@ export function roomDescriptions(house: House): RoomDesc[] {
       const byType = new Map<string, typeof fixed>();
       for (const x of fixed) byType.set(x.type, [...(byType.get(x.type) ?? []), x]);
       const inredning = [...byType].map(([t, xs]) => {
-        const name = furnDef(t)!.name;
+        const base = furnDef(t)!.name;
+        const name = t !== 'hallflakt' ? base : `${base} (${[...new Set(xs.map((x) => (x.hobVent === 'ut' ? 'kanal ut' : 'kolfilter')))].join(' och ')})`;
         if (BY_METER.has(t)) return `${name}, ${(xs.reduce((s, x) => s + x.w, 0) / 1000).toFixed(1).replace('.', ',')} m`;
         return xs.length > 1 ? `${name} (${xs.length})` : name;
       });

@@ -1,3 +1,4 @@
+import { HobSection } from './HobSection';
 import { decorateFloor } from '../model/decorate';
 import { clearMeasures, deleteMeasure, measureLabel, measureLength } from '../model/measure';
 import type { House, Measure, Note, PlanText, PlanTextSize, Point } from '../model/types';
@@ -2641,6 +2642,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
       <h3>{def?.name ?? 'Möbel'}</h3>
       {def?.chimney && <ChimneyInfo f={f} />}
       {def?.cat === 'bilar' && <CarInfo f={f} />}
+      {(f.type === 'spis' || f.type === 'hallflakt') && <HobSection f={f} />}
       <NumberField label="Bredd" value={f.w} unit="mm" min={100} onCommit={(v) => set({ w: v })} />
       <NumberField label="Djup" value={f.d} unit="mm" min={100} onCommit={(v) => set({ d: v })} />
       <NumberField label="Höjd" value={f.h} unit="mm" min={5} onCommit={(v) => set({ h: v })} />
@@ -2700,7 +2702,7 @@ function FurnitureProps({ f }: { f: Furniture }) {
               const r = addFurniture(fl, f.type, { x: f.center.x + 300, y: f.center.y + 300 }, f.rotation);
               if (!r) return fl;
               id = r.id;
-              return updateFurniture(r.floor, r.id, { w: f.w, d: f.d, h: f.h, color: f.color });
+              return updateFurniture(r.floor, r.id, { w: f.w, d: f.d, h: f.h, color: f.color, hobVent: f.hobVent });
             });
             if (id) setSelection({ kind: 'furniture', id });
           }}

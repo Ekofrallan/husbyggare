@@ -210,7 +210,12 @@ function autoPoints(ctx: Ctx): ElPoint[] {
             point('uttag över bänk', fu, { x: fu.w / 2 - 150, y: back }, 1100, 'kök');
             break;
           case 'spis':
+          case 'hallflakt':
             point('spisuttag (3-fas)', fu, { x: 0, y: back }, 150, 'Spis/häll (3-fas 16 A)');
+            break;
+          case 'ugnsskap':
+            point('uttag ugn', fu, { x: -150, y: back }, 1700, 'Ugn (16 A)');
+            point('uttag mikro', fu, { x: 150, y: back }, 1700);
             break;
           case 'kyl':
             point('uttag kyl/frys', fu, { x: 0, y: back }, 1950);

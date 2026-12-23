@@ -93,7 +93,7 @@ const FRONT_NEED: Record<string, { warn: number; info: number; what: string }> =
   sang: { warn: 400, info: 600, what: 'sängen' },
 };
 const frontGroup = (t: string): keyof typeof FRONT_NEED | null => {
-  if (['kokbank', 'diskbank', 'spis', 'kyl', 'diskmaskin'].includes(t)) return 'kok';
+  if (['kokbank', 'diskbank', 'spis', 'hallflakt', 'ugnsskap', 'kyl', 'diskmaskin'].includes(t)) return 'kok';
   if (['garderob', 'byra', 'bokhylla'].includes(t)) return 'forvaring';
   if (['wc', 'handfat', 'dusch', 'badkar', 'tvattmaskin', 'tvattpelare', 'torktumlare'].includes(t)) return 'bad';
   if (t === 'skrivbord') return 'skrivbord';

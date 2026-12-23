@@ -970,3 +970,15 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   ovanför ett bord och annars minst 2,05 m. I andra rum sitter en kupa i taket. De döljs med Möbler i Visa och med "Väggar nere".
 - **Takhöjd vid en punkt** (`src/model/roomheight.ts`): räknar upp genom luftrum och till snedtaket. Lampor och elritningens takuttag sitter där.
 - **Köksfläkt över köksö** (`koksflakto`): finns bland möblerna, och Inred rummen hänger upp den över en spis som inte står mot en vägg.
+
+## Häll med inbyggd fläkt (2026-12-24)
+- **Möblerna:** "Häll med inbyggd fläkt" (`hallflakt`, 80 × 60 cm) och "Högskåp med ugn och mikro" (`ugnsskap`), eftersom hällen saknar ugn.
+  En vanlig spis kan bytas med en knapp i panelen (`src/ui/HobSection.tsx`). Köksfläkten ovanför tas då bort. Inred rummen hänger ingen
+  fläkt över hällen.
+- **Fläktens luft** (`hobVent`): kolfilter (standard, luften tillbaka i köket) eller kanal ut genom väggen.
+- **Kanalen** (`src/construction/hobduct.ts`): går under golvet till närmaste yttervägg där ingen dörr eller lågt fönster är i vägen, och ut
+  genom ett fasadgaller. Den visas i ventilationslagret och finns i material och kostnad. Den räknas fram och sparas inte.
+- **Råd och varningar:** ugn saknas, köksfläkt hänger kvar ovanför, eldstad i huset, ersättningsluft, inte till FTX, i plattan före gjutning.
+- **El:** hällen får trefasuttag som spisen, ugnen en egen grupp och mikron ett uttag.
+- **Mått** från Bosch produktblad PXX895D66E och PVQ890H26E: glas 816 × 527 mm, 223 mm djup ner i skåpet, 7,4 kW, 500–622 m³/h med
+  kanal ut. Priserna är uppskattningar.

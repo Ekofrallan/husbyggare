@@ -134,6 +134,8 @@ Alla idéer som egna punkter. Inget här är bestämt.
 - [ ] Läslänk: planritningen i besöksläget, välja rum att hoppa till, och lämna en kommentar.
 
 ### Huset
+- [x] Häll med inbyggd fläkt, med kolfilter eller kanal ut, och högskåp med ugn: klart 2026-12-24 (se PLAN.md).
+- [ ] Hällfläkt: eget uteluftsintag som öppnas när fläkten går, och välja var kanalen kommer ut.
 - [ ] Balkong: takterrass med tätskikt över ett rum.
 - [ ] Balkong: trappa ner till marken, och tak eller markis över.
 - [ ] Balkong: runda eller L-formade balkonger, och möbler på balkongen.

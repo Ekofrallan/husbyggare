@@ -403,6 +403,52 @@ export const FURNITURE: FurnDef[] = [
     ],
     wallSnap: true,
   },
+  {
+    type: 'hallflakt',
+    name: 'Häll med inbyggd fläkt',
+    cat: 'kok',
+    w: 800,
+    d: 600,
+    h: 900,
+    color: WHITE,
+    parts: [
+      ...cabinet(800, [], false),
+      // Fronten sticker ut 4 mm så att den inte flimrar mot en bänk som ligger på samma plats
+      ...drawers(800, 284, 110, 870, 3),
+      { ...box(0, 10, 780, 510, 900, 906, '#121314'), r: 3 },
+      // Kokzoner på var sida om fläkten: ljusare ringar på glaset
+      ...[[-245, -110], [-245, 125], [245, -110], [245, 125]].flatMap(([x, y]) => [
+        cyl(x, y, 210, 210, 906, 907, '#3b3d40'),
+        cyl(x, y, 200, 200, 906, 908, '#18191a', false),
+      ]),
+      // Fläktens insug mitt i hällen, med galler
+      { ...box(0, -10, 130, 400, 906, 912, '#2a2c2e'), r: 3 },
+      ...[-40, -20, 0, 20, 40].map((x) => box(x, -10, 8, 370, 912, 914, '#6f7376', false)),
+    ],
+    wallSnap: true,
+  },
+  {
+    type: 'ugnsskap',
+    name: 'Högskåp med ugn och mikro',
+    cat: 'kok',
+    w: 600,
+    d: 600,
+    h: 2100,
+    color: WHITE,
+    parts: [
+      box(0, 0, 600, 520, 0, 100, '#555', false),
+      box(0, -10, 600, 580, 100, 2100),
+      ...drawers(600, 280, 110, 700, 2),
+      { ...box(0, 290, 594, 20, 702, 1296, '#1b1d1f', false), r: 3 },
+      { ...box(0, 301, 470, 4, 790, 1120, '#33383c', false), r: 3 },
+      { ...box(0, 320, 460, 16, 1160, 1178, STEEL, false), r: 6 },
+      { ...box(0, 290, 594, 20, 1300, 1676, '#1b1d1f', false), r: 3 },
+      { ...box(-50, 301, 400, 4, 1350, 1620, '#33383c', false), r: 3 },
+      ...doors(600, 280, 1680, 2100, 1, 'ner'),
+    ],
+    lines: [[-300, 300, 300, -300]],
+    wallSnap: true,
+  },
   { type: 'kyl', name: 'Kyl/frys', cat: 'kok', w: 600, d: 650, h: 1850, color: '#f0f0f0', parts: [box(0, -10, 600, 630, 0, 1850), ...doors(600, 305, 20, 1150, 1, 'sida'), ...doors(600, 305, 1150, 1850, 1, 'sida')], lines: [[-300, 325, 300, -325]], wallSnap: true },
   {
     type: 'hornskap',
@@ -774,6 +820,8 @@ const ROW_GROUP: Record<string, string> = {
   kokbank: 'kok',
   diskbank: 'kok',
   spis: 'kok',
+  hallflakt: 'kok',
+  ugnsskap: 'kok',
   diskmaskin: 'kok',
   kyl: 'kok',
   hornskap: 'kok',
@@ -788,7 +836,7 @@ const ROW_GROUP: Record<string, string> = {
   byra: 'byra',
 };
 const isBed = (t: string) => t.startsWith('sang');
-const KITCHEN_BASE = new Set(['kokbank', 'diskbank', 'spis', 'diskmaskin', 'hornskap', 'hornskaph']);
+const KITCHEN_BASE = new Set(['kokbank', 'diskbank', 'spis', 'hallflakt', 'diskmaskin', 'hornskap', 'hornskaph']);
 /** Hörnskåpets arm: −1 = längs vänstra väggen, +1 = högra, 0 = inget hörnskåp */
 export const cornerSide = (t: string): -1 | 0 | 1 => (t === 'hornskap' ? -1 : t === 'hornskaph' ? 1 : 0);
 /** Hur långt in under bordet en stol skjuts */

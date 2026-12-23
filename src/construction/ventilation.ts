@@ -11,6 +11,7 @@ import { toPlan } from '../model/furniture';
 import { wallLength } from '../model/ops';
 import { buildingFootprint, detectRooms, type Room } from '../model/rooms';
 import type { ClimateZone, Floor, FloorHeating, HeatSystem, House, Point, RoomType, VentSystem } from '../model/types';
+import { hasFireplace, hobDuct, hobVent } from './hobduct';
 import { area, buildElectrical, doorsOf, freeSpot, insideRoutes, nearestEdge, pickRoom, riserPoint } from './electrical';
 import { buildPlumbing } from './plumbing';
 import { roofModel, roofZAt } from '../model/roof';
@@ -95,7 +96,7 @@ function flowsOf(floors: Floor[], rooms: Room[][]) {
   floors.forEach((f, fi) => {
     for (const r of rooms[fi]) {
       if (r.type === 'kok') continue;
-      const k = (f.furniture ?? []).find((fu) => (fu.type === 'spis' || fu.type === 'diskbank') && pointInPolygon(fu.center, r.outline));
+      const k = (f.furniture ?? []).find((fu) => (fu.type === 'spis' || fu.type === 'hallflakt' || fu.type === 'diskbank') && pointInPolygon(fu.center, r.outline));
       if (k) exhaustRooms.push({ r, fi, q: 10, at: toPlan(k, { x: 0, y: k.d / 2 + 400 }), label: `Kök i ${r.name.toLowerCase()}` });
     }
   });
@@ -272,6 +273,38 @@ export function buildVentilation(house: House): LayerResult {
       box('Köksfläkt', p, sub(toPlan(fu, { x: 1, y: 0 }), toPlan(fu, { x: 0, y: 0 })), 600, 450, E(fi) + 1650, E(fi) + 1800, C.aggregat);
       duct('Köksfläkt – egen kanal genom taket', [v3(p, E(fi) + 1800), v3(p, hood('Takhuv köksfläkt', p, E(fi) + 1800))], 125, C.av);
       hoods++;
+    }
+  });
+  // Häll med inbyggd fläkt: kolfilter, eller en platt kanal under golvet ut genom fasaden
+  let hobs = 0;
+  let hobOut = 0;
+  let hobLen = 0;
+  let hobBends = 0;
+  let hobBlocked = 0;
+  floors.forEach((f, fi) => {
+    for (const fu of f.furniture ?? []) {
+      if (fu.type !== 'hallflakt') continue;
+      hobs++;
+      const along = sub(toPlan(fu, { x: 1, y: 0 }), toPlan(fu, { x: 0, y: 0 }));
+      const p = toPlan(fu, { x: 0, y: -fu.d / 4 });
+      box('Fläkt i hällen', toPlan(fu, { x: 0, y: 0 }), along, Math.min(560, fu.w - 60), 420, E(fi) + fu.h - 220, E(fi) + fu.h - 40, C.aggregat);
+      if (hobVent(fu) !== 'ut') continue;
+      const d = hobDuct(f, fu);
+      if (!d) {
+        hobBlocked++;
+        continue;
+      }
+      hobOut++;
+      hobLen += d.length + (fi === 0 ? 1200 : 900);
+      hobBends += d.bends + (fi === 0 ? 1 : 0);
+      const zf = fi === 0 ? E(fi) - 150 : E(fi) - JOIST / 2;
+      const zo = fi === 0 ? E(fi) + 300 : zf;
+      const end = d.route[d.route.length - 1];
+      const pts = [v3(p, E(fi) + fu.h - 220), ...d.route.map((q) => v3(q, zf)), v3(end, zo), v3(d.out, zo)];
+      for (let i = 1; i < pts.length; i++)
+        if (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z) > 1)
+          res.parts.push({ layer: 'vent', name: 'Hällfläkt – kanal ut genom väggen', color: C.av, shape: { t: 'pipe', a: pts[i - 1], b: pts[i], d: 150 } } as CPart);
+      box('Fasadgaller hällfläkt', d.out, d.along, 280, 40, zo - 90, zo + 90, '#3a3f45');
     }
   });
   // Uteluftsdon i torra rum (frånluftssystem)
@@ -625,6 +658,11 @@ export function buildVentilation(house: House): LayerResult {
   q('Ventilation', 'Överluftsdon/springa under dörrar', 'st', floors.reduce((s, f) => s + doorsOf(f).length, 0));
   q('Ventilation', 'Takhuv för avluft + väggaller för uteluft', 'st', ftx ? 2 : 1);
   q('Ventilation', 'Köksfläkt med egen kanal', 'st', hoods);
+  q('Ventilation', 'Häll med inbyggd fläkt (merkostnad mot en vanlig häll)', 'st', hobs);
+  q('Ventilation', 'Kolfilter till hällfläkt, med luftväg genom sockeln', 'st', hobs - hobOut);
+  q('Ventilation', 'Hällfläktens kanal, platt 220×90 mm', 'm', (hobLen / 1000) * 1.1, 'Tillverkarens eget kanalsystem');
+  q('Ventilation', 'Hällfläktens kanal: böjar', 'st', hobBends);
+  q('Ventilation', 'Fasadgaller med backspjäll till hällfläkt', 'st', hobOut);
   q('Ventilation', 'Isolering av kanaler på kall vind (100 mm)', 'm', (atticLen / 1000) * 1.1);
   if (heat.hydronic) {
     q('Uppvärmning', heat.label, 'st', 1);
@@ -677,6 +715,13 @@ export function buildVentilation(house: House): LayerResult {
           : `${r.name} är uppvärmt: det räknas in i Atemp och energiberäkningen, ligger på husets isolerade platta och får värme och frånluft (avgaser och fukt). Välj en isolerad garageport. Garaget räknas inte som boyta.`,
       });
     }
+  if (hobs > hobOut) res.notes.push({ level: 'info', text: 'Hällfläkt med kolfilter: luften renas och går tillbaka ut i köket, oftast genom sockeln. Fukten från matlagningen blir kvar, så kökets frånluftsdon behövs.' });
+  if (hobOut) {
+    res.notes.push({ level: 'info', text: `Hällfläkt med kanal ut: på full fart suger den ut ungefär 500–600 m³/h (140–170 l/s), medan husets ventilation är ${Math.round(total)} l/s. Lika mycket luft måste komma in, till exempel genom ett eget uteluftsintag. Koppla den inte till ${ftx ? 'FTX-aggregatet' : 'husets frånluft'} om inte tillverkaren tillåter det.` });
+    res.notes.push({ level: 'info', text: 'Hällfläktens kanal går under golvet. På bottenvåningen måste den ligga på plats innan plattan gjuts, och på en övervåning ska den få plats i bjälklaget. Följ tillverkarens regler för längd och böjar.' });
+    if (hasFireplace(house)) res.notes.push({ level: 'warn', text: 'Hällfläkten blåser ut luft och huset har en eldstad. Kommer det inte in nog med luft kan rök sugas in i huset. Stäm av med sotaren och ventilationsfirman, eller välj kolfilter.' });
+  }
+  if (hobBlocked) res.notes.push({ level: 'warn', text: 'En hällfläkt ska ha kanal ut, men det finns ingen fri yttervägg att dra den till. Välj kolfilter eller flytta hällen.' });
   if (set.heat === 'bergvarme') res.notes.push({ level: 'info', text: 'Bergvärme kräver anmälan/tillstånd hos kommunen för borrhålet (ofta 100–200 m djupt).' });
   if (atticLen > 0) res.notes.push({ level: 'info', text: 'Kanaler på kall vind ska isoleras (minst 100 mm) så att de inte kondenserar eller kyler tilluften.' });
   if (!exhaustRooms.some((x) => x.r.type !== 'kladkammare' && EXHAUST[x.r.type])) res.notes.push({ level: 'info', text: 'Inga våtrum eller kök är markerade – frånluften har lagts i det största rummet. Ange rumstyper så blir ventilationen rätt.' });

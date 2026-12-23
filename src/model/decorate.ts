@@ -140,7 +140,7 @@ export function decorateFloor(floor: Floor, house?: House): { floor: Floor; adde
     const h = tileHeight(p, w / 2);
     if (h >= 80) put('stankskydd', p, rotation, { w, h, z: 900 });
   };
-  const COUNTER_TYPES = ['kokbank', 'diskbank', 'spis', 'diskmaskin', 'hornskap', 'hornskaph'];
+  const COUNTER_TYPES = ['kokbank', 'diskbank', 'spis', 'hallflakt', 'diskmaskin', 'hornskap', 'hornskaph'];
   const ON_COUNTER = ['skarbrada', 'vattenkokare', 'skal', 'litenvaxt'];
   let onCounter = 0;
   for (const o of kept) {

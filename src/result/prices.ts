@@ -27,6 +27,12 @@ const RULES: Rule[] = [
   [/^Balkong: räcke .* spjälor/i, 1200, 700],
   [/^Balkong: räcke .* glas/i, 3500, 1000],
   [/^Balkong: plåtbeslag/i, 200, 300],
+  // Häll med inbyggd fläkt
+  [/^Häll med inbyggd fläkt/i, 17000, 1500],
+  [/^Kolfilter till hällfläkt/i, 2000, 500],
+  [/^Hällfläktens kanal, platt/i, 500, 400],
+  [/^Hällfläktens kanal: böjar/i, 500, 150],
+  [/^Fasadgaller med backspjäll/i, 1500, 1500],
   // Uppfart
   [/^Uppfart grus/i, 300, 250],
   [/^Uppfart asfalt/i, 450, 400],
