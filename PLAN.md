@@ -900,4 +900,5 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **Egen port 3004** (`VISA_PORT`) svarar bara på läslänkar, bilder och appens filer. Huvudporten 3002 har inget lösenord och får
   aldrig släppas ut på internet. 3004 är bunden till den egna datorn tills den släpps ut, t.ex. med Tailscale Funnel. Adressen
   utifrån skrivs i `.env` som `HUSBYGGARE_VISA_URL`. Saknas den pekar länken på 3002 och når bara hemma/Tailscale.
+  Beslut 2026-12-23: 3004 släpps inte ut, länkarna används bara hemma.
 - **Samtidigt:** servern skickar koden packad (gzip), och i gå-läget kan man gå och titta runt med var sitt finger.

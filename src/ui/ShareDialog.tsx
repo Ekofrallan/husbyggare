@@ -69,7 +69,13 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
                 Prova
               </a>
             </div>
-            {!share.outside && <p className="warn">Länken fungerar bara för den som når den här servern, alltså hemma eller via ert Tailscale.</p>}
+            {!share.outside && (
+              <p className="warn">
+                {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+                  ? 'Den här länken fungerar bara på den här datorn, eftersom du har öppnat Husbyggare som ”localhost”. Öppna Husbyggare med datorns namn eller IP-adress i stället och kopiera länken därifrån.'
+                  : 'Länken fungerar bara för den som når den här servern, alltså hemma eller via ert Tailscale.'}
+              </p>
+            )}
             <p className="note">
               Länken visar alltid huset som det senast sparades.
               {isDirty(house, link) && ' Du har ändringar som inte är sparade, de syns först när du sparar.'} Alla som har länken kan öppna den.
