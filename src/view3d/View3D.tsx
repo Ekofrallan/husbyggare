@@ -476,7 +476,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           <button
             onClick={() => {
               const q = QUALITY_ORDER[(QUALITY_ORDER.indexOf(quality) + 1) % QUALITY_ORDER.length];
-              if (q === 'snygg' && TOUCH && !confirm('Snygg bild hämtar ungefär 75 MB och kräver en snabb telefon. Fortsätta?')) return setQuality('snabb');
+              if (q === 'snygg' && TOUCH && !confirm('Snygg bild hämtar ungefär 75 MB och kräver en snabb telefon. Fortsätta? (Avbryt ger mellanläget.)')) return setQuality('mellan');
               saveQuality(q);
               setQuality(q);
             }}
