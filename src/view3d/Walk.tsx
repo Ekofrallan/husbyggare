@@ -13,6 +13,7 @@ import { withStairOpenings } from '../model/stairpass';
 import { voidRailings, windowVoids } from '../model/tallwindow';
 import { groundCut, GROUND_WALL, onGround } from '../model/ground';
 import { terrain } from '../model/terrain';
+import { BALC, builtBalconies } from '../model/balcony';
 
 /**
  * Gå-läget (förstapersonsvy): man går omkring i huset i ögonhöjd.
@@ -105,6 +106,13 @@ export function walkWorld(house: House, startFloor: Floor): WalkWorld {
         const g = stairGeometry(st, floorToFloor(f));
         for (const step of g.steps) surfaces.push({ inside: (p) => pointInPolygon(p, step.poly), top: e + step.n * g.rise, bottom: e });
       }
+  }
+
+  // Balkonger: golvet och räcket
+  for (const x of builtBalconies(house)) {
+    surfaces.push({ inside: (p) => pointInPolygon(p, x.poly), top: x.z, bottom: x.under });
+    for (const r of x.rails) segs.push({ a: r.a, b: r.b, half: 35, z0: x.z, z1: x.z + BALC.rail });
+    for (const { p, z0 } of x.posts) segs.push({ a: p, b: { x: p.x + 1, y: p.y }, half: BALC.post / 2, z0, z1: x.under });
   }
 
   // Marken runt huset (i nivå med bottenvåningen; inte över källaren eller i en nedgång till källaren)

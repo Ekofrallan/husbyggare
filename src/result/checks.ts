@@ -54,7 +54,7 @@ export interface CheckItem {
 
 const hasCellar = (h: House) => h.floors.some((f) => f.level < 0);
 const hasStairs = (h: House) => h.floors.some((f) => (f.stairs ?? []).length > 0);
-const hasRails = (h: House) => h.floors.some((f) => f.walls.some((w) => w.kind === 'racke'));
+const hasRails = (h: House) => h.floors.some((f) => (f.balconies ?? []).length > 0) || h.floors.some((f) => f.walls.some((w) => w.kind === 'racke'));
 const isFtx = (h: House) => (h.energy?.vent ?? 'ftx') === 'ftx';
 
 export const CHECKLIST: CheckItem[] = [

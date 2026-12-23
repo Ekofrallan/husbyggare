@@ -108,7 +108,9 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   lutning och skugga, med i kalkylen, månadskostnaden, 3D och ritningarna. Se PLAN.md.
 - [ ] Solceller, idéer: batteri, andra panelstorlekar, svarta takpannor med solceller, solel i energiberäkningen (primärenergitalet),
   paneler på en plats i trädgården, och jämföra instrålningen med PVGIS när tjänsten är öppen igen (stängd till 4 januari 2027).
-- [ ] **Balkong på övervåningen** med räcke och bärning, om det inte räcker med rumstypen Ute.
+- [x] **Balkong på övervåningen** (2026-12-23): sitter fast i ytterväggen, med stolpar eller utkragad, räcke av spjälor eller glas. Se PLAN.md.
+- [ ] Balkong, idéer: takterrass med tätskikt över ett rum, trappa ner till marken, tak eller markis över balkongen, runda eller
+  L-formade balkonger, möbler på balkongen, och att den följer med när man kopierar väggar.
 
 ### Visa och skicka
 - [ ] **Spara en rundtur som film** eller en 360-bild som går att titta på i mobilen.

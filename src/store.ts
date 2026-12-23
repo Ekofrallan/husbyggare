@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/ops';
+import { balconies } from './model/balcony';
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
 import type { MultiClip, MultiItem } from './model/multisel';
-import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, RoofWindowOpening, WallKind } from './model/types';
+import type { Balcony, ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, RoofWindowOpening, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { VIEWER } from './viewer';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
@@ -16,7 +17,7 @@ export interface TextDraft {
   size?: PlanTextSize;
 }
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text' | 'takfonster' | 'solceller';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text' | 'takfonster' | 'solceller' | 'balkong';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -34,6 +35,7 @@ export type Selection =
   | { kind: 'text'; id: string }
   | { kind: 'roofwin'; id: string }
   | { kind: 'solar'; id: string }
+  | { kind: 'balcony'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;
@@ -90,6 +92,8 @@ interface State {
   textDraft: TextDraft | null;
   /** Storleken på nästa takfönster (samma som det förra) */
   roofWinSize: { width: number; length: number; opens?: RoofWindowOpening };
+  /** Måtten på nästa balkong */
+  balcSize: Pick<Balcony, 'width' | 'depth' | 'support' | 'rail'>;
   setTextDraft: (d: TextDraft | null) => void;
   setNoteDraft: (p: Point | null) => void;
   /** Visa anteckningarna i ritningen och i 3D (sparas i webbläsaren) */
@@ -269,6 +273,7 @@ export const useStore = create<State>((set, get) => ({
   noteDraft: null,
   setNoteDraft: (noteDraft) => set({ noteDraft, selection: null }),
   roofWinSize: { width: 780, length: 1180 },
+  balcSize: { width: 3000, depth: 1600 },
   textDraft: null,
   setTextDraft: (textDraft) => set({ textDraft, selection: null }),
   showNotes: localStorage.getItem('husbyggare.showNotes') !== '0',
@@ -328,6 +333,8 @@ export const useStore = create<State>((set, get) => ({
     const { house, floorId, viewport, tool } = get();
     const floor = house.floors.find((f) => f.id === floorId)!;
     const pts = floor.walls.flatMap((w) => [w.a, w.b]);
+    // Balkongerna ska synas, och måttkedjorna utanför dem
+    for (const x of balconies(house)) if (x.floor.id === floorId || x.floor.level === floor.level + 1) pts.push(...x.poly);
     if (tool === 'tomt' && house.plot) pts.push(...house.plot.pts);
     if (!pts.length) {
       set({ view: { scale: 0.08, ox: viewport.w / 2, oy: viewport.h / 2 } });

@@ -19,6 +19,7 @@ import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
 import { chimneys } from '../model/chimney';
 import { PANEL_TOP, solarGroups } from '../model/solar';
+import { BALC, builtBalconies, railOf, supportOf, type Balc } from '../model/balcony';
 import { builtRoofWindows, ROOF_WINDOW_FRAME, roofWinCorners } from '../model/roofwindow';
 import { roofZAt } from '../model/roof';
 import { isShaped, insetConvex, shapeOutline, windowLayout } from '../model/windowstyle';
@@ -249,9 +250,40 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
     chimneyPrims.push(rect(x - r, front, x + r, c.top, c.kind === 'stal' ? '#eceeef' : '#e6d6cf'));
     chimneyPrims.push(rect(x - r * 1.3, c.top, x + r * 1.3, c.top + (c.kind === 'stal' ? 120 : 60), '#cfd2d5'));
   }
-  prims.push(...wallRects, ...roofPrims, ...chimneyPrims, ...openingPrims);
+  // Balkonger: de som vetter mot betraktaren ritas framför fasaden, de på gavlarna sedda från sidan bakom den
+  const balcPrims = (x: Balc): Prim[] => {
+    const out: Prim[] = [];
+    const box = (x0: number, z0: number, x1: number, z1: number, width: number, fill?: string) =>
+      out.push({ t: 'poly', pts: [{ x: x0, y: -z0 }, { x: x1, y: -z0 }, { x: x1, y: -z1 }, { x: x0, y: -z1 }], closed: true, fill, stroke: '#000', width, layer: 'FASAD' });
+    const hs = x.poly.map(h);
+    const [x0, x1] = [Math.min(...hs), Math.max(...hs)];
+    outMin = Math.min(outMin, x0);
+    outMax = Math.max(outMax, x1);
+    for (const { p, z0 } of x.posts) box(h(p) - BALC.post / 2, z0, h(p) + BALC.post / 2, x.under, LW.thin, '#fff');
+    if (supportOf(x.b) === 'stolpar' && x.posts.length && dot(x.out, S.toViewer) > 0.3) box(x0, x.under - BALC.beam, x1, x.under, LW.thin, '#fff');
+    const top = x.z + BALC.rail;
+    for (const r of x.rails) {
+      const [a, b] = [Math.min(h(r.a), h(r.b)), Math.max(h(r.a), h(r.b))];
+      if (b - a < 100) continue;
+      box(a - 25, top - 40, b + 25, top, LW.thin, '#fff');
+      const n = Math.max(1, railOf(x.b) === 'glas' ? Math.ceil((b - a) / 1300) : Math.round((b - a) / 110));
+      for (let i = 0; i <= n; i++) {
+        const s = a + ((b - a) * i) / n;
+        out.push({ t: 'line', a: { x: s, y: -x.z }, b: { x: s, y: -(top - 40) }, width: railOf(x.b) === 'glas' ? LW.thin : LW.hair, layer: 'FASAD' });
+      }
+    }
+    box(x0, x.under, x1, x.z, LW.medium, '#fff');
+    return out;
+  };
+  let outMin = minH;
+  let outMax = maxH;
+  const balcs = builtBalconies(house);
+  const facing = (x: Balc) => dot(x.out, S.toViewer);
+  const sideBalcs = balcs.filter((x) => Math.abs(facing(x)) <= 0.3).flatMap(balcPrims);
+  const frontBalcs = balcs.filter((x) => facing(x) > 0.3).flatMap(balcPrims);
+  prims.push(...sideBalcs, ...wallRects, ...roofPrims, ...chimneyPrims, ...openingPrims, ...frontBalcs);
   // Mark: följer lutningen längs fasaden. Det som ligger under marken döljs, och källarens väggar ritas streckade.
-  const prof = Number.isFinite(front) ? groundProfile(house, mul(S.toViewer, front), S.right, minH - Math.max(P(12), 4000), maxH + Math.max(P(12), 4000), [[minH, maxH]]) : null;
+  const prof = Number.isFinite(front) ? groundProfile(house, mul(S.toViewer, front), S.right, outMin - Math.max(P(12), 4000), outMax + Math.max(P(12), 4000), [[minH, maxH]]) : null;
   if (prof) {
     const yb = -lowest + 1500;
     const L = prof.line;
@@ -281,9 +313,9 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
       const lb = prof.label;
       if (lb) prims.push({ t: 'text', p: { x: lb.p.x, y: lb.p.y + (lb.below ? P(3) : -P(1)) }, text: 'befintlig mark', size: 2, anchor: 'middle', layer: 'MARK' });
     }
-  } else prims.push({ t: 'line', a: { x: minH - P(12), y: 0 }, b: { x: maxH + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
+  } else prims.push({ t: 'line', a: { x: outMin - P(12), y: 0 }, b: { x: outMax + P(12), y: 0 }, width: LW.wall, layer: 'MARK' });
   // Höjdmarkeringar till höger
-  const lx = prof ? Math.max(maxH + P(14), prof.line[prof.line.length - 1].x + P(3)) : maxH + P(14);
+  const lx = prof ? Math.max(outMax + P(14), prof.line[prof.line.length - 1].x + P(3)) : outMax + P(14);
   for (const l of levels) {
     const s = P(1.6);
     prims.push({

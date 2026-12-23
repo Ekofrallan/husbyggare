@@ -11,6 +11,7 @@ import { furniturePrims } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { levelLabel } from './ground';
 import { solarGroups } from '../model/solar';
+import { builtBalconies } from '../model/balcony';
 import { builtRoofWindows } from '../model/roofwindow';
 import { terrain } from '../model/terrain';
 
@@ -41,6 +42,7 @@ export function buildSitePlan(house: House, scale: number): Drawing | null {
 
   // Huset: takets delar sedda uppifrån, och fasadlivet streckat
   const fp = houseFootprint(house);
+  for (const x of builtBalconies(house)) prims.push({ t: 'poly', pts: x.poly, closed: true, fill: '#f2f2f2', stroke: '#000', width: LW.thin, layer: 'VAGG_YTTER' });
   const roof = (roofModel(house)?.polys ?? []).filter((p) => p.kind === 'roof');
   if (roof.length) {
     for (const p of roof)

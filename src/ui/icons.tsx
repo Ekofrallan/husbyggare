@@ -45,6 +45,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path {...P} d="M5.3 13 C6 10.5 10.5 10 12.3 6" strokeDasharray="1.4 1.6" strokeWidth={0.9} />
     </>
   ),
+  balkong: (
+    <>
+      <path {...P} d="M2 3 V14 M2 9.5 H14 M4.5 9.5 V5 H13.5 V9.5 M7.5 5 V9.5 M10.5 5 V9.5" strokeWidth={1.3} />
+      <path {...P} d="M12.5 9.5 V14" />
+    </>
+  ),
   door: (
     <>
       <path {...P} d="M3 14 V3" strokeWidth={2} />

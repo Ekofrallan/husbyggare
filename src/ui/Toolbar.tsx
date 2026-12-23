@@ -31,6 +31,7 @@ const TOOL_GROUPS: { title: string; tools: { id: Tool; label: string; key: strin
     tools: [
       { id: 'door', label: 'Dörr', key: 'D', tip: 'Dörr, skjutdörr, garageport eller öppning' },
       { id: 'window', label: 'Fönster', key: 'F', tip: 'Fönster' },
+      { id: 'balkong', label: 'Balkong', key: 'B', tip: 'Balkong på övervåningen, med räcke och stolpar' },
     ],
   },
   {

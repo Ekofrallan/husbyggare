@@ -377,6 +377,8 @@ export interface Floor {
   texts?: PlanText[];
   /** Takfönster i taket ovanför våningen */
   roofWindows?: RoofWindow[];
+  /** Balkonger som sitter på våningens ytterväggar */
+  balconies?: Balcony[];
   /** Underlägg: en bild att rita ovanpå (bara i 2D) */
   underlay?: Underlay;
   /**
@@ -384,6 +386,24 @@ export interface Floor {
    * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
    */
   knee?: number;
+}
+
+export type BalconySupport = 'stolpar' | 'utkragad';
+export type BalconyRail = 'spjalor' | 'glas';
+
+/** Balkong på en yttervägg. offset = mitten, mätt från väggens början (kan ligga utanför väggen om fasaden är delad) */
+export interface Balcony {
+  id: Id;
+  wallId: Id;
+  offset: number;
+  /** Längs väggen */
+  width: number;
+  /** Ut från fasaden */
+  depth: number;
+  /** Saknas = stolpar */
+  support?: BalconySupport;
+  /** Saknas = spjälor */
+  rail?: BalconyRail;
 }
 
 export type RoofWindowOpening = 'vrid' | 'topp' | 'fast';

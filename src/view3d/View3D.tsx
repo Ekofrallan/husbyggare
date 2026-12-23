@@ -30,6 +30,7 @@ import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './mat
 import { ConstructionView } from './ConstructionView';
 import { builtRoofWindows, cutRoofPolys } from '../model/roofwindow';
 import { RoofWindows3D } from './RoofWindows3D';
+import { Balconies3D } from './Balconies3D';
 import { solarGroups } from '../model/solar';
 import { Solar3D } from './Solar3D';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
@@ -415,6 +416,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
             night={night}
           />
         ))}
+        {show.yttervagg && !show.bjalklag && !show.stomme && <Balconies3D floorIds={visible.map((f) => f.id)} glass={mat.glass} />}
         {/* Kvällsljus: tända taklampor */}
         {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} shadows={quality === 'snygg'} />}
 

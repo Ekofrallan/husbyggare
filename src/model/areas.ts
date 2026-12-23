@@ -8,6 +8,7 @@
 // - Under snedtak mäts golvet där takhöjden är minst 1,90 m, och 60 cm till ut under snedtaket.
 // - BTA (bruttoarea) mäts till utsidan av ytterväggarna. OPA (öppenarea) är carport, altan och balkong
 //   med öppna sidor.
+import { builtBalconies } from './balcony';
 import { ceilingAt } from './ceiling';
 import { add, clipToConvex, leftNormal, mul, pointInPolygon, polygonArea, projectOnSegment, sub, normalize } from './geometry';
 import { floorBelow, floorElevations, floorHeight, floorToFloor, sortedFloors, stairGeometry } from './levels';
@@ -266,6 +267,7 @@ export function houseAreas(house: House): HouseAreas {
       if (basement) sum.bia += a;
       else sum.boa += a;
     }
+    for (const x of builtBalconies(house)) if (x.floor.id === floor.id) sum.opa += x.area;
     floors.push({ id: floor.id, name: floor.name, ...sum });
   }
   const total = floors.reduce((s, f) => ({ boa: s.boa + f.boa, bia: s.bia + f.bia, bta: s.bta + f.bta, opa: s.opa + f.opa }), { boa: 0, bia: 0, bta: 0, opa: 0 });

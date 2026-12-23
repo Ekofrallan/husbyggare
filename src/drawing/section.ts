@@ -16,6 +16,7 @@ import { clipOutside, groundProfile, levelLabel } from './ground';
 import { withStairOpenings } from '../model/stairpass';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
 import { solarGroups } from '../model/solar';
+import { BALC, builtBalconies } from '../model/balcony';
 import { builtRoofWindows, roofWinCorners, shaftBottom } from '../model/roofwindow';
 import { isShaped, shapeSpan } from '../model/windowstyle';
 
@@ -161,6 +162,23 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
       for (const [c0, c1] of cuts)
         iv = iv.flatMap(([a, b]): [number, number][] => (c1 <= a || c0 >= b ? [[a, b]] : ([[a, Math.min(b, c0)], [Math.max(a, c1), b]] as [number, number][]).filter(([p, q]) => q - p > 1)));
       for (const [x0, x1] of iv) cutFills.push(rect(x0, base - JOIST, x1, base, '#e2e2e2', 'TAK'));
+    }
+
+    // Balkonger som snittet går igenom: golvet och räcket
+    for (const b of builtBalconies(house)) {
+      if (b.floor.id !== f.id) continue;
+      for (const [x0, x1] of cutIntervals(b.poly, S)) {
+        minX = Math.min(minX, x0);
+        maxX = Math.max(maxX, x1);
+        cutFills.push(rect(x0, b.under, x1, b.z, '#e2e2e2', 'TAK'));
+        for (const r of b.rails) {
+          const [p, q] = [dot(sub(r.a, S.at), S.look), dot(sub(r.b, S.at), S.look)];
+          if (p < 0 === q < 0) continue;
+          const t = p / (p - q);
+          const xr = at({ x: r.a.x + (r.b.x - r.a.x) * t, y: r.a.y + (r.b.y - r.a.y) * t });
+          cutFills.push(rect(xr - 25, b.z, xr + 25, b.z + BALC.rail, '#fff', 'VAGG_INNER', LW.thin));
+        }
+      }
     }
 
     // Väggar som snittet går igenom (svarta), med öppningar där snittet går genom en dörr eller ett fönster
@@ -413,6 +431,8 @@ export function sectionMarkPrims(house: House, S: SectionLine, scale: number): P
     { x: b.maxX, y: b.minY },
     { x: b.maxX, y: b.maxY },
     { x: b.minX, y: b.maxY },
+    // Måttkedjorna ligger utanför balkongerna
+    ...builtBalconies(house).flatMap((x) => x.poly),
   ].map((p) => dot(sub(p, S.at), S.right));
   const lo = Math.min(...corners) - ext;
   const hi = Math.max(...corners) + ext;

@@ -240,7 +240,9 @@ function clampOpenings(floor: Floor): Floor {
     if (width > L) continue;
     openings.push({ ...o, width, offset: clamp(o.offset, width / 2, L - width / 2) });
   }
-  return { ...floor, openings };
+  // Balkonger vars vägg är borta försvinner med den
+  const balconies = floor.balconies?.filter((b) => floor.walls.some((w) => w.id === b.wallId));
+  return { ...floor, openings, ...(floor.balconies ? { balconies: balconies?.length ? balconies : undefined } : {}) };
 }
 
 // ---------- Rum ----------
@@ -273,6 +275,9 @@ function splitWallAt(floor: Floor, wall: Wall, p: Point): Floor {
           ? { ...o, wallId: w1.id }
           : { ...o, wallId: w2.id, offset: o.offset - d },
     ),
+    ...(floor.balconies
+      ? { balconies: floor.balconies.map((b) => (b.wallId !== wall.id ? b : b.offset <= d ? { ...b, wallId: w1.id } : { ...b, wallId: w2.id, offset: b.offset - d })) }
+      : {}),
   };
 }
 
@@ -324,6 +329,17 @@ function mergeCollinear(floor: Floor): Floor {
           }
           return o;
         }),
+        ...(f.balconies
+          ? {
+              balconies: f.balconies.map((b) =>
+                b.wallId === w1.id
+                  ? { ...b, wallId: merged.id, offset: r1 ? L1 - b.offset : b.offset }
+                  : b.wallId === w2.id
+                    ? { ...b, wallId: merged.id, offset: L1 + (r2 ? L2 - b.offset : b.offset) }
+                    : b,
+              ),
+            }
+          : {}),
       };
       changed = true;
       break;

@@ -36,6 +36,7 @@ import { projectOnSegment } from '../model/geometry';
 import { pointInPolygon } from '../model/geometry';
 import { roofModel } from '../model/roof';
 import { deleteSolar, solarGroups, togglePanel, updateSolar, type SolarGroup } from '../model/solar';
+import { addBalcony, BALC, balconies, balconySpot, deleteBalcony, tryBalcony, updateBalcony, type Balc } from '../model/balcony';
 import { addRoofWindow, deleteRoofWindow, roofWindows, tryRoofWindow, updateRoofWindow, type RoofWin } from '../model/roofwindow';
 import { FloorBar } from './FloorBar';
 import { PlotDraft, PlotLayer } from './PlotLayer';
@@ -44,7 +45,7 @@ import { prickPolys } from '../model/detaljplan';
 import { StairSymbol } from './StairSymbol';
 import { shiftedWall } from '../model/wallshift';
 import { northDeg } from '../model/north';
-import { outerDimSides } from '../drawing/plan';
+import { balconyPolys, dimPush, outerDimSides } from '../drawing/plan';
 import { addFoundation, deleteFoundation, foundationInfo, foundationPoly, hitFoundation, plintPoints, updateFoundation } from '../model/foundations';
 
 /** Luftrum: inget golv – vit yta med streckat kryss, som ett hål i bjälklaget */
@@ -124,6 +125,8 @@ type Drag =
   | { kind: 'textTip'; id: string; moved: boolean }
   | { kind: 'textNew'; start: Point }
   | { kind: 'roofwin'; id: string; start: Point; at0: Point; moved: boolean }
+  /** Flytta en balkong längs huset, eller dra i en kant */
+  | { kind: 'balcony'; id: string; grab: BalcGrab; start: Point; c0: Point; edge: number; moved: boolean }
   /** Flytta en grupp solpaneler (utan att dra: panelen man klickade på) */
   | { kind: 'solar'; id: string; start: Point; at0: Point; panel: string; was: boolean; moved: boolean }
   /** Flytta underlägget (bilden under ritningen) */
@@ -132,6 +135,54 @@ type Drag =
 /** Vridhandtagets läge: en bit bakom möbeln (lokal −y), avstånd i mm */
 function furnHandle(f: { center: Point; rotation: number; d: number }, gap: number): Point {
   return toPlan(f, { x: 0, y: -f.d / 2 - gap });
+}
+
+type BalcGrab = 'move' | 'depth' | 'left' | 'right';
+
+/** Handtagen på en balkongs tre fria kanter */
+const balcHandles = (x: Balc): { grab: BalcGrab; p: Point }[] => {
+  const mid = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const [p0, p1, p2, p3] = x.poly;
+  return [
+    { grab: 'depth', p: mid(p2, p3) },
+    { grab: 'left', p: mid(p0, p3) },
+    { grab: 'right', p: mid(p1, p2) },
+  ];
+};
+
+/** Balkong i ritningen: golv med brädor, räcke och area. over = sedd från våningen under (streckad, med stolparna) */
+function BalconySymbol({ x, px, selected, draft, over }: { x: Balc; px: (n: number) => number; selected?: boolean; draft?: boolean; over?: boolean }) {
+  const col = x.problem ? '#c0392b' : selected || draft ? '#2f6fde' : '#7a5c3a';
+  const pts = x.poly.map((p) => `${p.x},${p.y}`).join(' ');
+  const line = (k: string, a: Point, b: Point, w: number, c = col) => <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={c} strokeWidth={w} />;
+  const posts = x.posts.map(({ p }, i) => <rect key={`p${i}`} x={p.x - BALC.post / 2} y={p.y - BALC.post / 2} width={BALC.post} height={BALC.post} fill={over ? '#59616c' : 'none'} stroke="#59616c" strokeWidth={px(0.8)} strokeDasharray={over ? undefined : `${px(2)} ${px(2)}`} />);
+  if (over)
+    return (
+      <g pointerEvents="none" className="balcony-over">
+        <polygon points={pts} fill="none" stroke="#8a7a66" strokeWidth={px(1)} strokeDasharray={`${px(6)} ${px(4)}`} />
+        {posts}
+      </g>
+    );
+  const boards: React.ReactNode[] = [];
+  const [p0, p1, p2, p3] = x.poly;
+  for (let d = 145; d < x.b.depth; d += 145) {
+    const at = (a: Point, b: Point) => ({ x: a.x + ((b.x - a.x) * d) / x.b.depth, y: a.y + ((b.y - a.y) * d) / x.b.depth });
+    boards.push(line(`b${d}`, at(p0, p3), at(p1, p2), px(0.5), '#c9ab84'));
+  }
+  const c = { x: (p0.x + p2.x) / 2, y: (p0.y + p2.y) / 2 };
+  return (
+    <g pointerEvents="none" opacity={draft ? 0.7 : 1} className="balcony">
+      <polygon points={pts} fill={x.problem ? '#f3c4bd' : '#ead7bb'} stroke={col} strokeWidth={px(selected ? 2 : 1)} />
+      {boards}
+      {posts}
+      {x.rails.map((r, i) => line(`r${i}`, r.a, r.b, Math.max(50, px(2)), col))}
+      <text x={c.x} y={c.y} fontSize={px(12)} textAnchor="middle" dominantBaseline="middle" fill="#4a3a26" stroke="#ead7bb" strokeWidth={px(3)} paintOrder="stroke">
+        {x.b.width / px(1) > 115 ? 'Balkong ' : ''}
+        {x.area.toFixed(1).replace('.', ',')} m²
+      </text>
+      {selected && balcHandles(x).map((h) => <circle key={h.grab} cx={h.p.x} cy={h.p.y} r={px(6)} fill="#fff" stroke="#2f6fde" strokeWidth={px(2)} />)}
+    </g>
+  );
 }
 
 /** Takfönster i ritningen: streckad kontur med kryss */
@@ -176,6 +227,8 @@ const BG = '#f6f3ec';
 
 const HINTS: Record<string, string> = {
   solceller: 'Fyll ett takfall från panelen till höger. Dra i gruppen för att flytta den. Klicka på en panel i den markerade gruppen för att ta bort den eller lägga tillbaka den.',
+  balkong: 'Klicka vid den yttervägg där balkongen ska sitta. Mitten fäster mot dörrar och fönster (Alt = fritt). Dra för att flytta, dra i handtagen för att ändra måtten.',
+  balkongUpper: 'Balkonger sitter på övervåningen – byt våning med PgUp, eller lägg till en våning på fliken Våning.',
   takfonster: 'Klicka i ritningen där takfönstret ska sitta. Dra för att flytta det. Röd ram = det går inte att bygga där, panelen säger varför.',
   select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort. Shift-klicka eller dra en ruta med Shift för att markera flera, Ctrl+A markerar allt.',
   multi: 'Dra för att flytta det markerade · piltangenter flyttar 1 cm (Shift 10 cm) · Q/E vrider 90° · Ctrl+C kopierar, Ctrl+V klistrar in (även på en annan våning) · Delete tar bort · Shift-klicka för att lägga till eller ta bort.',
@@ -382,6 +435,27 @@ export function PlanEditor() {
     return null;
   };
   const hitRoofWin = (p: Point) => roofWins.slice().reverse().find((w) => pointInPolygon(p, w.hole)) ?? null;
+  // Balkongerna på våningen, och de som sitter på våningen ovanför
+  const balcSize = useStore((s) => s.balcSize);
+  const allBalc = balconies(house);
+  const balcs = allBalc.filter((x) => x.floor.id === floor.id);
+  const balcsOver = allBalc.filter((x) => x.floor.level === floor.level + 1 && !x.problem);
+  /** Balkongen under pekaren, och ett handtag om den redan är markerad */
+  const hitBalc = (p: Point): { x: Balc; grab: BalcGrab } | null => {
+    const sel = balcs.find((x) => selection?.kind === 'balcony' && selection.id === x.b.id);
+    const h = sel && balcHandles(sel).find((q) => dist(q.p, p) < px(11));
+    if (sel && h) return { x: sel, grab: h.grab };
+    const x = balcs.slice().reverse().find((q) => pointInPolygon(p, q.poly));
+    return x ? { x, grab: 'move' } : null;
+  };
+  const grabBalc = (hb: { x: Balc; grab: BalcGrab }, raw: Point) => {
+    st().setSelection({ kind: 'balcony', id: hb.x.b.id });
+    st().beginTransient();
+    const sg = hb.grab === 'left' ? -1 : 1;
+    // edge = den kant som ligger kvar när man drar i en sida
+    const edge = -(sg * hb.x.b.width) / 2;
+    drag.current = { kind: 'balcony', id: hb.x.b.id, grab: hb.grab, start: raw, c0: hb.x.c, edge, moved: false };
+  };
   const [measureHover, setMeasureHover] = useState<MeasureSnap | null>(null);
   const measureTgt = useMemo(() => measureTargets(floor, wallPolys, f2f), [floor, wallPolys, f2f]);
 
@@ -548,6 +622,10 @@ export function PlanEditor() {
     }
     if (sel.kind === 'solar') {
       st().applyHouse((h) => deleteSolar(h, sel.id));
+      st().setSelection(null);
+    }
+    if (sel.kind === 'balcony') {
+      st().apply((f) => deleteBalcony(f, sel.id));
       st().setSelection(null);
     }
     if (sel.kind === 'roofwin') {
@@ -750,6 +828,10 @@ export function PlanEditor() {
       case 'X':
         st().setTool('text');
         break;
+      case 'b':
+      case 'B':
+        st().setTool('balkong');
+        break;
       case 'u':
       case 'U':
         st().setTool('uppfart');
@@ -894,6 +976,17 @@ export function PlanEditor() {
       st().setSelection({ kind: 'solar', id: hs.g.f.id });
       st().beginTransient();
       drag.current = { kind: 'solar', id: hs.g.f.id, start: raw, at0: hs.g.f.at, panel: hs.q.key, was, moved: false };
+      return;
+    }
+    if (tool === 'balkong') {
+      const hb = hitBalc(raw);
+      if (hb) return grabBalc(hb, raw);
+      if (floor.level < 1) return;
+      const spot = balconySpot(floor, raw, balcSize.width, 3000, e.altKey ? 0 : 150);
+      if (!spot) return st().setSelection(null);
+      const r = addBalcony(floor, { ...balcSize, ...spot });
+      st().apply(() => r.floor);
+      st().setSelection({ kind: 'balcony', id: r.id });
       return;
     }
     if (tool === 'takfonster') {
@@ -1104,6 +1197,13 @@ export function PlanEditor() {
       }
     }
 
+    // Balkonger ligger utanför huset: handtag på den markerade, annars bara där inget annat ligger
+    if (balcs.length) {
+      const hb = hitBalc(raw);
+      const cur = st().selection;
+      if (hb && ((cur?.kind === 'balcony' && cur.id === hb.x.b.id) || !hitItems(raw).length)) return grabBalc(hb, raw);
+    }
+
     // Takfönster: klick i det markerade flyttar det. Annars väljs det som ligger under (möbler) först
     if (roofWins.length) {
       const cur = st().selection;
@@ -1269,6 +1369,27 @@ export function PlanEditor() {
       const r = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / 10) * 10);
       const at = { x: r(d.at0.x + raw.x - d.start.x), y: r(d.at0.y + raw.y - d.start.y) };
       st().transientHouse((h) => updateSolar(h, d.id, { at }));
+      return;
+    }
+    if (d?.kind === 'balcony') {
+      if (!d.moved && dist(raw, d.start) < px(4)) return;
+      const x = balconies(st().house).find((q) => q.b.id === d.id);
+      if (!x) return;
+      d.moved = true;
+      const r = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / 50) * 50);
+      if (d.grab === 'move') {
+        const spot = balconySpot(floor, add(d.c0, sub(raw, d.start)), x.b.width, 1e6, e.altKey ? 0 : 150);
+        if (spot) st().transient((f) => updateBalcony(f, d.id, spot));
+      } else if (d.grab === 'depth') {
+        const depth = Math.max(BALC.minD, Math.min(BALC.maxD, r(dot(sub(raw, d.c0), x.out))));
+        st().transient((f) => updateBalcony(f, d.id, { depth }));
+      } else {
+        const sg = d.grab === 'left' ? -1 : 1;
+        const width = Math.max(BALC.minW, Math.min(BALC.maxW, r(sg * (dot(sub(raw, d.c0), x.u) - d.edge))));
+        // Mitten hamnar halva bredden från kanten som ligger kvar
+        const shift = d.edge + (sg * width) / 2 - dot(sub(x.c, d.c0), x.u);
+        st().transient((f) => updateBalcony(f, d.id, { width, offset: Math.round(x.b.offset + shift) }));
+      }
       return;
     }
     if (d?.kind === 'roofwin') {
@@ -1523,7 +1644,7 @@ export function PlanEditor() {
       return;
     }
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'roofwin' || d.kind === 'solar' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'roofwin' || d.kind === 'balcony' || d.kind === 'solar' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1577,6 +1698,8 @@ export function PlanEditor() {
               ? HINTS.text
             : tool === 'solceller'
               ? HINTS.solceller
+            : tool === 'balkong'
+              ? floor.level < 1 ? HINTS.balkongUpper : HINTS.balkong
             : tool === 'takfonster'
               ? HINTS.takfonster
             : tool === 'matt'
@@ -2056,6 +2179,18 @@ export function PlanEditor() {
           {(floor.measures ?? []).map((m) => (
             <MeasureSymbol key={m.id} a={m.a} b={m.b} px={px} selected={selection?.kind === 'measure' && selection.id === m.id} />
           ))}
+          {/* Balkonger: våningens egna, och streckat de som sitter ovanför */}
+          {balcsOver.map((x) => (
+            <BalconySymbol key={x.b.id} x={x} px={px} over />
+          ))}
+          {balcs.map((x) => (
+            <BalconySymbol key={x.b.id} x={x} px={px} selected={selection?.kind === 'balcony' && selection.id === x.b.id} />
+          ))}
+          {tool === 'balkong' && floor.level > 0 && hover && !drag.current && !hitBalc(hover.raw) && (() => {
+            const spot = balconySpot(floor, hover.raw, balcSize.width);
+            const x = spot && tryBalcony(house, floor, { id: '', ...balcSize, ...spot });
+            return x ? <BalconySymbol x={x} px={px} draft /> : null;
+          })()}
           {/* Takfönster (streckade, de sitter ovanför) */}
           {roofWins.map((w) => (
             <RoofWinSymbol key={w.rw.id} w={w} px={px} selected={selection?.kind === 'roofwin' && selection.id === w.rw.id} />
@@ -2210,7 +2345,7 @@ export function PlanEditor() {
         )}
 
         {/* Snäppmarkör */}
-        {hover && tool !== 'select' && tool !== 'solceller' && tool !== 'takfonster' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
+        {hover && tool !== 'select' && tool !== 'solceller' && tool !== 'takfonster' && tool !== 'balkong' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
           <SnapMarker s={toScreen(hover.snap.p)} kind={hover.snap.kind} />
         )}
         {tool === 'select' &&
@@ -2509,14 +2644,17 @@ function OpeningSymbol({
 /** Måttkedjor utanför huset, som på en arkitektritning: hörn och öppningar, och totalmåttet längst ut */
 function OuterDims({ floor, rooms, toScreen, scale }: { floor: Floor; rooms: Room[]; toScreen: (p: Point) => Point; scale: number }) {
   const sides = useMemo(() => outerDimSides(floor, rooms, wallPolygons(floor)), [floor, rooms]);
+  const house = useStore((s) => s.house);
   if (scale < 0.015) return null;
+  const clear = balconyPolys(house, floor);
   const out: React.ReactNode[] = [];
   sides.forEach((s, si) => {
+    const push = dimPush(s, clear);
     const chains = s.xs.length > 2 ? [s.xs, [s.lo, s.hi]] : [[s.lo, s.hi]];
     chains.forEach((xs, ci) => {
       // Avstånd ut från husets kant i skärmpixlar
       const off = (ci === 0 && chains.length > 1 ? 44 : 70) / scale;
-      const line = s.base + s.dir * off;
+      const line = s.base + s.dir * (push + off);
       const pt = (along: number, across: number) => toScreen(s.horizontal ? { x: along, y: across } : { x: across, y: along });
       const a = pt(xs[0], line);
       const b = pt(xs[xs.length - 1], line);

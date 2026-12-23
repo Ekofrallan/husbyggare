@@ -932,3 +932,18 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   minuspost: egen användning × elpriset + såld el × 0,50 kr. Andelen man använder själv är en tumregel (`ownUseShare`), och går att ändra.
   60-öringen för såld el finns inte sedan 1 januari 2026. Bankens kalkyl räknar inte med solelen.
 - **Kommer med i:** 3D, fasader, sektioner, situationsplan, materiallistan, kalkylen, jämförelsen, råden för tak och el, spegling och läslänken.
+
+## Balkong (2026-12-23)
+- **Verktyget:** Balkong (B) i verktygsraden. Klicka vid en yttervägg på övervåningen. Dra för att flytta längs huset, dra i handtagen
+  för bredd och djup. Panelen (`src/ui/BalconySection.tsx`) har mått, bärning (stolpar eller utkragad), räcke (spjälor eller glas)
+  och en knapp som sätter in en dörr ut, eller byter fönstret mot en dörr om väggen är full.
+- **Modellen** (`src/model/balcony.ts`): `floor.balconies` sparar vägg, läge längs väggen, bredd och djup, som en öppning. Den följer med
+  när väggen flyttas, delas, slås ihop eller speglas, och försvinner med väggen. Räcket utelämnas där huset står i vägen.
+- **Går det inte att bygga** (inte yttervägg, nära marken, taket i vägen, mest inne i huset) blir den röd i 2D och är inte med i resten.
+  Varningar: ingen dörr ut, över ett rum (takterrass), utkragad över 1,2 m, djupare än 3 m, stolpe framför dörr eller garageport.
+- **Areor:** hela golvet räknas som OPA och i byggnadsarean, och avstånden till tomtgränsen mäts från balkongens kant. Det är försiktigt
+  räknat: en utkragad balkong räknas enligt standarden bara om den väsentligt påverkar hur marken under kan användas.
+- **Byggdelar** (`src/construction/balcony.ts`): trall, reglar 45×195 var 60:e cm, bärlina, bärbalk, stolpar 115×115 högst 3 m isär, plintar.
+  Måtten är schabloner som konstruktören ska räkna på. Priserna är egna uppskattningar.
+- **Kommer med i:** 3D, gå-läget (man kan gå ut på den), planritning (streckad med stolpar på våningen under), fasader, sektioner,
+  situationsplan, DXF, soltimmar och skugga, material och kostnad, spegling och läslänken. Måttkedjor och snittpilar läggs utanför.

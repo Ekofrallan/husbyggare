@@ -17,6 +17,16 @@ const RULES: Rule[] = [
   // Namn som annars skulle fångas av en bredare regel
   [/^Solpaneler/i, 2900, 1500],
   [/^Växelriktare, kablar/i, 28000, 18000],
+  // Balkong
+  [/^Balkong: golvbrädor/i, 350, 450],
+  [/^Balkong: golvregel/i, 90, 70],
+  [/^Balkong: bärlina/i, 180, 250],
+  [/^Balkong: bärbalk/i, 900, 400],
+  [/^Balkong: stolpe/i, 400, 300],
+  [/^Balkong: genomföring/i, 400, 900],
+  [/^Balkong: räcke .* spjälor/i, 1200, 700],
+  [/^Balkong: räcke .* glas/i, 3500, 1000],
+  [/^Balkong: plåtbeslag/i, 200, 300],
   // Uppfart
   [/^Uppfart grus/i, 300, 250],
   [/^Uppfart asfalt/i, 450, 400],

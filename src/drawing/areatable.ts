@@ -10,7 +10,7 @@ const DEFS: [string, string][] = [
   ['BIA', 'Biarea: garage, teknikrum (pannrum), uterum, förråd som bara nås utifrån och källare. I en suterrängvåning det som ligger mer än 6 m från en yttervägg mot det fria.'],
   ['BTA', 'Bruttoarea: alla våningar mätta till ytterväggarnas utsida.'],
   ['OPA', 'Öppenarea: carport, altan och balkong som är ritade med öppna sidor. Ytan under en utskjutande övervåning räknas bara om den är ritad så.'],
-  ['BYA', 'Byggnadsarea: ytan huset tar på marken, sett uppifrån. Takutsprång är inte medräknade.'],
+  ['BYA', 'Byggnadsarea: ytan huset tar på marken, sett uppifrån, med balkonger. Takutsprång är inte medräknade.'],
 ];
 
 export function areaTablePrims(a: HouseAreas, area: { x: number; y: number; w: number; h: number }): Prim[] {

@@ -13,6 +13,7 @@ import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } fro
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
+import { BALC, balconies, builtBalconies } from '../model/balcony';
 import { roofWindows } from '../model/roofwindow';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
@@ -104,8 +105,32 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
     prims.push({ t: 'text', p: { x: r.label.x, y: r.label.y + P(3.4) }, text: formatArea(r.area), size: 2.5, anchor: 'middle', layer: 'TEXT' });
   }
 
+  // Balkonger: golvet med räcke och area. De på våningen ovanför ritas streckade, med stolparna.
+  for (const x of house ? builtBalconies(house) : []) {
+    if (x.floor.id === floor0.id) {
+      const [p0, p1, p2, p3] = x.poly;
+      prims.push({ t: 'poly', pts: x.poly, closed: true, fill: '#fff', stroke: '#000', width: LW.thin, layer: 'VAGG_YTTER' });
+      for (let d = 145; d < x.b.depth; d += 145) {
+        const k = d / x.b.depth;
+        const on = (a: Point, b: Point) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+        prims.push({ t: 'line', a: on(p0, p3), b: on(p1, p2), width: 0.08, color: '#999', layer: 'MARK' });
+      }
+      for (const r of x.rails) prims.push({ t: 'line', a: r.a, b: r.b, width: LW.medium, layer: 'VAGG_INNER' });
+      const c = { x: (p0.x + p2.x) / 2, y: (p0.y + p2.y) / 2 };
+      const [hw, hh] = [P(8), P(3.4)];
+      prims.push(
+        { t: 'poly', pts: [{ x: c.x - hw, y: c.y - hh }, { x: c.x + hw, y: c.y - hh }, { x: c.x + hw, y: c.y + hh }, { x: c.x - hw, y: c.y + hh }], closed: true, fill: '#fff', layer: 'TEXT', cad: false },
+        { t: 'text', p: { x: c.x, y: c.y - P(0.4) }, text: 'Balkong', size: 2.5, anchor: 'middle', bold: true, layer: 'TEXT' },
+        { t: 'text', p: { x: c.x, y: c.y + P(2.6) }, text: formatArea(x.area), size: 2.2, anchor: 'middle', layer: 'TEXT' },
+      );
+    } else if (x.floor.level === floor0.level + 1) {
+      prims.push({ t: 'poly', pts: x.poly, closed: true, stroke: '#000', width: LW.hair, dash: true, layer: 'MARK' });
+      const r = BALC.post / 2;
+      for (const { p } of x.posts) prims.push({ t: 'poly', pts: [{ x: p.x - r, y: p.y - r }, { x: p.x + r, y: p.y - r }, { x: p.x + r, y: p.y + r }, { x: p.x - r, y: p.y + r }], closed: true, fill: '#000', layer: 'VAGG_YTTER' });
+    }
+  }
   prims.push(...roomDimPrims(rooms, P));
-  prims.push(...dimensionPrims(floor, rooms, polys, P));
+  prims.push(...dimensionPrims(floor, rooms, polys, P, house ? balconyPolys(house, floor0) : []));
   // Beteckningar (F1, D1 …) vid fönster och dörrar, som i förteckningen
   if (opts.marks)
     for (const o of floor0.openings) {
@@ -256,6 +281,21 @@ export interface DimSide {
   xs: number[];
 }
 
+/** Balkongerna på våningen och de ovanför: måttkedjorna läggs utanför dem */
+export const balconyPolys = (house: House, floor: Floor): Point[][] =>
+  balconies(house).filter((x) => !x.problem && (x.floor.id === floor.id || x.floor.level === floor.level + 1)).map((x) => x.poly);
+
+/** Hur mycket längre ut (mm) måttkedjan på en sida ska ligga för att gå fri från balkongerna */
+export function dimPush(s: DimSide, polys: Point[][]): number {
+  let out = 0;
+  for (const poly of polys) {
+    const along = poly.map((p) => (s.horizontal ? p.x : p.y));
+    if (Math.max(...along) <= s.lo + 50 || Math.min(...along) >= s.hi - 50) continue;
+    for (const p of poly) out = Math.max(out, s.dir * ((s.horizontal ? p.y : p.x) - s.base));
+  }
+  return out;
+}
+
 /** Måttkedjornas punkter på husets fyra sidor (hörn och öppningar på ytterväggarna) */
 export function outerDimSides(floor: Floor, rooms: Room[], polys: Map<string, Point[]>): DimSide[] {
   const res: DimSide[] = [];
@@ -296,11 +336,12 @@ export function outerDimSides(floor: Floor, rooms: Room[], polys: Map<string, Po
 }
 
 /** Måttkedjor på husets fyra sidor: en kedja med hörn och öppningar, och ett totalmått */
-function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>, P: (n: number) => number): Prim[] {
+function dimensionPrims(floor: Floor, rooms: Room[], polys: Map<string, Point[]>, P: (n: number) => number, clear: Point[][] = []): Prim[] {
   const out: Prim[] = [];
   for (const s of outerDimSides(floor, rooms, polys)) {
-    const line1 = s.base + s.dir * P(9);
-    const line2 = s.base + s.dir * P(17);
+    const push = dimPush(s, clear);
+    const line1 = s.base + s.dir * (push + P(9));
+    const line2 = s.base + s.dir * (push + P(17));
     if (s.xs.length > 2) out.push(...dimChain(s.xs, line1, s.horizontal, s.base, s.dir, P));
     out.push(...dimChain([s.lo, s.hi], line2, s.horizontal, s.base, s.dir, P));
   }

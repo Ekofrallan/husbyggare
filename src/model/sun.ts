@@ -13,6 +13,7 @@ import { buildingFootprint, detectRooms, type Room } from './rooms';
 import { windowPassOpenings } from './tallwindow';
 import { terrain, type Terrain } from './terrain';
 import type { Floor, House, Opening, Point, Wall } from './types';
+import { builtBalconies } from './balcony';
 import { builtRoofWindows } from './roofwindow';
 import { shiftedWall } from './wallshift';
 
@@ -118,6 +119,7 @@ export function sunScene(house: House): SunScene {
         flats.push({ z: fe - 20, poly: r.outline });
       }
   }
+  for (const x of builtBalconies(house)) flats.push({ z: x.z, poly: x.poly });
   const box: SunScene['box'] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (const t of tris)
     for (const [ox, oy, oz] of [[0, 0, 0], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]) {
@@ -366,6 +368,8 @@ export function outdoorSun(house: House, month: number): PlaceSun[] {
     const fe = elev.get(f.id) ?? 0;
     for (const r of detectRooms(f)) if (r.type === 'ute') areas.push({ key: f.id + r.key, name: r.name, poly: r.inner, z: () => fe + SEAT });
   }
+  const balcs = builtBalconies(house);
+  balcs.forEach((x, i) => areas.push({ key: x.b.id, name: balcs.length > 1 ? `Balkong ${i + 1}` : 'Balkong', poly: x.poly, z: () => x.z + SEAT }));
   const slabs = (groundFloorOf(house)?.paving ?? []).filter((p) => p.mat === 'plattor' && p.kind !== 'vag');
   slabs.forEach((p, i) => areas.push({ key: p.id, name: slabs.length > 1 ? `Plattor ${i + 1}` : 'Plattor', poly: pavingShape(p).outer, z: (q) => landAt(sc, q) + SEAT }));
   return areas.map((a) => {

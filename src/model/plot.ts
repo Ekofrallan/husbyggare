@@ -1,5 +1,6 @@
 // Tomten: tomtgränsen, husets avstånd till gränserna och byggd yta mot vad detaljplanen tillåter.
-// Avstånden mäts från väggarnas utsida (fasadliv), så som kommunen brukar mäta.
+// Avstånden mäts från väggarnas utsida (fasadliv) eller balkongens kant.
+import { builtBalconies } from './balcony';
 import { dist, pointInPolygon, polygonArea, projectOnSegment } from './geometry';
 import { buildingFootprint } from './rooms';
 import type { House, Plot, Point } from './types';
@@ -54,7 +55,9 @@ export function builtArea(house: House): number {
   const hit = areaCache.get(house);
   if (hit !== undefined) return hit;
   const fp = houseFootprint(house);
-  const all = fp.outer.flat();
+  // Balkonger räknas med: de påverkar hur marken under kan användas
+  const polys = [...fp.outer, ...builtBalconies(house).map((x) => x.poly as Point[])];
+  const all = polys.flat();
   let res = 0;
   if (all.length) {
     const G = 50;
@@ -62,7 +65,7 @@ export function builtArea(house: House): number {
     // Varje rad: skärningspunkter med varje polygon ger sträckor; slå ihop sträckorna i raden
     for (let y = minY + G / 2; y < maxY; y += G) {
       const spans: [number, number][] = [];
-      for (const poly of fp.outer) spans.push(...rowSpans(poly, y));
+      for (const poly of polys) spans.push(...rowSpans(poly, y));
       const holeSpans: [number, number][] = [];
       for (const poly of fp.holes) holeSpans.push(...rowSpans(poly, y));
       res += (spanLength(merge(spans)) - spanOverlap(merge(spans), merge(holeSpans))) * G;
@@ -152,8 +155,9 @@ function compute(house: House): PlotCheck | null {
   const pts = plotPoly(house);
   const plot = house.plot;
   if (!pts || !plot) return null;
-  const fp = houseFootprint(house);
-  const hp = fp.outer.flat();
+  // Avstånden mäts från fasaden eller balkongens kant, det som är närmast
+  const parts = [...houseFootprint(house).outer, ...builtBalconies(house).map((x) => x.poly as Point[])];
+  const hp = parts.flat();
   const area = plotArea(pts);
   const bya = builtArea(house);
   const minDist = minDistOf(plot);
@@ -167,7 +171,7 @@ function compute(house: House): PlotCheck | null {
       if (pr.dist < best.d) best = { d: pr.dist, from: p, to: pr.point };
     }
     // Gränsens hörn mot husets väggar (när ett hörn i gränsen pekar in mot huset)
-    for (const poly of fp.outer)
+    for (const poly of parts)
       for (let k = 0; k < poly.length; k++) {
         const c = poly[k], e = poly[(k + 1) % poly.length];
         for (const q of [a, b]) {
