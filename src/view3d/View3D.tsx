@@ -237,7 +237,8 @@ function wallSideMaterials(house: House, floor: Floor, rooms: Room[], lower: Roo
   return out;
 }
 
-export default function View3D() {
+/** viewer = någon tittar via en läslänk: några få knappar och inget går att ändra */
+export default function View3D({ viewer = false }: { viewer?: boolean }) {
   const floor = useStore(activeFloor);
   const wallDisplay = useStore((s) => s.wallDisplay);
   const show = useStore((s) => s.show);
@@ -329,7 +330,7 @@ export default function View3D() {
         {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
         <Measure3D active={measuring} list={m3} onPoint={onMeasurePoint} />
-        {showNotes && !photo && film.hour === null && <Notes3D floors={visible} elev={elev} />}
+        {showNotes && !viewer && !photo && film.hour === null && <Notes3D floors={visible} elev={elev} />}
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         <EyeAdapt house={house} night={night} />
@@ -442,7 +443,59 @@ export default function View3D() {
         )}
       </Canvas>
 
-      <div className="view3d-controls">
+      {viewer && (
+        <div className="viewer-controls">
+          {!walk && (
+            <div className="seg">
+              <button
+                className={wallDisplay === 'hela' ? 'active' : ''}
+                onClick={() => {
+                  setWallDisplay('hela');
+                  useStore.getState().setFloor(top.id);
+                }}
+              >
+                Hela huset
+              </button>
+              {sortedFloors(house)
+                .reverse()
+                .map((f) => (
+                  <button
+                    key={f.id}
+                    className={wallDisplay === 'nere' && f.id === floor.id ? 'active' : ''}
+                    onClick={() => {
+                      setWallDisplay('nere');
+                      useStore.getState().setFloor(f.id);
+                    }}
+                  >
+                    {f.name}
+                  </button>
+                ))}
+            </div>
+          )}
+          <button onClick={() => setLight({ ...light, hour: night > 0.5 ? 13 : eveningHour(light.month) })}>{night > 0.5 ? '☀ Dag' : '🌙 Kväll'}</button>
+          <button
+            onClick={() => {
+              const q = QUALITY_ORDER[(QUALITY_ORDER.indexOf(quality) + 1) % QUALITY_ORDER.length];
+              if (q === 'snygg' && TOUCH && !confirm('Snygg bild hämtar ungefär 75 MB och kräver en snabb telefon. Fortsätta?')) return setQuality('snabb');
+              saveQuality(q);
+              setQuality(q);
+            }}
+            title="Bildens kvalitet. Välj Snabb om det hackar."
+          >
+            {quality === 'snygg' ? '✨ Snygg' : quality === 'mellan' ? '◐ Mellan' : '⚡ Snabb'}
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              if (walk) resetCamera();
+              setWalk(!walk);
+            }}
+          >
+            {walk ? '✕ Sluta gå' : '🚶 Gå runt i huset'}
+          </button>
+        </div>
+      )}
+      <div className="view3d-controls" hidden={viewer}>
         <div className="filter">
           <button className={filterOpen ? 'active' : ''} onClick={() => setFilterOpen(!filterOpen)} title="Välj vad som ska synas">
             ☰ Visa: {showSummary(show)} {filterOpen ? '▴' : '▾'}
@@ -606,15 +659,21 @@ export default function View3D() {
         />
       )}
       <div className="view3d-hint" hidden={film.hour !== null}>
-        {measuring
+        {viewer && TOUCH
+          ? walk
+            ? 'Ringen: gå, även rakt igenom dörrar · dra i bilden: titta runt'
+            : 'Dra: snurra · två fingrar: zooma och flytta'
+          : measuring
           ? 'Klicka på två ställen för att mäta mellan dem · dra för att snurra kameran som vanligt · klicka på Mät igen för att sluta'
           : walk
           ? 'W A S D eller pilarna: gå och vrid · dra i bilden: titta runt · Shift: spring · Esc: sluta gå'
-          : 'Vänster musknapp: snurra · höger: flytta · scroll: zooma · klicka för att markera'}
+          : 'Vänster musknapp: snurra · höger: flytta · scroll: zooma' + (viewer ? '' : ' · klicka för att markera')}
       </div>
     </div>
   );
 }
+
+const TOUCH = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /** Kort text om vad som syns – namnet på en snabbval om det stämmer, annars antal */
 function showSummary(show: Show) {

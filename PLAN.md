@@ -889,3 +889,15 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - Huset som skapas är inte kopplat till servern, så att det gamla huset inte skrivs över. Ångra tar tillbaka det gamla.
 - **Rättat samtidigt:** Inred rummen ställer inte längre saker i trappor och trapphål. Elvarningen om uttag nära dusch gäller
   bara uttag i samma rum. Bjälklagets längsta spann räknar med stödet även för den yttersta bjälken (Drömhuset: 9,70 → 7,35 m).
+
+## Läslänk (2026-12-23)
+- **Dela…** i verktygsraden (`src/ui/ShareDialog.tsx`) skapar en länk till huset som är sparat på servern: `/visa/<nyckel>`.
+  En länk per hus, den visar alltid den senast sparade versionen. "Stäng av länken" gör den ogiltig för alla.
+- **Besökssidan** (`src/ui/ViewerApp.tsx`): huset i 3D med Hela huset / varje våning uppifrån, dag/kväll, bildkvalitet och Gå runt.
+  Inget går att ändra, och webbläsarens eget sparade hus rörs inte (`src/viewer.ts`).
+- **Servern:** nycklarna (128 bitar) ligger i `data/delningar.json`. `publicHouse` väljer ut det som visas. Budget, lån, priser,
+  checklista, tidslinje, lappar, texter, mått, underlägg, tomtens namn och rummens namn skickas aldrig med.
+- **Egen port 3004** (`VISA_PORT`) svarar bara på läslänkar, bilder och appens filer. Huvudporten 3002 har inget lösenord och får
+  aldrig släppas ut på internet. 3004 är bunden till den egna datorn tills den släpps ut, t.ex. med Tailscale Funnel. Adressen
+  utifrån skrivs i `.env` som `HUSBYGGARE_VISA_URL`. Saknas den pekar länken på 3002 och når bara hemma/Tailscale.
+- **Samtidigt:** servern skickar koden packad (gzip), och i gå-läget kan man gå och titta runt med var sitt finger.

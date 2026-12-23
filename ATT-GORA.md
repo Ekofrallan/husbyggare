@@ -95,7 +95,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   vridfönster) och glastyp per fönster, en liten bild av varje fönster i listan, och listan som Excel-fil.
 - [x] **Rumsbeskrivning:** klart 2026-12-22 (se PLAN.md). Idéer: golvlister, dörrfoder och takmaterial som egna val, listan
   som Excel-fil, och rumsnumren också i DXF.
-- [ ] **Läslänk:** en länk som någon kan öppna i mobilen och gå runt i huset utan att kunna ändra.
+- [x] **Läslänk:** klart 2026-12-23 (se PLAN.md). Idéer: planritningen i besöksläget, välja rum att hoppa till, lämna en
+  kommentar via länken, och en länk som slutar gälla efter en viss tid.
 
 ### Mer hus
 - [ ] **Takfönster** (som Velux) i alla taktyper, med plåt och avväxling i takstolarna.

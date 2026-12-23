@@ -5,6 +5,7 @@ import { followZones } from './model/zones';
 import type { MultiClip, MultiItem } from './model/multisel';
 import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
+import { VIEWER } from './viewer';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
 
 /** En ny text som håller på att skrivas (Text-verktyget) – visas i ritningen medan man skriver */
@@ -163,6 +164,7 @@ export function isHouse(h: unknown): h is House {
 }
 
 function loadSaved(): House | null {
+  if (VIEWER) return null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -401,7 +403,8 @@ export const activeFloor = (s: State) => s.house.floors.find((f) => f.id === s.f
 // Autospara i webbläsaren
 let saveTimer: number | undefined;
 useStore.subscribe((s, prev) => {
-  if (s.house === prev.house || s.transientBase) return;
+  // En läslänk får aldrig skriva över huset man själv ritar på
+  if (VIEWER || s.house === prev.house || s.transientBase) return;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     try {

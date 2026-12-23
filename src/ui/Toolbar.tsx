@@ -3,6 +3,7 @@ import { ExportDialog } from './ExportDialog';
 import { NewHouseDialog } from './NewHouseDialog';
 import { OpenDialog } from './OpenDialog';
 import { ResultDialog } from './ResultDialog';
+import { ShareDialog } from './ShareDialog';
 import { readHouseFile, saveHouseToFile } from '../io/file';
 import { formatTime, isDirty, saveHouse, useRemote } from '../io/server';
 import { useStore, type Tool, type ViewMode } from '../store';
@@ -59,6 +60,7 @@ export function Toolbar() {
   const [resultOpen, setResultOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const server = useRemote((r) => r.available);
   const link = useRemote((r) => r.link);
   const busy = useRemote((r) => r.busy);
@@ -163,6 +165,12 @@ export function Toolbar() {
             {othersDirty > 0 ? ' – med osparade ändringar' : ''}
           </span>
         )}
+        {server && (
+          <button onClick={() => setShareOpen(true)} title="Läslänk: låt andra gå runt i huset i mobilen utan att kunna ändra något">
+            Dela…
+          </button>
+        )}
+        {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
         {archiveOpen && <OpenDialog onClose={() => setArchiveOpen(false)} />}
         <button onClick={() => setResultOpen(true)} title="Materiallista, kostnadskalkyl, tidslinje, varningar och checklista för bygglov">
           Resultat…

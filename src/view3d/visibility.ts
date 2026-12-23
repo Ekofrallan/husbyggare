@@ -1,5 +1,6 @@
 // Vad som syns i 3D-vyn. Varje del av huset är ett eget element som kan slås på och av,
 // så att man t.ex. kan se regelverket tillsammans med el och vatten.
+import { VIEWER } from '../viewer';
 import type { LayerId } from '../construction/types';
 
 export type ShowId =
@@ -98,6 +99,7 @@ export const anyConstruction = (s: Show) => CONSTRUCTION_IDS.some((id) => s[id])
 const KEY = 'husbyggare.show.v1';
 
 export function loadShow(): Show {
+  if (VIEWER) return DEFAULT_SHOW;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return { ...DEFAULT_SHOW, ...JSON.parse(raw) };
@@ -108,6 +110,7 @@ export function loadShow(): Show {
 }
 
 export function saveShow(s: Show) {
+  if (VIEWER) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {

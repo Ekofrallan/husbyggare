@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { isHouse, useStore } from '../store';
 import type { House } from '../model/types';
 import { saveHouseToFile } from './file';
+import { VIEWER } from '../viewer';
 
 export interface ServerHouse {
   id: string;
@@ -34,6 +35,7 @@ interface RemoteState {
 const LINK_KEY = 'husbyggare.server.v1';
 
 function loadLink(): Link | null {
+  if (VIEWER) return null;
   try {
     const l = JSON.parse(localStorage.getItem(LINK_KEY) ?? 'null');
     return l && typeof l.id === 'string' ? l : null;
@@ -164,6 +166,13 @@ export async function deleteFromServer(id: string) {
   const { status } = await call('DELETE', `/api/houses/${id}`);
   if (status !== 200) throw new Error('Kunde inte ta bort huset.');
   if (useRemote.getState().link?.id === id) setLink(null);
+}
+
+/** Läslänken till ett hus: hämta, skapa eller stäng av. Ger adressen (null = ingen länk) och om den når utanför nätverket. */
+export async function shareLink(id: string, method: 'GET' | 'POST' | 'DELETE'): Promise<{ url: string | null; outside: boolean }> {
+  const { status, data } = await call<{ token: string | null; base: string | null; error?: string }>(method, `/api/houses/${id}/share`);
+  if (status !== 200) throw new Error(data.error ?? 'Servern svarade inte som väntat.');
+  return { url: data.token ? `${data.base ?? location.origin}/visa/${data.token}` : null, outside: !!data.base };
 }
 
 /** Huset kopplas loss från servern (t.ex. efter Nytt eller Öppna fil) */

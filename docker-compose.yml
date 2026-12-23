@@ -8,6 +8,11 @@ services:
     container_name: husbyggare
     ports:
       - "3002:3002"
+      # Läslänkarna (går bara att titta). Nås bara från den här datorn tills den släpps ut, t.ex. med Tailscale Funnel
+      - "127.0.0.1:3004:3004"
+    environment:
+      # Adressen utifrån till port 3004 skrivs i filen .env: HUSBYGGARE_VISA_URL=https://…
+      - HUSBYGGARE_VISA_URL=${HUSBYGGARE_VISA_URL:-}
     volumes:
       - ./data:/data
     restart: unless-stopped

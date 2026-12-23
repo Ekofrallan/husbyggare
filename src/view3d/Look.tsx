@@ -5,6 +5,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { useEffect, useMemo, useState } from 'react';
 import { loadSky, skyFile, type Weather } from './skies';
 import * as THREE from 'three';
+import { VIEWER } from '../viewer';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 /**
@@ -15,12 +16,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 export type Quality = 'snygg' | 'mellan' | 'snabb';
 export const QUALITY_ORDER: Quality[] = ['snygg', 'mellan', 'snabb'];
 
-const KEY = 'husbyggare.gfx.v1';
+const KEY = VIEWER ? 'husbyggare.visa.gfx.v1' : 'husbyggare.gfx.v1';
 export function loadQuality(): Quality {
   const v = localStorage.getItem(KEY);
   if (v === 'snygg' || v === 'mellan' || v === 'snabb') return v;
-  // Telefoner och surfplattor börjar med snabb bild
-  return window.matchMedia?.('(pointer: coarse)').matches ? 'snabb' : 'snygg';
+  // Telefoner och surfplattor börjar med snabb bild. Läslänkar börjar aldrig med snygg (hämtar ca 75 MB).
+  return window.matchMedia?.('(pointer: coarse)').matches ? 'snabb' : VIEWER ? 'mellan' : 'snygg';
 }
 export const saveQuality = (q: Quality) => localStorage.setItem(KEY, q);
 

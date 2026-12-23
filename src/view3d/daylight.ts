@@ -4,6 +4,7 @@
 import { northDeg, rotateCW } from '../model/north';
 import { sunPosition } from '../model/sun';
 import type { House } from '../model/types';
+import { VIEWER } from '../viewer';
 
 export interface Daylight {
   /** Klockslag i timmar (t.ex. 14.5 = halv tre) */
@@ -12,7 +13,7 @@ export interface Daylight {
   month: number;
 }
 
-const KEY = 'husbyggare.light.v1';
+const KEY = VIEWER ? 'husbyggare.visa.light.v1' : 'husbyggare.light.v1';
 export const DEFAULT_LIGHT: Daylight = { hour: 14, month: 6 };
 
 export function loadLight(): Daylight {

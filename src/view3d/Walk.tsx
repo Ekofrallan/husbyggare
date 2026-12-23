@@ -267,6 +267,7 @@ export function WalkControls({ world }: { world: WalkWorld }) {
     const el = gl.domElement;
     let last: { x: number; y: number; id: number } | null = null;
     const pd = (e: PointerEvent) => {
+      if (last && last.id !== e.pointerId) return;
       last = { x: e.clientX, y: e.clientY, id: e.pointerId };
     };
     const pm = (e: PointerEvent) => {
@@ -276,13 +277,17 @@ export function WalkControls({ world }: { world: WalkWorld }) {
       s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch - (e.clientY - last.y) * 0.004));
       last = { x: e.clientX, y: e.clientY, id: e.pointerId };
     };
-    const pu = () => {
-      last = null;
+    // Bara fingret som tittar runt: släpper man joysticken fortsätter det andra fingret som förut
+    const pu = (e: PointerEvent) => {
+      if (last?.id === e.pointerId) last = null;
     };
     el.addEventListener('pointerdown', pd);
     window.addEventListener('pointermove', pm);
     window.addEventListener('pointerup', pu);
+    window.addEventListener('pointercancel', pu);
     el.style.cursor = 'grab';
+    // Annars tar mobilen över draget och rullar sidan
+    el.style.touchAction = 'none';
     return () => {
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
@@ -290,6 +295,7 @@ export function WalkControls({ world }: { world: WalkWorld }) {
       el.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);
       window.removeEventListener('pointerup', pu);
+      window.removeEventListener('pointercancel', pu);
       el.style.cursor = '';
     };
   }, [gl]);

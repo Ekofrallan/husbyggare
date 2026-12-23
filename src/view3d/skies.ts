@@ -1,11 +1,12 @@
 // Fotograferade himlar (Poly Haven, CC0) i public/himlar. Används i snygg bild som bakgrund och som
 // himmelsljus. Himlen vrids så att solen i bilden står där solen i 3D-vyn står.
 import * as THREE from 'three';
+import { VIEWER } from '../viewer';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
 export type Weather = 'sol' | 'mulet';
 
-const KEY = 'husbyggare.weather.v1';
+const KEY = VIEWER ? 'husbyggare.visa.weather.v1' : 'husbyggare.weather.v1';
 export const loadWeather = (): Weather => (localStorage.getItem(KEY) === 'mulet' ? 'mulet' : 'sol');
 export const saveWeather = (w: Weather) => localStorage.setItem(KEY, w);
 

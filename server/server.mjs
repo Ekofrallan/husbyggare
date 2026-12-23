@@ -5,14 +5,18 @@
 //   PORT              port att lyssna på (standard 3002)
 //   HUSBYGGARE_DATA   mapp där husen sparas (standard ./data)
 //   HUSBYGGARE_DIST   mapp med den byggda appen (standard ./dist)
+//   VISA_PORT         besökarnas port: bara läslänkar, inget går att ändra (saknas = av)
+//   HUSBYGGARE_VISA_URL  adressen till besökarnas port utifrån, t.ex. https://dator.exempel.ts.net:10000
 //
 // Husen sparas som data/hus/<id>.json = { id, rev, savedAt, house }.
 // Tidigare versioner läggs i data/historik/<id>/ (de 30 senaste) och borttagna hus i data/papperskorg/.
+// Läslänkar: data/delningar.json = { <hemlig nyckel>: { id: <hus-id>, createdAt } }.
 // Bilder till egna material sparas i data/bilder/ (namnet är bildens kontrollsumma, så samma bild sparas en gång).
 import { createServer } from 'node:http';
 import { promises as fs, createReadStream } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
+import { createGzip, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +27,9 @@ const HOUSES = path.join(DATA, 'hus');
 const HISTORY = path.join(DATA, 'historik');
 const TRASH = path.join(DATA, 'papperskorg');
 const IMAGES = path.join(DATA, 'bilder');
+const SHARES = path.join(DATA, 'delningar.json');
+const VISA_PORT = Number(process.env.VISA_PORT || 0);
+const VISA_URL = (process.env.HUSBYGGARE_VISA_URL || '').trim().replace(/\/+$/, '');
 const KEEP_VERSIONS = 30;
 const MAX_BODY = 50 * 1024 * 1024;
 
@@ -130,6 +137,74 @@ function othersOn(id, client) {
   return { others, dirty };
 }
 
+// ---------- Läslänkar ----------
+const validToken = (t) => typeof t === 'string' && /^[a-f0-9]{32}$/.test(t);
+
+/** Saknas filen finns inga länkar. Andra fel ska märkas, annars skulle nästa ändring skriva över länkarna. */
+async function readShares() {
+  try {
+    return JSON.parse(await fs.readFile(SHARES, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return {};
+    throw err;
+  }
+}
+async function writeShares(shares) {
+  await fs.writeFile(SHARES + '.tmp', JSON.stringify(shares, null, 1));
+  await fs.rename(SHARES + '.tmp', SHARES);
+}
+
+/**
+ * Det en besökare får se: bara det som behövs för att visa huset i 3D. Nya fält i huset följer inte med av
+ * sig själva. Budget, lån, priser, checklista, lappar, texter, underlägg och rumsnamn stannar hos ägaren.
+ */
+function publicHouse(h) {
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  return {
+    ...pick(h, ['version', 'name', 'roof', 'va', 'basement', 'energy', 'facadeMat', 'roofMat', 'walkStart', 'equipment', 'north', 'slope']),
+    materials: (h.materials ?? []).map((m) => ({ ...pick(m, ['id', 'category', 'tile', 'dataUrl', 'color']), name: '' })),
+    ...(h.plot?.pts ? { plot: { pts: h.plot.pts } } : {}),
+    floors: h.floors.map((f) => ({
+      ...pick(f, ['id', 'name', 'level', 'walls', 'openings', 'stairs', 'furniture', 'heating', 'el', 'breaks', 'foundations', 'paving', 'zones', 'knee']),
+      roomTags: (f.roomTags ?? []).map((t) => ({ ...pick(t, ['id', 'at', 'type', 'floorMat', 'floorRot', 'wallMat', 'areaAs']), name: '' })),
+    })),
+  };
+}
+
+/** GET /api/share/<nyckel> → { savedAt, house } */
+async function shareApi(req, res, token) {
+  if (req.method !== 'GET') return send(res, 405, { error: 'Fel metod' });
+  const shares = validToken(token) ? await readShares() : {};
+  const e = Object.hasOwn(shares, token) ? await readEntry(shares[token].id) : null;
+  if (!e) return send(res, 404, { error: 'Länken gäller inte längre' });
+  const body = JSON.stringify({ savedAt: e.savedAt, house: publicHouse(e.house) });
+  const type = { 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' };
+  return wantsGzip(req) ? send(res, 200, gzipSync(body), { ...type, 'Content-Encoding': 'gzip' }) : send(res, 200, body, type);
+}
+
+const wantsGzip = (req) => /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+
+/** /api/houses/<id>/share: GET = finns en länk? POST = skapa (samma länk om den redan finns), DELETE = stäng av */
+async function houseShare(req, res, id) {
+  if (!['GET', 'POST', 'DELETE'].includes(req.method)) return send(res, 405, { error: 'Fel metod' });
+  return withLock('delningar', async () => {
+    const shares = await readShares();
+    let token = Object.keys(shares).find((t) => shares[t].id === id) ?? null;
+    if (req.method === 'POST' && !token) {
+      if (!(await readEntry(id))) return send(res, 404, { error: 'Huset finns inte' });
+      token = randomBytes(16).toString('hex');
+      shares[token] = { id, createdAt: new Date().toISOString() };
+      await writeShares(shares);
+    }
+    if (req.method === 'DELETE' && token) {
+      for (const t of Object.keys(shares)) if (shares[t].id === id) delete shares[t];
+      await writeShares(shares);
+      token = null;
+    }
+    return send(res, 200, { token, base: VISA_URL || null });
+  });
+}
+
 async function api(req, res, parts) {
   // /api/health
   if (parts[0] === 'health') return send(res, 200, { ok: true });
@@ -167,6 +242,7 @@ async function api(req, res, parts) {
     else presence.get(id).set(client, { last: Date.now(), dirty: !!body.dirty });
     return send(res, 200, othersOn(id, client));
   }
+  if (parts[0] === 'share') return shareApi(req, res, parts[1]);
   if (parts[0] !== 'houses') return send(res, 404, { error: 'Finns inte' });
   const id = parts[1];
 
@@ -199,6 +275,7 @@ async function api(req, res, parts) {
   }
 
   if (!validId(id)) return send(res, 400, { error: 'Ogiltigt id' });
+  if (parts[2] === 'share') return houseShare(req, res, id);
 
   if (req.method === 'GET') {
     const e = await readEntry(id);
@@ -229,25 +306,31 @@ async function api(req, res, parts) {
   return send(res, 405, { error: 'Fel metod' });
 }
 
-async function serveStatic(req, res, urlPath) {
+/** fallback = visa appen även för adresser som inte är en fil */
+async function serveStatic(req, res, urlPath, fallback = true) {
   let rel = decodeURIComponent(urlPath);
   if (rel.endsWith('/')) rel += 'index.html';
   let file = path.join(DIST, rel);
-  if (!file.startsWith(DIST)) return send(res, 403, 'Nej');
+  if (!file.startsWith(DIST + path.sep)) return send(res, 403, 'Nej');
   let st = await fs.stat(file).catch(() => null);
   if (!st || !st.isFile()) {
+    if (!fallback) return send(res, 404, 'Finns inte');
     file = path.join(DIST, 'index.html');
     st = await fs.stat(file).catch(() => null);
     if (!st) return send(res, 503, 'Appen är inte byggd (dist saknas). Kör npm run build.');
   }
   const ext = path.extname(file).toLowerCase();
+  // Koden packas (går mycket fortare över mobilnätet); bilder är redan packade
+  const zip = ['.js', '.mjs', '.css', '.html', '.json', '.gltf', '.svg'].includes(ext) && wantsGzip(req);
   res.writeHead(200, {
     'Content-Type': MIME[ext] ?? 'application/octet-stream',
-    'Content-Length': st.size,
+    ...(zip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : { 'Content-Length': st.size }),
     // Filerna i assets/ har versionsnummer i namnet och kan sparas länge; index.html hämtas alltid på nytt
     'Cache-Control': rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
   });
-  createReadStream(file).pipe(res);
+  if (req.method === 'HEAD') return res.end();
+  if (zip) createReadStream(file).pipe(createGzip()).pipe(res);
+  else createReadStream(file).pipe(res);
 }
 
 createServer(async (req, res) => {
@@ -264,3 +347,29 @@ createServer(async (req, res) => {
     if (!err.status) console.error(err);
   }
 }).listen(PORT, () => console.log(`Husbyggare lyssnar på port ${PORT}. Husen sparas i ${DATA}`));
+
+// Besökarnas port: det enda som svarar är ett delat hus, dess bilder och filerna som visar det.
+// Husarkivet, Spara och Ta bort finns inte här, så porten kan släppas ut på internet.
+if (VISA_PORT)
+  createServer(async (req, res) => {
+    try {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Fel metod');
+      const { pathname } = new URL(req.url ?? '/', 'http://x');
+      const parts = pathname.split('/').filter(Boolean);
+      if (parts[0] === 'api') {
+        if (parts[1] === 'share' && parts.length === 3) return await shareApi(req, res, parts[2]);
+        if (parts[1] === 'images' && parts.length === 3) return await api(req, res, parts.slice(1));
+        return send(res, 404, { error: 'Finns inte' });
+      }
+      if (parts[0] === 'visa' && parts.length === 2) return await serveStatic(req, res, '/index.html');
+      if (parts.length < 2) return send(res, 404, 'Finns inte');
+      return await serveStatic(req, res, pathname, false);
+    } catch (err) {
+      if (!res.headersSent) send(res, 500, 'Något gick fel');
+      else res.end();
+      console.error(err);
+    }
+  }).listen(VISA_PORT, () => console.log(`Läslänkar visas på port ${VISA_PORT}${VISA_URL ? ` (${VISA_URL})` : ''}`));
