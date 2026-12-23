@@ -10,6 +10,7 @@ import { add, dist, leftNormal, mul, normalize, pointInPolygon, projectOnSegment
 import { pocketRange } from './framing';
 import { floorElevations, floorHeight, sortedFloors } from '../model/levels';
 import { JOIST } from '../model/defaults';
+import { ceilingHeights } from '../model/roomheight';
 import { furnCorners, toPlan } from '../model/furniture';
 import { wallDir, wallLength } from '../model/ops';
 import { buildingFootprint, detectRooms, roomAt, type Room } from '../model/rooms';
@@ -98,6 +99,8 @@ interface Ctx {
   floors: Floor[];
   E: (fi: number) => number;
   FH: (fi: number) => number;
+  /** Takhöjden rakt ovanför en punkt (högre än våningen i ett högt rum eller under snedtak) */
+  ceil: (fi: number, p: Point) => number;
   rooms: Room[][];
   /** Elcentralens läge och överkant */
   Cp: Point;
@@ -116,6 +119,8 @@ function context(house: House): Ctx | null {
   const elev = floorElevations(house);
   const E = (fi: number) => elev.get(floors[fi].id) ?? 0;
   const FH = (fi: number) => floorHeight(floors[fi]);
+  const heights = ceilingHeights(house);
+  const ceil = (fi: number, p: Point) => Math.round(heights(floors[fi], p));
   const rooms = floors.map((f) => detectRooms(f).filter((r) => r.type !== 'ute' && r.type !== 'luftrum'));
   const L0 = floors[0];
   const vaParts = buildPlumbing(house).parts.filter((p) => /^Fördelarskåp|^Varmvattenberedare \d/.test(p.name));
@@ -133,13 +138,13 @@ function context(house: House): Ctx | null {
     d: 120,
     avoid: (buildPlumbing(house).equipment ?? []).filter((e) => e.floorId === floors[cf].id),
   });
-  return { floors, E, FH, rooms, Cp: pc.c, cf, cTop: E(cf) + 1600, centralAlong: pc.along, centralFront: pc.front, centralLocked: pc.locked, vaParts };
+  return { floors, E, FH, ceil, rooms, Cp: pc.c, cf, cTop: E(cf) + 1600, centralAlong: pc.along, centralFront: pc.front, centralLocked: pc.locked, vaParts };
 }
 
 /** De automatiska elpunkterna, våning för våning */
 function autoPoints(ctx: Ctx): ElPoint[] {
   const out: ElPoint[] = [];
-  const { floors, FH, rooms } = ctx;
+  const { floors, ceil, rooms } = ctx;
   const push = (p: Omit<ElPoint, 'key' | 'source' | 'floorId'>) =>
     out.push({ ...p, key: `auto:${p.kind}@${Math.round(p.at.x)},${Math.round(p.at.y)}`, source: 'auto', floorId: floors[p.fi].id });
 
@@ -156,7 +161,7 @@ function autoPoints(ctx: Ctx): ElPoint[] {
       return pr && w ? [{ c: add(w.a, mul(wallDir(w), (pr[0] + pr[1]) / 2)), r: (pr[1] - pr[0]) / 2 + 150 }] : [];
     });
     for (const room of rooms[fi]) {
-      push({ kind: 'lampa', name: `${room.name}: takuttag (DCL)`, at: room.label, along: { x: 1, y: 0 }, n: { x: 0, y: 0 }, z: FH(fi), fi });
+      push({ kind: 'lampa', name: `${room.name}: takuttag (DCL)`, at: room.label, along: { x: 1, y: 0 }, n: { x: 0, y: 0 }, z: ceil(fi, room.label), fi });
 
       // Strömbrytare innanför dörren, bredvid handtaget (förbi andra dörrar och fönster)
       let sw = 0;
@@ -277,7 +282,7 @@ function applyEdits(ctx: Ctx, auto: ElPoint[]): ElPoint[] {
 }
 
 function fromUser(d: ElDevice, fi: number, floorId: string, ctx: Ctx): ElPoint {
-  const z = d.kind === 'lampa' && !d.out ? ctx.FH(fi) : (d.z ?? EL_DEFAULT_Z[d.kind]);
+  const z = d.kind === 'lampa' && !d.out ? ctx.ceil(fi, d.at) : (d.z ?? EL_DEFAULT_Z[d.kind]);
   const room = roomAtPt(ctx.rooms[fi], d.at);
   return {
     key: `user:${d.id}`,

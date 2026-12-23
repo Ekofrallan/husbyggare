@@ -678,6 +678,7 @@ export const FURNITURE: FurnDef[] = [
   // Kök och bad
   { type: 'stankskydd', name: 'Kakel bakom bänken', cat: 'kok', w: 1200, d: 8, h: 550, color: '#f0f0ee', decor: true, lift: 900, parts: [{ s: 'box', x: 0, y: 0, w: 1200, d: 8, z0: 0, z1: 550, c: 'tex:vagg-kakel-metro', plan: false }], wallSnap: true },
   { type: 'koksflakt', name: 'Köksfläkt', cat: 'kok', w: 600, d: 500, h: 750, color: STEEL, decor: true, parts: [{ ...box(0, 0, 600, 500, 1550, 1640), r: 6 }, box(0, -125, 300, 250, 1640, 2300), box(0, 60, 500, 360, 1549, 1551, '#6f7376', false)], lines: [[-300, 250, 300, 250]], wallSnap: true },
+  { type: 'koksflakto', name: 'Köksfläkt över köksö', cat: 'kok', w: 900, d: 600, h: 850, color: STEEL, decor: true, lift: 1650, parts: [{ ...box(0, 0, 900, 600, 0, 70), r: 6 }, box(0, 0, 300, 300, 70, 850), box(0, 0, 780, 460, -1, 1, '#6f7376', false)], wallSnap: false },
   { type: 'skarbrada', name: 'Skärbräda', cat: 'dekor', w: 400, d: 280, h: 20, color: '#b88a5a', decor: true, parts: [{ ...box(0, 0, 400, 280, 0, 20), r: 8 }], wallSnap: false },
   { type: 'vattenkokare', name: 'Vattenkokare', cat: 'dekor', w: 220, d: 170, h: 240, color: '#e9e9e7', decor: true, parts: [cyl(0, 15, 190, 190, 0, 20, DARK), cyl(0, 15, 160, 160, 20, 230), cyl(0, 15, 120, 120, 230, 240, DARK, false), box(0, -80, 30, 40, 50, 225, DARK, false), box(0, 95, 30, 40, 190, 215, 'main', false)], wallSnap: false },
   { type: 'handduk', name: 'Handduk på krok', cat: 'dekor', w: 500, d: 60, h: 700, color: '#d9e3e8', decor: true, lift: 1000, parts: [box(0, -20, 560, 20, 660, 690, STEEL, false), soft(box(0, 5, 480, 25, 0, 680), 12), soft(box(0, 22, 480, 18, 220, 680), 12)], wallSnap: true },
@@ -708,6 +709,8 @@ export function scaledParts(f: Furniture): Part[] {
   const sz = f.h / def.h;
   // Staket: fler spjälor och stolpar när det blir längre, i stället för glesare
   if (f.type === 'staket') return fence(f.w).map((p) => ({ ...p, y: p.y * sy, d: p.d * sy, z0: p.z0 * sz, z1: p.z1 * sz }));
+  // Fläkten över köksön: kåpan är lika tjock, det är röret upp till taket som blir längre
+  if (f.type === 'koksflakto') return def.parts.map((p) => ({ ...p, x: p.x * sx, y: p.y * sy, w: p.w * sx, d: p.d * sy, z1: p.z1 === def.h ? f.h : p.z1 }));
   return def.parts.map((p) => ({ ...p, x: p.x * sx, y: p.y * sy, w: p.w * sx, d: p.d * sy, z0: p.z0 * sz, z1: p.z1 * sz }));
 }
 

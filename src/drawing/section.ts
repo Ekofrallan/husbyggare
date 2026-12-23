@@ -241,7 +241,7 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
       const p = onCut(x);
       if (covered(p) || !roof) return top;
       const c = ceilingAt(roof, f, base, p);
-      return c === null ? top : Math.max(top, c);
+      return c === null ? top : c;
     };
 
     // Trappor: steg som snittet går igenom ritas fyllda (som massiva block, som i 3D-vyn),
@@ -291,9 +291,13 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
     }
 
     // Innertak där våningen ovanför inte täcker: platt i väggarnas överkant eller lutande under taket
+    // Ritas rum för rum, så att linjen slutar vid väggarna
     if (roof)
-      for (const [x0, x1] of slabs) {
+      for (const [x0, x1] of detectRooms(f).filter((r) => r.type !== 'ute').flatMap((r) => cutIntervals(r.inner, S))) {
         const n = Math.max(2, Math.ceil((x1 - x0) / 150));
+        // Precis vid våningens kant når taket ibland inte ända fram: hoppa över den punkten i stället för att rita ett streck ner
+        const roofed = (x: number) => ceilingAt(roof, f, base, onCut(x)) !== null;
+        const anyRoof = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n).some((x) => !covered(onCut(x)) && roofed(x));
         let run: Point[] = [];
         const flush = () => {
           if (run.length > 1) prims.push({ t: 'poly', pts: run, closed: false, stroke: '#000', width: LW.medium, layer: 'TAK' });
@@ -305,6 +309,7 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
             flush();
             continue;
           }
+          if (anyRoof && !roofed(x)) continue;
           run.push(pt(x, ceilAt(x)));
         }
         flush();

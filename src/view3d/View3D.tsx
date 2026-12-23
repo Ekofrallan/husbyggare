@@ -432,8 +432,8 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           />
         ))}
         {show.yttervagg && !show.bjalklag && !show.stomme && <Balconies3D floorIds={visible.map((f) => f.id)} glass={mat.glass} />}
-        {/* Kvällsljus: tända taklampor */}
-        {show.innervagg && night > 0 && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} shadows={quality === 'snygg'} />}
+        {/* Taklampor, tända på kvällen */}
+        {show.innervagg && (night > 0 || show.mobler) && !anyConstruction(show) && <NightLights house={house} floors={visible} elev={elev} night={night} shadows={quality === 'snygg'} fixtures={show.mobler && !cut} />}
 
         {(show.innervagg || show.mobler) && (
           <Chimneys house={house} visible={visible} active={floor} cut={cut} roofShown={!!roof && show.yttertak && (walk || (wallDisplay === 'hela' && floor.id === top.id))} />
@@ -909,28 +909,32 @@ function FloorGroup({
     // Där en vägg på den här våningen inte står på någon vägg under (t.ex. över ett högt rum med en våning)
     // förlängs väggen ner genom bjälklaget, så att golvets kant inte står öppen
     if (below && !lowest) {
+      // En innervägg ska täckas helt av väggen under, annars syns en springa bredvid den. Ytterväggar får avvika lite
+      const onWall = (p: Point, w: Wall) =>
+        below.walls.some((v) => v.kind !== 'racke' && v.kind !== 'oppen' && projectOnSegment(p, v.a, v.b).dist < (isOuterKind(w.kind) ? v.thickness / 2 + 60 : Math.max(0, (v.thickness - w.thickness) / 2) + 5));
       const supported = (w: Wall) => {
         const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
         const n = Math.max(2, Math.ceil(L / 200));
         let ok = 0;
-        for (let i = 0; i <= n; i++) {
-          const p = { x: w.a.x + ((w.b.x - w.a.x) * i) / n, y: w.a.y + ((w.b.y - w.a.y) * i) / n };
-          if (below.walls.some((v) => v.kind !== 'racke' && projectOnSegment(p, v.a, v.b).dist < v.thickness / 2 + 60)) ok++;
-        }
+        for (let i = 0; i <= n; i++) if (onWall({ x: w.a.x + ((w.b.x - w.a.x) * i) / n, y: w.a.y + ((w.b.y - w.a.y) * i) / n }, w)) ok++;
         return ok / (n + 1) > 0.5;
       };
       // …men inte över en trappa som går upp genom bjälklaget: där ska det vara fri höjd
       const f2f = floorToFloor(below);
       const holes = (below.stairs ?? []).map((st) => stairGeometry(st, f2f).outline);
       const edge = floor.walls
-        .filter((w) => w.kind !== 'racke' && w.kind !== 'oppen' && !supported(w))
+        .filter((w) => w.kind !== 'racke' && w.kind !== 'oppen')
         .flatMap((w) => {
+          // Står väggen mest på en vägg under byggs bara de bitar som sticker ut utanför den
+          const mostly = supported(w);
           const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
           const d = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
           const n = { x: -d.y, y: d.x };
-          const reach = w.thickness / 2 + 100;
+          // Bara där väggen själv når in över trappan (en vägg precis intill trapphålet får sin kant)
+          const reach = Math.max(0, w.thickness / 2 - 30);
           const blocked = (s: number) => {
             const p = { x: w.a.x + d.x * s, y: w.a.y + d.y * s };
+            if (mostly && onWall(p, w)) return true;
             return holes.some((h) => [0, reach, -reach].some((o) => pointInPolygon({ x: p.x + n.x * o, y: p.y + n.y * o }, h)));
           };
           // Dela väggen i de bitar som inte ligger över en trappa
@@ -947,7 +951,7 @@ function FloorGroup({
             }
           }
           if (start !== null && L - start > 50) parts.push(start === 0 ? w : { ...w, id: `${w.id}~${parts.length}`, a: { x: w.a.x + d.x * start, y: w.a.y + d.y * start } });
-          return parts.map((p) => ({ ...p, height: JOIST + 2 }));
+          return parts.map((p) => ({ ...p, height: JOIST + 0.3 }));
         });
       if (edge.length)
         walls.push(
@@ -955,11 +959,11 @@ function FloorGroup({
             ...bx,
             key: bx.key + '-bj',
             wallId: bx.wallId?.split('~')[0],
-            pos: [bx.pos[0], bx.pos[1] - (JOIST + 2) * MM, bx.pos[2]] as [number, number, number],
+            pos: [bx.pos[0], bx.pos[1] - (JOIST + 0.3) * MM, bx.pos[2]] as [number, number, number],
           })),
         );
     }
-    const all = [...(open ? openDoors(walls, floor, open) : walls), ...(show.golv && show.innervagg ? doorSills(floor, lowest ? 15 : JOIST) : []), ...stairs].filter((bx) =>
+    const all = [...(open ? openDoors(walls, floor, open) : walls), ...(show.golv && show.innervagg ? doorSills(floor, lowest ? 15 : JOIST - 5) : []), ...stairs].filter((bx) =>
       bx.kind === 'racke'
         ? show.innervagg
         : bx.part === 'wall'

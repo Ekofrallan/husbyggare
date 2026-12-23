@@ -960,3 +960,13 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   blir jämn även om datorn är långsam. VideoEncoder finns bara på localhost och https. På andra adresser spelas filmen in medan den visas.
 - **Fart:** skuggorna räknas bara om när ett ljus flyttas. Uppmätt med Mellan och 720p: 1 min 17 s film på cirka 12 s. Snygg bild går mycket
   långsammare, särskilt när den lokala AI-modellen fyller grafikkortets minne (2–6 bilder per sekund uppmätt med den igång).
+
+## Småfel i 3D och på ritning (2026-12-23)
+- **Fläckar och springor i taket:** en innervägg på övervåningen som bara delvis stod på en vägg under, eller stod precis intill trapphålet,
+  fick ingen kant genom bjälklaget på resten. Nu byggs kanten på alla bitar som inte täcks av väggen under (`View3D.tsx`), men aldrig över
+  en trappa. Kontrollerat med strålar rakt uppåt i ett rutnät i alla rum i de tre husen och mallarna.
+- **Sektionen:** innertakets linje ritas rum för rum och följer snedtaket, så att den slutar vid väggarna.
+- **Taklampor** (`NightLights.tsx`): syns nu även på dagen. De pendlar i kök, vardagsrum, sovrum och kontor, med underkanten 1,5 m över golvet
+  ovanför ett bord och annars minst 2,05 m. I andra rum sitter en kupa i taket. De döljs med Möbler i Visa och med "Väggar nere".
+- **Takhöjd vid en punkt** (`src/model/roomheight.ts`): räknar upp genom luftrum och till snedtaket. Lampor och elritningens takuttag sitter där.
+- **Köksfläkt över köksö** (`koksflakto`): finns bland möblerna, och Inred rummen hänger upp den över en spis som inte står mot en vägg.

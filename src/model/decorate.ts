@@ -6,6 +6,7 @@ import { furnCorners, furnDef, furnTop, toPlan } from './furniture';
 import { pointInPolygon, projectOnSegment } from './geometry';
 import { floorBelow, floorHeight, floorToFloor, stairGeometry } from './levels';
 import { newId, wallDir } from './ops';
+import { ceilingHeights } from './roomheight';
 import { detectRooms, type Room } from './rooms';
 import type { Floor, Furniture, House, Point } from './types';
 
@@ -28,6 +29,7 @@ function stairAreas(house: House, floor: Floor): Point[][] {
 
 export function decorateFloor(floor: Floor, house?: House): { floor: Floor; added: number } {
   const stairs = house ? stairAreas(house, floor) : [];
+  const heights = house ? ceilingHeights(house) : null;
   const kept = (floor.furniture ?? []).filter((f) => !f.auto);
   const rooms = detectRooms(floor).filter((r) => r.type !== 'ute' && r.type !== 'luftrum');
   const added: Furniture[] = [];
@@ -151,10 +153,12 @@ export function decorateFloor(floor: Floor, house?: House): { floor: Floor; adde
         const cs = o.type === 'hornskap' ? -1 : 1;
         if (wallBehind(toPlan(o, { x: cs * (o.w / 2 + 20), y: 0 }))) tile(toPlan(o, { x: cs * (o.w / 2 - 4), y: 0 }), o.rotation + cs * 90, o.d);
       }
-      // Köksfläkt ovanför spisen, om det inte redan sitter en fläkt eller ett skåp där
-      if (o.type === 'spis' && wallBehind(toPlan(o, { x: 0, y: -o.d / 2 - 20 }))) {
-        const busy = [...kept, ...added].some((m) => (m.type === 'koksflakt' || m.type === 'overskap') && Math.hypot(m.center.x - o.center.x, m.center.y - o.center.y) < 400);
-        if (!busy) put('koksflakt', toPlan(o, { x: 0, y: -o.d / 2 + 250 }), o.rotation);
+      // Köksfläkt ovanför spisen, om det inte redan sitter en fläkt eller ett skåp där.
+      // Står spisen på en köksö hänger fläkten i taket
+      if (o.type === 'spis') {
+        const busy = [...kept, ...added].some((m) => (m.type === 'koksflakt' || m.type === 'koksflakto' || m.type === 'overskap') && Math.hypot(m.center.x - o.center.x, m.center.y - o.center.y) < 400);
+        if (!busy && wallBehind(toPlan(o, { x: 0, y: -o.d / 2 - 20 }))) put('koksflakt', toPlan(o, { x: 0, y: -o.d / 2 + 250 }), o.rotation);
+        else if (!busy) put('koksflakto', o.center, o.rotation, { z: 1650, h: Math.round(Math.max(400, (heights ? heights(floor, o.center) : floorHeight(floor)) - 1650)) });
       }
       // Saker på bänkskivan: en sak per bänk, inte på spisen eller i diskhon
       if ((o.type === 'kokbank' || o.type === 'hornskap' || o.type === 'hornskaph') && onCounter < ON_COUNTER.length) {
