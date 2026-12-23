@@ -1,3 +1,4 @@
+import { shiftedWall } from '../model/wallshift';
 import { isWindowPass } from '../model/tallwindow';
 import { clipBelow, insetConvex, isShaped, shapeOutline, shapeWallFills, windowLayout } from '../model/windowstyle';
 import { openSidePosts, solidSpans } from '../model/stairpass';
@@ -292,6 +293,49 @@ function buildRailing(w: Wall, cut?: number, gaps: [number, number][] = []): Box
     out.push(wallBox(w, `${w.id}-${k}gl`, a + 25, b - 25, 80, H - 80, 12, ex('glass')));
   }
   return out.filter((b): b is Box => !!b);
+}
+
+/**
+ * Dörrar som står öppna (i rundturen): bladet vrids 90° runt gångjärnet, skjutdörrar skjuts undan och portar tas bort.
+ */
+export function openDoors(boxes: Box[], floor: Floor, open: Set<string>): Box[] {
+  const doors = new Map(floor.openings.filter((o) => open.has(o.id)).map((o) => [o.id, o]));
+  if (!doors.size) return boxes;
+  return boxes.flatMap((b) => {
+    const o = b.openingId ? doors.get(b.openingId) : undefined;
+    if (!o) return [b];
+    if (o.kind === 'garageport') return b.part === 'door' ? [] : [b];
+    const tag = b.key.slice(b.key.lastIndexOf(`${o.id}-`) + o.id.length + 1);
+    const u = { x: Math.cos(b.rotY), y: -Math.sin(b.rotY) };
+    const move = (d: number): Box[] => [{ ...b, pos: [b.pos[0] + u.x * d, b.pos[1], b.pos[2] + u.y * d] }];
+    const W = o.width * MM;
+    if (o.kind === 'skjutdorr') {
+      const model = o.model ?? 'glas';
+      const sign = o.hingeAtStart ? -1 : 1;
+      if (model !== 'glas') return tag.startsWith('leaf') ? move((sign * b.size[0]) / 2) : [b];
+      // Glaspartiet: den ena halvan skjuts in bakom den andra
+      const mine = o.hingeAtStart ? /^(g|s[a-d])-25/ : /^(g|s[a-d])25/;
+      return mine.test(tag) ? move(sign * (W / 2 - 0.1)) : [b];
+    }
+    if (!tag.startsWith('leaf')) return [b];
+    // Gångjärnet i bladets ena ände: dubbeldörrens blad hänger i var sin sida
+    const atStart = o.leaves === 2 ? !tag.startsWith('leaf2') : o.hingeAtStart;
+    const e = ((atStart ? -1 : 1) * b.size[0]) / 2;
+    const n = leftNormal(u);
+    const r = (o.swing * b.size[0]) / 2;
+    return [{ ...b, pos: [b.pos[0] + u.x * e + n.x * r, b.pos[1], b.pos[2] + u.y * e + n.y * r], rotY: b.rotY + Math.PI / 2 }];
+  });
+}
+
+/** Trösklar: golvet slutar vid väggen, så i en öppen dörr skulle man annars se rakt ner i marken eller våningen under */
+export function doorSills(floor: Floor, open?: Set<string>): Box[] {
+  return floor.openings.flatMap((o) => {
+    if (o.sill > 5 || !(o.kind === 'oppning' || open?.has(o.id))) return [];
+    const w0 = floor.walls.find((w) => w.id === o.wallId);
+    if (!w0 || w0.kind === 'racke' || w0.kind === 'oppen') return [];
+    const s = wallBox(shiftedWall(floor, w0), `${o.id}-troskel`, o.offset - o.width / 2, o.offset + o.width / 2, -15, 12, w0.thickness + 4, { openingId: o.id, part: 'frame' });
+    return s ? [s] : [];
+  });
 }
 
 /** Karmens djup (mm) */

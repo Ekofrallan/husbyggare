@@ -113,7 +113,9 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   L-formade balkonger, möbler på balkongen, och att den följer med när man kopierar väggar.
 
 ### Visa och skicka
-- [ ] **Spara en rundtur som film** eller en 360-bild som går att titta på i mobilen.
+- [x] **Spara en rundtur som film** (2026-12-23): 🎬 Rundtur i 3D-vyn, kameran går själv genom rummen man väljer. Se PLAN.md.
+- [ ] Rundtur, idéer: 360-bild som går att titta runt i på mobilen, rundturen i läslänken, välja ordningen på rummen själv, musik,
+  ut på balkong och uteplats, och dörrar som öppnas när man kommer.
 - [ ] **Byta filer med arkitekt och konstruktör:** läsa in DWG/DXF, och spara IFC (formatet som proffsprogrammen
   läser).
 - [ ] **Kontrollera att appen fungerar på surfplatta och mobil** med fingrarna (nypa för att zooma, dra för att flytta).

@@ -72,7 +72,7 @@ export interface FacadeShow {
 /** Högsta höjd (mm från golvet) för väggen vid s – där den slutar under taket. null = ingen gräns. */
 export type WallClip = ((w: Wall, s: number) => number | null) | null;
 
-export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: boolean, show: FacadeShow, cut?: number, clip: WallClip = null): Part[] {
+export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: boolean, show: FacadeShow, cut?: number, clip: WallClip = null, open?: Set<string>): Part[] {
   const parts: (Part | null)[] = [];
   const wood = woodFacade(house);
   const fl = withStairOpenings(house, floor);
@@ -172,9 +172,21 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
           if (facade ? !show.outer : !show.inner) continue;
           const k = facade ? inset : -inset;
           for (const [latch, dir] of handles) {
+            const first = parts.length;
             P(w, n, latch - 25, latch + 25, 1000, 1070, k + 20, k + 32, 'metal');
             P(w, n, Math.min(latch, latch + dir * 130), Math.max(latch, latch + dir * 130), 1020, 1045, k + 50, k + 70, 'metal');
             P(w, n, latch - 10, latch + 10, 1022, 1043, k + 32, k + 60, 'metal');
+            if (open?.has(o.id)) {
+              // Handtaget följer med det öppna bladet runt gångjärnet
+              const u = wallDir(w);
+              const hs = o.leaves === 2 ? (latch < mid ? o0 + 10 : o1 - 10) : o.hingeAtStart ? o0 + 10 : o1 - 10;
+              const away = latch > hs ? 1 : -1;
+              const io = outN ? { x: outN.x * inset, y: outN.y * inset } : { x: 0, y: 0 };
+              const hx = (w.a.x + u.x * hs + io.x) * MM, hz = (w.a.y + u.y * hs + io.y) * MM;
+              const a0 = Math.atan2(u.y * away, u.x * away), a1 = Math.atan2(ln.y * o.swing, ln.x * o.swing);
+              const turn = new THREE.Matrix4().makeTranslation(hx, 0, hz).multiply(new THREE.Matrix4().makeRotationY(a0 - a1)).multiply(new THREE.Matrix4().makeTranslation(-hx, 0, -hz));
+              for (const q of parts.slice(first)) q?.m.premultiply(turn);
+            }
           }
         }
         // Lampa vid entrén: utanför ytterdörrar på nedersta våningen, på låssidan
@@ -261,10 +273,10 @@ export function facadeParts(house: House, floor: Floor, rooms: Room[], lowest: b
   return parts.filter((p): p is Part => !!p);
 }
 
-export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]; lowest: boolean; show: FacadeShow; cut?: number; clip?: WallClip; night?: number }) {
-  const { house, floor, rooms, lowest, show, cut, clip = null, night = 0 } = props;
+export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]; lowest: boolean; show: FacadeShow; cut?: number; clip?: WallClip; night?: number; open?: Set<string> }) {
+  const { house, floor, rooms, lowest, show, cut, clip = null, night = 0, open } = props;
   const geos = useMemo(() => {
-    const parts = facadeParts(house, floor, rooms, lowest, show, cut, clip);
+    const parts = facadeParts(house, floor, rooms, lowest, show, cut, clip, open);
     // Lampornas glas: där sitter ljuset på kvällen
     const lamps = parts.filter((p) => p.mat === 'ljus').map((p) => new THREE.Vector3().setFromMatrixPosition(p.m));
     const by = new Map<Mat, THREE.BufferGeometry[]>();
@@ -280,7 +292,7 @@ export function FacadeDetails(props: { house: House; floor: Floor; rooms: Room[]
       if (geo) out.push({ mat, geo });
     }
     return { out, lamps };
-  }, [house, floor, rooms, lowest, show.outer, show.inner, show.openings, cut, clip]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [house, floor, rooms, lowest, show.outer, show.inner, show.openings, cut, clip, open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geos.out.forEach((g) => g.geo.dispose()), [geos]);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {

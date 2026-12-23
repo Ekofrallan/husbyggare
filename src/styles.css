@@ -1625,3 +1625,15 @@ button.tool { position: relative; }
 .viewer-controls button { min-height: 40px; }
 .viewer .view3d { user-select: none; -webkit-user-select: none; }
 .viewer-message { max-width: 420px; margin: 20vh auto 0; padding: 0 20px; text-align: center; }
+
+/* Rundtur som film */
+.view3d-frame { width: 100%; height: 100%; transform-origin: 0 0; }
+.view3d.filming { overflow: hidden; background: #222; }
+.modal-backdrop[hidden] { display: none; }
+.tour-busy { background: rgba(30, 25, 15, 0.12); align-items: flex-end; padding-bottom: 24px; }
+.modal.tour { max-height: calc(100vh - 24px); overflow: auto; }
+.tour-rooms { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 8px; margin: 0; }
+.tour-rooms .check { margin: 0; }
+.tour-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.tour-video { width: 100%; max-height: calc(100vh - 220px); border-radius: 8px; background: #000; }
+.tour-name { min-width: 120px; font-weight: 600; }

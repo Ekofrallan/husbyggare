@@ -78,7 +78,7 @@ export function useSunFilm(month: number): SunFilm {
 }
 
 const TYPES = ['video/mp4;codecs=avc1.640033', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-const videoType = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? undefined : TYPES.find((t) => MediaRecorder.isTypeSupported(t)));
+export const videoType = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? undefined : TYPES.find((t) => MediaRecorder.isTypeSupported(t)));
 
 /** Spelar in 3D-bilden medan filmen går. Ligger inne i 3D-vyn för att kunna läsa varje färdig bild. */
 export function FilmRecorder({ film, title }: { film: SunFilm; title: string }) {

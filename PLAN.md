@@ -947,3 +947,16 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   Måtten är schabloner som konstruktören ska räkna på. Priserna är egna uppskattningar.
 - **Kommer med i:** 3D, gå-läget (man kan gå ut på den), planritning (streckad med stolpar på våningen under), fasader, sektioner,
   situationsplan, DXF, soltimmar och skugga, material och kostnad, spegling och läslänken. Måttkedjor och snittpilar läggs utanför.
+
+## Rundtur som film (2026-12-23)
+- **Knappen:** 🎬 Rundtur i 3D-vyn. Man väljer rum, tempo, liggande eller stående, 1080p eller 720p, rumsnamn i bilden och om filmen ska
+  börja med ett varv runt huset. "Titta först" spelar upp den i 3D-vyn, "Gör filmen" ger en MP4 (`src/view3d/TourFilm.tsx`).
+- **Vägen** (`src/view3d/tour.ts`): ett rutnät per våning (75 mm) med samma väggar som gå-läget. Möbler kostar mycket att gå igenom.
+  I varje rum söks platsen där man ser mest av rummet. I rum under 7 m² får kameran stå i dörröppningen. Ordningen ger kort väg, en
+  våning i taget, och trapporna gås steg för steg. Rum utan väg dit nämns i dialogen. Inget sparas i huset.
+- **Öppna dörrar:** dörrarna på vägen står öppna i filmen (`openDoors` i `build.ts`), och portar tas bort. Trösklar (`doorSills`) täcker
+  springan mellan rummens golv, även i öppningar utan dörr i vanliga 3D-vyn.
+- **Filen** räknas fram bild för bild (30 per sekund) med webbläsarens VideoEncoder och skrivs av `src/io/mp4.ts`, utan extra paket. Den
+  blir jämn även om datorn är långsam. VideoEncoder finns bara på localhost och https. På andra adresser spelas filmen in medan den visas.
+- **Fart:** skuggorna räknas bara om när ett ljus flyttas. Uppmätt med Mellan och 720p: 1 min 17 s film på cirka 12 s. Snygg bild går mycket
+  långsammare, särskilt när den lokala AI-modellen fyller grafikkortets minne (2–6 bilder per sekund uppmätt med den igång).

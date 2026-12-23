@@ -23,7 +23,7 @@ import type { Floor, Point, Wall } from '../model/types';
 import { isConcrete, isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
-import { bounds, buildStair, buildWalls, MM, type Box } from './build';
+import { doorSills, openDoors, bounds, buildStair, buildWalls, MM, type Box } from './build';
 import { extendedWallTop, kneeOf, roofModel, roofOverWall, type RoofPoly } from '../model/roof';
 import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
@@ -36,6 +36,7 @@ import { Solar3D } from './Solar3D';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } from './Look';
 import { FilmBar, FilmRecorder, useSunFilm } from './SunFilm';
+import { TourBar, TourCamera, TourDialog, tourLive, type TourRun, type TourState } from './TourFilm';
 import { SunDialog } from '../ui/SunDialog';
 import { GlassEnv, reflective } from './GlassEnv';
 import { PlotLine } from './PlotLine';
@@ -255,7 +256,14 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
 
   const house = useStore((s) => s.house);
   // Gå-läget: gå omkring i huset i ögonhöjd
-  const [walk, setWalk] = useState(false);
+  const [walking, setWalk] = useState(false);
+  // Rundturen: kameran går av sig själv (och kan sparas som film)
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tour, setTour] = useState<TourRun | null>(null);
+  const [tourState, setTourState] = useState<TourState>({ busy: null, file: null, error: null });
+  const rec = tour?.record ?? null;
+  const walk = walking || !!tour;
+  const viewRef = useRef<HTMLDivElement>(null);
   // Måttband i 3D: punkterna man klickat på (sparas inte)
   const [measuring, setMeasuring] = useState(false);
   const [m3, setM3] = useState<Measure3[]>([]);
@@ -285,13 +293,13 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
   };
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
-  const world = useMemo(() => (walk ? walkWorld(house, floor) : null), [walk, house]); // eslint-disable-line react-hooks/exhaustive-deps
+  const world = useMemo(() => (walking && !tour ? walkWorld(house, floor) : null), [walking, !tour, house]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!walk) return;
+    if (!walking || tour) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setWalk(false);
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, [walk]);
+  }, [walking, tour]);
   const cut = wallDisplay === 'nere' && !walk ? CUT_HEIGHT : undefined;
   const elev = useMemo(() => floorElevations(house), [house]);
   // Som i Sims: våningarna ovanför den aktiva visas inte
@@ -320,12 +328,18 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
   const glassSky = useRef(ls.sky);
   if (film.hour === null) glassSky.current = ls.sky;
   return (
-    <div className="view3d">
+    <div className={`view3d${rec ? ' filming' : ''}`} ref={viewRef}>
+      {/* Medan en film görs har bilden filmens storlek, och krymps så att den får plats på skärmen */}
+      <div
+        className="view3d-frame"
+        style={rec ? { width: rec.w, height: rec.h, transform: `scale(${Math.min((viewRef.current?.clientWidth ?? rec.w) / rec.w, (viewRef.current?.clientHeight ?? rec.h) / rec.h)})` } : undefined}
+      >
       <Canvas
+        resize={{ offsetSize: true }}
         // Bilden ritas bara om när något ändras (sparar ström), utom i gå-läget där man rör sig hela tiden
-        frameloop={walk ? 'always' : 'demand'}
+        frameloop={rec && !tour!.live ? 'never' : walk ? 'always' : 'demand'}
         // Skärpa: högst 1,5 gånger skärmens punkter i snygg bild, 1,25 i mellan och 1 i snabb
-        dpr={quality === 'snygg' ? [1, 1.5] : quality === 'mellan' ? [1, 1.25] : 1}
+        dpr={rec ? 1 : quality === 'snygg' ? [1, 1.5] : quality === 'mellan' ? [1, 1.25] : 1}
         shadows="soft"
         camera={{ position: [12, 10, 14], fov: 45, near: 0.1, far: 500 }}
         onCreated={(state) => {
@@ -338,7 +352,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
         {nice && <GlassEnv material={mat.glass} center={b.center} sky={glassSky.current} deps={[lateHouse, pickedLight, floor.level < 0]} />}
         <TextureInvalidator />
         <Measure3D active={measuring} list={m3} onPoint={onMeasurePoint} />
-        {showNotes && !viewer && !photo && film.hour === null && <Notes3D floors={visible} elev={elev} />}
+        {showNotes && !viewer && !photo && !tour && film.hour === null && <Notes3D floors={visible} elev={elev} />}
         <FilmRecorder film={film} title={`${house.name} · ${MONTHS[light.month - 1]}`} />
         <Look quality={quality} sun={sun} sky={ls.sky} night={night} elevation={ls.elevation} weather={weather} />
         <EyeAdapt house={house} night={night} />
@@ -404,6 +418,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
             cut={f.id === floor.id ? cut : undefined}
             fillJoist={f.level < (walk ? top.level : floor.level)}
             walk={walk}
+            open={tour?.tour.open}
             stairsBelow={(() => {
               const fb = floorBelow(house, f);
               // Trapphål och schakt längs höga fönster från våningen under
@@ -441,7 +456,22 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
         {roof && show.innervagg && !cut && (walk || floor.id === top.id) && <Ceilings house={house} model={roof} floors={visible} />}
 
         <CameraRig token={camToken} center={b.center} size={b.size} baseY={baseY} />
-        {world ? (
+        {tour ? (
+          <TourCamera
+            run={tour}
+            onEnd={() => {}}
+            onProgress={(part, left) => setTourState((s) => ({ ...s, busy: { part, left } }))}
+            onFile={(blob, error) => {
+              setTour(null);
+              resetCamera();
+              setTourState({
+                busy: null,
+                error: blob ? null : (error ?? 'okänt fel'),
+                file: blob && { url: URL.createObjectURL(blob), name: `${house.name.replace(/[\\/:*?"<>|]/g, '')} – rundtur.${blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`, mb: blob.size / 1e6 },
+              });
+            }}
+          />
+        ) : world ? (
           <WalkControls world={world} />
         ) : (
           <OrbitControls
@@ -453,6 +483,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           />
         )}
       </Canvas>
+      </div>
 
       {viewer && (
         <div className="viewer-controls">
@@ -506,7 +537,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           </button>
         </div>
       )}
-      <div className="view3d-controls" hidden={viewer}>
+      <div className="view3d-controls" hidden={viewer || !!tour}>
         <div className="filter">
           <button className={filterOpen ? 'active' : ''} onClick={() => setFilterOpen(!filterOpen)} title="Välj vad som ska synas">
             ☰ Visa: {showSummary(show)} {filterOpen ? '▴' : '▾'}
@@ -626,6 +657,11 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
             📷 Fotobild
           </button>
         )}
+        {!walk && (
+          <button onClick={() => setTourOpen(true)} title="Gör en film där kameran går runt i huset av sig själv">
+            🎬 Rundtur
+          </button>
+        )}
         {walk && (
           <button
             title="Spara platsen där du står (och hållet du tittar åt) som startpunkt för gå-läget"
@@ -654,7 +690,44 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           onClose={() => setSunOpen(false)}
         />
       )}
-      {walk && <WalkJoystick />}
+      {walking && !tour && <WalkJoystick />}
+      {tour && !rec && (
+        <TourBar
+          run={tour}
+          onStop={() => {
+            tourLive.playing = false;
+            setTour(null);
+            resetCamera();
+          }}
+        />
+      )}
+      {tourOpen && (
+        <TourDialog
+          house={house}
+          hidden={!!tour && !rec}
+          state={tourState}
+          onRun={(r) => {
+            useStore.getState().setSelection(null);
+            setMeasuring(false);
+            if (film.hour !== null) film.stop();
+            tourLive.t = 0;
+            tourLive.playing = !r.record;
+            setTourState({ busy: r.record ? { part: 0, left: NaN } : null, file: null, error: null });
+            setTour(r);
+          }}
+          onCancel={() => {
+            if (tour) resetCamera();
+            setTour(null);
+            if (tourState.file) URL.revokeObjectURL(tourState.file.url);
+            setTourState({ busy: null, file: null, error: null });
+          }}
+          onClose={() => {
+            if (tourState.file) URL.revokeObjectURL(tourState.file.url);
+            setTourState({ busy: null, file: null, error: null });
+            setTourOpen(false);
+          }}
+        />
+      )}
       {photo && (
         <PhotoDialog
           onClose={() => setPhoto(false)}
@@ -669,7 +742,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           }}
         />
       )}
-      <div className="view3d-hint" hidden={film.hour !== null}>
+      <div className="view3d-hint" hidden={film.hour !== null || !!tour}>
         {viewer && TOUCH
           ? walk
             ? 'Ringen: gå, även rakt igenom dörrar · dra i bilden: titta runt'
@@ -767,8 +840,11 @@ function FloorGroup({
   selection,
   show,
   walk,
+  open,
   night = 0,
 }: {
+  /** Dörrar som står öppna (rundturen) */
+  open?: Set<string>;
   night?: number;
   floor: Floor;
   y: number;
@@ -883,7 +959,7 @@ function FloorGroup({
           })),
         );
     }
-    const all = [...walls, ...stairs].filter((bx) =>
+    const all = [...(open ? openDoors(walls, floor, open) : walls), ...(show.golv && show.innervagg ? doorSills(floor, open) : []), ...stairs].filter((bx) =>
       bx.kind === 'racke'
         ? show.innervagg
         : bx.part === 'wall'
@@ -917,7 +993,7 @@ function FloorGroup({
         size: [bx.size[0], bx.size[1], sk.skin * MM] as [number, number, number],
       };
     });
-  }, [floor, cut, fillJoist, house, rooms, show.yttervagg, show.innervagg, show.trappor, show.oppningar]);
+  }, [floor, cut, fillJoist, house, rooms, show.yttervagg, show.innervagg, show.trappor, show.oppningar, show.golv, open]);
   const selRoom = selection?.kind === 'room' ? roomAt(rooms, selection.at) : null;
   const lowerRooms = useMemo(() => {
     const b = floorBelow(house, floor);
@@ -948,7 +1024,7 @@ function FloorGroup({
       {show.innervagg && <InteriorTrim house={house} floor={floor} rooms={rooms} cut={cut} />}
       {/* Fönsterbleck, foder, fönsterbänkar, handtag, sockel, knutbrädor och entrélampa */}
       {show.innervagg && (
-        <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} night={night} />
+        <FacadeDetails house={house} floor={floor} rooms={rooms} lowest={lowest} show={{ outer: show.yttervagg, inner: show.innervagg, openings: show.oppningar }} cut={cut} clip={clip} night={night} open={open} />
       )}
       {show.mobler && !anyConstruction(show) && <EquipMeshes floorId={floor.id} selection={selection} />}
       {(floor.furniture ?? []).filter((fu) => show.mobler || furnDef(fu.type)?.outdoor).map((fu) => (

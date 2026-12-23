@@ -184,7 +184,7 @@ export function floorAtHeight(house: House, z: number): Floor {
 }
 
 /** Den högsta yta man kan stå på här (som inte är för högt upp att kliva upp på) */
-function groundAt(world: WalkWorld, p: Point, z: number): number | null {
+export function groundAt(world: WalkWorld, p: Point, z: number): number | null {
   let best: number | null = null;
   for (const s of world.surfaces) {
     const top = topOf(s, p);
@@ -194,6 +194,7 @@ function groundAt(world: WalkWorld, p: Point, z: number): number | null {
 }
 
 /** Står det något i vägen här (trappans sida, en bjälklagskant), för högt för att kliva upp på? */
+export const isBlocked = (world: WalkWorld, p: Point, z: number) => blocked(world, p, z);
 function blocked(world: WalkWorld, p: Point, z: number) {
   return world.surfaces.some((s) => topOf(s, p) > z + STEP_UP && s.bottom < z + KNEE && s.inside(p));
 }

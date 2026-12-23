@@ -82,7 +82,7 @@ const PRIVATE: RoomType[] = ['sovrum', 'badrum', 'wc', 'kladkammare'];
 const OUTSIDE_LIKE: RoomType[] = ['ute', 'carport'];
 const NOISY: Partial<Record<RoomType, string>> = { tvatt: 'tvättstugan', teknik: 'teknikrummet', garage: 'garaget' };
 /** Möbler som inte räknas som hinder: mattor, stolar (flyttas undan) och det som hänger högt på väggen */
-const NOT_OBSTACLE = new Set(['matta', 'stol', 'kontorsstol', 'overskap', 'koksflakt', 'spegel', 'helspegel']);
+export const NOT_OBSTACLE = new Set(['matta', 'stol', 'kontorsstol', 'overskap', 'koksflakt', 'spegel', 'helspegel']);
 
 /** Plats som behövs framför möbler: [varning under, tips under] i mm */
 const FRONT_NEED: Record<string, { warn: number; info: number; what: string }> = {
@@ -230,7 +230,7 @@ function wallFaces(floor: Floor): Seg[] {
 // ---------------------------------------------------------------- bredaste vägen i ett rutnät
 
 /** Binär max-heap med värde och rutindex */
-class MaxHeap {
+export class MaxHeap {
   private v = new Float64Array(1024);
   private i = new Int32Array(1024);
   n = 0;
