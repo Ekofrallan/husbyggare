@@ -13,6 +13,7 @@ import { floorAbove, floorBelow, floorToFloor, sortedFloors, stairGeometry } fro
 import { furnCorners, scaledLines, scaledParts, toPlan } from '../model/furniture';
 import { outerFace, outwardNormal, wallPolygons } from '../model/wallgeom';
 import { withStairOpenings } from '../model/stairpass';
+import { roofWindows } from '../model/roofwindow';
 import { windowVoids } from '../model/tallwindow';
 import { chimneyOutline, chimneysThrough } from '../model/chimney';
 import { EDGE_COLOR, ISLAND_COLOR, pavingMat, pavingShape, pavingSorted } from '../model/paving';
@@ -112,6 +113,21 @@ export function buildPlanDrawing(floor0: Floor, rooms: Room[], scale: number, ho
       const w = floor.walls.find((x) => x.id === o.wallId);
       if (mark && w) prims.push(...markPrims(mark, o, shiftedWall(floor, w), rooms, P));
     }
+  // Takfönster: streckade, för de sitter ovanför snittet
+  for (const w of house ? roofWindows(house) : []) {
+    if (w.floor.id !== floor0.id || w.problem) continue;
+    prims.push({ t: 'poly', pts: w.hole, closed: true, stroke: '#000', width: LW.thin, dash: true, layer: 'OPPNING' });
+    for (const [i, j] of [[0, 2], [1, 3]]) prims.push({ t: 'line', a: w.hole[i], b: w.hole[j], width: LW.hair, dash: true, layer: 'OPPNING' });
+    const mark = opts.marks?.get(w.rw.id);
+    if (mark) {
+      const c = w.rw.at;
+      const [hw, hh] = [P(1.2 + mark.length * 0.62), P(1.5)];
+      prims.push(
+        { t: 'poly', pts: [{ x: c.x - hw, y: c.y - hh }, { x: c.x + hw, y: c.y - hh }, { x: c.x + hw, y: c.y + hh }, { x: c.x - hw, y: c.y + hh }], closed: true, fill: '#fff', stroke: '#000', width: LW.hair, layer: 'TEXT' },
+        { t: 'text', p: { x: c.x, y: c.y + P(0.72) }, text: mark, size: 2, anchor: 'middle', bold: true, layer: 'TEXT' },
+      );
+    }
+  }
   // Egna mått (måttbandet) och egna texter med pilar
   for (const m of floor0.measures ?? []) prims.push(...measurePrims(m.a, m.b, P));
   for (const t of floor0.texts ?? []) prims.push(...textPrims(t, scale));

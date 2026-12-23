@@ -2,7 +2,7 @@
 import type { ListGroup, OpeningRow } from '../model/openinglist';
 import { LW, type Prim } from './primitives';
 
-const HEAD: Record<ListGroup, string> = { fonster: 'FÖNSTER', dorr: 'DÖRRAR', port: 'PORTAR' };
+const HEAD: Record<ListGroup, string> = { fonster: 'FÖNSTER', tak: 'TAKFÖNSTER (höjd = längden uppför taket)', dorr: 'DÖRRAR', port: 'PORTAR' };
 const NOTES = [
   'Bredd och höjd är måtten på ritningen, räknade som karmens yttermått. Stäm av storlekar och hålmått med leverantören före beställning.',
   'Högerhängd = gångjärnen sitter till höger när du står på den sida dörren öppnas mot. Fönstrens öppningssätt och glas väljs med leverantören.',

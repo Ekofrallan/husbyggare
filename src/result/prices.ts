@@ -156,6 +156,8 @@ const RULES: Rule[] = [
   [/Takstol/i, 2500, 700],
   [/Släpsparr/i, 700, 400],
   [/Takbjälke|sparr/i, 1500, 600],
+  [/^Avväxling/i, 60, 250],
+  [/^Ljusschakt/i, 450, 900],
   [/Nockbalk stål/i, 2500, 1000],
   [/Nockbalk/i, 1500, 700],
   [/Pelare/i, 4000, 2000],
@@ -235,6 +237,7 @@ const RULES: Rule[] = [
   [/Element|radiator/i, 3500, 1500],
   // Fönster, dörrar och invändigt
   [/^Fönster/i, 7000, 1500],
+  [/^Takfönster/i, 8000, 6000],
   [/^Spröjs/i, 900, 0],
   [/^Formfönster/i, 4000, 1000],
   [/Ytterdörr, pardörr/i, 45000, 6000],

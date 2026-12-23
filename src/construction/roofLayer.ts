@@ -10,9 +10,57 @@ import { wallInfills } from '../model/ceiling';
 import { studDepth } from './framing';
 import { planeOfPoly } from '../model/roofskew';
 import { roofTrim } from '../model/rooftrim';
+import { builtRoofWindows, tryRoofWindow, type RoofWin } from '../model/roofwindow';
+import { planeZ } from '../model/ceiling';
 import { ABOVE_ROOF, chimneys, FIRE_GAP } from '../model/chimney';
 
 const inRect = (p: { x: number; y: number }, w: Wing, m = 1) => inWingRect(w, w.rect, p, -m);
+
+/** Takets bärande delar uppför takfallet, som ett takfönster kan hamna på */
+const RAFTER = /Överram|[Tt]akbjälke|Takbalk|[Ss]parre/;
+
+/** Var takstolarna (eller takbjälkarna) ligger i sidled vid takfönstret, från dess mitt (mm) */
+function rafterOffsets(parts: CPart[], w: RoofWin): number[] {
+  const half = (w.rw.length / 2) * w.n.z;
+  const out: number[] = [];
+  for (const p of parts) {
+    const sh = p.shape;
+    if (sh.t !== 'beam' || !RAFTER.test(p.name)) continue;
+    const s = (v: P3) => (v.x - w.rw.at.x) * w.a.x + (v.y - w.rw.at.y) * w.a.y;
+    const t = (v: P3) => (v.x - w.rw.at.x) * w.u.x + (v.y - w.rw.at.y) * w.u.y;
+    if (Math.abs(s(sh.a) - s(sh.b)) > 20 || Math.min(t(sh.a), t(sh.b)) > half || Math.max(t(sh.a), t(sh.b)) < -half) continue;
+    if (Math.abs(sh.a.z + ((sh.b.z - sh.a.z) * -t(sh.a)) / (t(sh.b) - t(sh.a) || 1) - w.c.z) > 700) continue;
+    const v = Math.round(s(sh.a));
+    if (!out.some((x) => Math.abs(x - v) < 60)) out.push(v);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * Hur takfönstret ligger mot takstolarna: hur många som skärs av, och hur långt i sidled (mm) det måste
+ * flyttas för att få plats mellan två (null = det får inte plats).
+ */
+export function rafterFit(house: House, w: RoofWin): { cut: number; shift: number | null; gap: number; known: boolean } {
+  const bare: House = { ...house, floors: house.floors.map((f) => (f.roofWindows ? { ...f, roofWindows: undefined } : f)) };
+  const at = rafterOffsets(buildRoofLayer(bare).parts, w);
+  const need = w.rw.width / 2 + 23;
+  const cut = at.filter((s) => Math.abs(s) < need).length;
+  const spots: number[] = [];
+  let gap = 0;
+  for (let i = 0; i + 1 < at.length; i++) {
+    const [l, r] = [at[i] + need, at[i + 1] - need];
+    if (at[i + 1] - at[i] < 1500) gap = Math.max(gap, at[i + 1] - at[i] - 45);
+    if (l > r) continue;
+    spots.push(Math.round(Math.max(l, Math.min(r, 0))));
+  }
+  // Närmaste platsen som också går att bygga (inte över en vägg, inte utanför taket)
+  const ok = (s: number) =>
+    !tryRoofWindow(house, w.floor, { ...w.rw, at: { x: Math.round(w.rw.at.x + w.a.x * s), y: Math.round(w.rw.at.y + w.a.y * s) } }).problem;
+  const shift = cut ? (spots.filter((s) => Math.abs(s) < 2500).sort((x, y) => Math.abs(x) - Math.abs(y)).find(ok) ?? null) : 0;
+  // Valmens korta sparrar ritas inte ut, så där går det inte att säga var de hamnar
+  const known = at.some((s) => s <= 0 && s > -1500) && at.some((s) => s >= 0 && s < 1500);
+  return { cut, shift, gap, known };
+}
 
 export function buildRoofLayer(house: House): LayerResult {
   const res: LayerResult = { id: 'tak', title: 'Takstolar och tak', summary: 'Rita ytterväggar för att få ett tak', parts: [], qty: [], notes: [], steps: [] };
@@ -500,6 +548,72 @@ export function buildRoofLayer(house: House): LayerResult {
       res.notes.push({ level: 'info', text: `${trimmed.size} överramar kortas vid takkupor och bärs av en avväxling ovanför kupan med förstärkta takstolar på sidorna. Konstruktören dimensionerar den.` });
   }
 
+  // ---------- Takfönster: det som går genom öppningen kapas och växlas av ----------
+  const sky = builtRoofWindows(house);
+  let trimmerLen = 0;
+  let shaftArea = 0;
+  let skyCut = 0;
+  let skyUnknown = 0;
+  for (const w of sky) {
+    const at = rafterOffsets(res.parts, w);
+    const need = w.rw.width / 2 + 23;
+    const cutN = at.filter((x) => Math.abs(x) < need).length;
+    skyCut += cutN;
+    if (!cutN && !(at.some((x) => x <= 0 && x > -1500) && at.some((x) => x >= 0 && x < 1500))) skyUnknown++;
+    // Öppningen lite bredare än fönstret (halva regelns bredd)
+    const side = (p: P3 | Point) => (p.x - w.rw.at.x) * w.a.x + (p.y - w.rw.at.y) * w.a.y;
+    const up = (p: P3 | Point) => (p.x - w.rw.at.x) * w.u.x + (p.y - w.rw.at.y) * w.u.y;
+    const half = (w.rw.length / 2) * w.n.z;
+    const inHole = (p: P3) => Math.abs(side(p)) < need && Math.abs(up(p)) < half + 20 && p.z < w.c.z + 1500 && p.z > (w.poly?.wing?.base ?? 0);
+    res.parts = res.parts.flatMap((part) => {
+      const sh = part.shape;
+      if (sh.t !== 'beam' || /^(Pelare|Mittpelare|Nock)/.test(part.name)) return [part];
+      const { a, b } = sh;
+      const n = Math.max(20, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 40));
+      const p = (i: number): P3 => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n, z: a.z + ((b.z - a.z) * i) / n });
+      const out: CPart[] = [];
+      let from = -1;
+      let hit = false;
+      for (let i = 0; i <= n + 1; i++) {
+        const free = i <= n && !inHole(p(i));
+        if (i <= n && !free) hit = true;
+        if (free && from < 0) from = i;
+        if (!free && from >= 0) {
+          if (i - 1 - from >= 3) out.push({ ...part, shape: { ...sh, a: p(from), b: p(i - 1) } });
+          from = -1;
+        }
+      }
+      return hit ? out : [part];
+    });
+    // Växlar tvärs över, mellan närmaste hela takstol på var sida
+    const l = Math.max(-need - 600, ...at.filter((x) => x <= -need));
+    const r = Math.min(need + 600, ...at.filter((x) => x >= need));
+    for (const t of [-half - 45, half + 45]) {
+      const q = (s: number): P3 => {
+        const v = { x: w.rw.at.x + w.a.x * s + w.u.x * t, y: w.rw.at.y + w.a.y * s + w.u.y * t };
+        return { ...v, z: planeZ(w.poly!, v)! - 110 };
+      };
+      add(cutN ? 'Avväxling 45×195 vid takfönster' : 'Kortling 45×195 vid takfönster', q(l), q(r), 195, w.u, COLORS.limtra);
+      trimmerLen += (r - l) * (cutN ? 2 : 1);
+    }
+    shaftArea += (2 * (w.rw.width + w.rw.length) * w.shaft) / 1e6;
+  }
+  if (sky.length) {
+    res.notes.push(
+      skyCut
+        ? {
+            level: 'warn',
+            text: `${sky.length} takfönster skär av ${skyCut} ${beam ? (skyCut === 1 ? 'takbjälke' : 'takbjälkar') : skyCut === 1 ? 'takstol' : 'takstolar'}. Där behövs en avväxling med förstärkta ${beam ? 'takbjälkar' : 'takstolar'} på sidorna som konstruktören ${beam ? '' : 'eller takstolsfabriken '}dimensionerar. Klicka på fönstret och välj "Placera mellan" för att slippa det, om det får plats.`,
+          }
+        : skyUnknown
+          ? { level: 'info', text: `${skyUnknown} takfönster sitter på en del av taket där sparrarna inte ritas ut (t.ex. valmen). Konstruktören får visa om någon behöver växlas av.` }
+          : { level: 'info', text: `${sky.length} takfönster ligger mellan ${beam ? 'takbjälkarna' : 'takstolarna'}, så inget bärande behöver kapas. Bara kortlingar över och under fönstret.` },
+    );
+    const flat = Math.min(...sky.map((w) => w.pitch));
+    if (flat < 15) res.notes.push({ level: 'warn', text: `Takfönster på ${Math.round(flat)}° lutning: vanliga takfönster kräver ofta minst 15°. Välj en modell för låglutande eller platta tak, med uppbyggd sarg.` });
+    res.notes.push({ level: 'info', text: 'Takfönster: tätningen mot underlagspappen och intäckningsplåten ska passa takmaterialet. Beställ dem tillsammans med fönstret.' });
+  }
+
   // ---------- Sneda väggar: delarna kapas där huset eller taket slutar ----------
   if (roof.skew) {
     const top = roof.polys.filter((p) => p.kind === 'roof').map((p) => ({ flat: p.pts.map((v) => ({ x: v.x, y: v.y })), z: planeOfPoly(p.pts) }));
@@ -629,6 +743,8 @@ export function buildRoofLayer(house: House): LayerResult {
     q('Takavvattning', 'Rännkrokar', 'st', Math.ceil(gutter / 600));
     if (s.type !== 'valm') q('Takfot och gavlar', 'Vindskivor', 'm', roof.wings.length * 2 * (maxSpan / 2 + o) / Math.cos(Math.atan(tan)) / 1000 * (s.type === 'pulpet' ? 1 : 2));
   }
+  q('Takstolar', 'Avväxling 45 × 195 vid takfönster', 'm', trimmerLen / 1000);
+  q('Isolering', 'Ljusschakt vid takfönster: reglar, isolering, ångspärr och gips', 'm²', shaftArea);
   if (s.type === 'platt') {
     // isolering redan ovan
   } else if (truss === 'fackverk') {

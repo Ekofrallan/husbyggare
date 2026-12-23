@@ -15,6 +15,7 @@ import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { clipOutside, groundProfile, levelLabel } from './ground';
 import { withStairOpenings } from '../model/stairpass';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
+import { builtRoofWindows, roofWinCorners, shaftBottom } from '../model/roofwindow';
 import { isShaped, shapeSpan } from '../model/windowstyle';
 
 export interface SectionLine {
@@ -338,6 +339,29 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
     if (roof.ridge - roof.eave > 200) levels.push({ z: roof.ridge, label: `${fmtLevel(roof.ridge)} ${t === 'pulpet' ? 'Högsta punkt' : t === 'platt' ? 'Takkant' : 'Nock'}` });
   }
 
+  // Takfönster som snittet går igenom: öppningen ner till innertaket, och glaset i takets överkant
+  if (roof)
+    for (const w of builtRoofWindows(house)) {
+      const cs = roofWinCorners(w);
+      const hits = cs.flatMap((p, i) => {
+        const q = cs[(i + 1) % 4];
+        const dp = dot(sub(p, S.at), S.look);
+        const dq = dot(sub(q, S.at), S.look);
+        if (dp >= 0 === dq >= 0) return [];
+        const k = dp / (dp - dq);
+        const xy = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
+        return [{ x: at(xy), z: p.z + (q.z - p.z) * k, low: shaftBottom(roof, w, xy) }];
+      });
+      if (hits.length < 2 || Math.abs(hits[0].x - hits[1].x) < 20) continue;
+      const [a, b] = hits;
+      cutFills.push(
+        { t: 'poly', pts: [pt(a.x, a.low - 15), pt(b.x, b.low - 15), pt(b.x, b.z + 310), pt(a.x, a.z + 310)], closed: true, fill: '#fff', layer: 'TAK' },
+        { t: 'line', a: pt(a.x, a.low), b: pt(a.x, a.z + 340), width: LW.medium, layer: 'TAK' },
+        { t: 'line', a: pt(b.x, b.low), b: pt(b.x, b.z + 340), width: LW.medium, layer: 'TAK' },
+        { t: 'line', a: pt(a.x, a.z + 340), b: pt(b.x, b.z + 340), width: LW.medium, layer: 'TAK' },
+        { t: 'line', a: pt(a.x, a.z + 290), b: pt(b.x, b.z + 290), width: LW.thin, layer: 'TAK' },
+      );
+    }
   prims.push(...cutFills, ...texts);
   // Mark: följer lutningen utanför huset; den befintliga marken streckad
   const prof = groundProfile(house, S.at, S.right, minX - Math.max(P(12), 4000), maxX + Math.max(P(12), 4000), houseIv);

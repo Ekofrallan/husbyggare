@@ -902,3 +902,17 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   utifrån skrivs i `.env` som `HUSBYGGARE_VISA_URL`. Saknas den pekar länken på 3002 och når bara hemma/Tailscale.
   Beslut 2026-12-23: 3004 släpps inte ut, länkarna används bara hemma.
 - **Samtidigt:** servern skickar koden packad (gzip), och i gå-läget kan man gå och titta runt med var sitt finger.
+
+## Takfönster (2026-12-23)
+- **Verktyget:** Fönster → Takfönster. Klicka i ritningen på våningen närmast under taket, dra för att flytta. Storlek, öppning
+  (vridhängt, topphängt, fast) och egna mått i panelen (`src/ui/RoofWindowSection.tsx`). Finns också på fliken Tak.
+- **Modellen** (`src/model/roofwindow.ts`): `floor.roofWindows` sparar bara mittpunkt, bredd och längd uppför takfallet. Lutning,
+  höjd och ljusschakt räknas ur taket, så fönstret följer med när taket ändras. `model.polys` är orörd, hålen skärs bara i 3D
+  (`cutRoofPolys`, `cutCeiling`). Takytor jämförs på läge, inte på objekt, för `roofModel` ger nya objekt varje gång.
+- **Går det inte att bygga** (kant, nock, takkupa, vägg under, skorsten, annat takfönster, inget rum) blir det rött i 2D, panelen
+  säger varför, och det är inte med i 3D, ritningar eller mängder.
+- **Takstolarna:** `rafterFit` i `roofLayer.ts` säger om fönstret skär av någon. "Placera mellan" flyttar det till närmaste lediga
+  plats. Annars kapas delarna och växlas av (45×195), med en varning om att konstruktören dimensionerar. Valmens korta sparrar
+  ritas inte ut, så där säger appen att den inte vet.
+- **Kommer med i:** planritning (streckat), fasader, sektioner, situationsplan, förteckningen (T1 …), rumsbeskrivning, dagsljus,
+  soltimmar, energi, material och kostnad (schablon 8 000 + 6 000 kr per fönster), jämförelsen, spegling och läslänken.

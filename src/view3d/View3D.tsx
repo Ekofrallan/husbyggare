@@ -28,6 +28,8 @@ import { extendedWallTop, kneeOf, roofModel, roofOverWall, type RoofPoly } from 
 import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
+import { builtRoofWindows, cutRoofPolys } from '../model/roofwindow';
+import { RoofWindows3D } from './RoofWindows3D';
 import { floorAtHeight, walkLive, walkWorld, WalkControls, WalkJoystick } from './Walk';
 import { loadQuality, Look, QUALITY_ORDER, saveQuality, Stars, type Quality } from './Look';
 import { FilmBar, FilmRecorder, useSunFilm } from './SunFilm';
@@ -294,6 +296,9 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
   const visible = useMemo(() => sortedFloors(house).filter((f) => walk || f.level <= floor.level), [house, floor.level, walk]);
   const top = useMemo(() => sortedFloors(house).at(-1)!, [house]);
   const roof = useMemo(() => roofModel(house), [house]);
+  // Takfönstren skär hål i taket (bara i bilden)
+  const roofWins = useMemo(() => builtRoofWindows(house), [house]);
+  const roofPolys = useMemo(() => (roof ? cutRoofPolys(roof.polys, roofWins) : []), [roof, roofWins]);
   const b = useMemo(() => bounds(house.floors), [house]);
   const baseY = (elev.get(floor.id) ?? 0) * MM;
   const construction = useMemo(() => (buildMode ? computeConstruction(house) : null), [buildMode, house]);
@@ -419,9 +424,10 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
           <>
             <RoofMesh
               profile={isPbr() ? ROOF_PROFILES[matOf(house, house.roofMat, DEFAULT_MAT.tak).id] : undefined}
-              polys={roof.polys}
+              polys={roofPolys}
               roofMat={threeMaterial(matOf(house, house.roofMat, DEFAULT_MAT.tak), { double: true })} wallMat={threeMaterial(matOf(house, house.facadeMat, DEFAULT_MAT.fasad), { double: true })} />
             {/* Takfotsbrädor, vindskivor, nockpannor, hängrännor och stuprör */}
+            <RoofWindows3D wins={roofWins} model={roof} glass={mat.glass} />
             <RoofTrim house={house} model={roof} roofColor={matOf(house, house.roofMat, DEFAULT_MAT.tak).color} />
           </>
         )}

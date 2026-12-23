@@ -11,6 +11,7 @@ import { leftNormal, pointInPolygon } from '../model/geometry';
 import { detectRooms, roomAt } from '../model/rooms';
 import type { House, Opening, Wall } from '../model/types';
 import { wallDir } from '../model/ops';
+import { builtRoofWindows, roofGlass } from '../model/roofwindow';
 import { MM } from './build';
 import { floorAtHeight } from './Walk';
 
@@ -65,6 +66,20 @@ export function WindowLight({ house, sky, sun, sunIntensity, night, overcast }: 
                 h: o.height * MM,
                 out: { x: -n.x, y: -n.y },
                 area: o.width * o.height * 1e-6,
+              });
+            }
+            // Takfönster: ljuset faller nästan rakt ner från öppningen i innertaket
+            for (const s of builtRoofWindows(house)) {
+              if (s.floor.id !== f.id || !pointInPolygon(s.rw.at, r.inner)) continue;
+              const z = fe + (s.low + s.high) / 2 - 60;
+              wallOf.push('tak');
+              wins.push({
+                pos: new THREE.Vector3(s.rw.at.x * MM, z * MM, s.rw.at.y * MM),
+                target: new THREE.Vector3((s.rw.at.x + s.u.x * 400) * MM, fe * MM, (s.rw.at.y + s.u.y * 400) * MM),
+                w: s.rw.width * MM,
+                h: s.rw.length * MM,
+                out: { x: -s.u.x, y: -s.u.y },
+                area: roofGlass(s.rw),
               });
             }
             // Fönster tätt intill varandra på samma vägg slås ihop till ett ljus (mitt i glaset, med summan av ytan)

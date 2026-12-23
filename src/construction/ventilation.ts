@@ -14,6 +14,7 @@ import type { ClimateZone, Floor, FloorHeating, HeatSystem, House, Point, RoomTy
 import { area, buildElectrical, doorsOf, freeSpot, insideRoutes, nearestEdge, pickRoom, riserPoint } from './electrical';
 import { buildPlumbing } from './plumbing';
 import { roofModel, roofZAt } from '../model/roof';
+import { builtRoofWindows } from '../model/roofwindow';
 import { r1, sv, type CPart, type LayerResult, type QtyLine, type V3 } from './types';
 
 const C = {
@@ -586,6 +587,10 @@ export function buildVentilation(house: House): LayerResult {
   const groundA = Math.max(0, fpArea(0) - uterumArea(0));
   let roofA = 0;
   floors.forEach((_, fi) => (roofA += Math.max(0, fpArea(fi) - (fi + 1 < floors.length ? fpArea(fi + 1) : 0) - uterumArea(fi))));
+  // Takfönstren är hål i taket, inte i väggarna
+  const skyA = builtRoofWindows(house).reduce((s, w) => s + (w.rw.width * w.rw.length) / 1e6, 0);
+  roofA = Math.max(0, roofA - skyA);
+  winA += skyA;
   const UA = U.vagg * wallA + U.tak * roofA + U.golv * groundA + U.fonster * winA + U.dorr * doorA;
   const Aom = wallA + roofA + groundA + winA + doorA;
   const Um = (UA * 1.15) / Math.max(1, Aom); // +15 % köldbryggor

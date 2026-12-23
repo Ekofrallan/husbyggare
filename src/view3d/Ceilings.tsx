@@ -5,6 +5,7 @@ import { ceilingPieces, ceilingZ, wallInfills, type WallInfill } from '../model/
 import { clipToConvex, polygonArea } from '../model/geometry';
 import { floorElevations } from '../model/levels';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
+import { builtRoofWindows, cutCeiling } from '../model/roofwindow';
 import { isBeamTruss, rectCorners, type RoofModel } from '../model/roof';
 import { detectRooms, roomAt } from '../model/rooms';
 import type { Floor, House, Point } from '../model/types';
@@ -32,6 +33,7 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
   // Innertaket: varje rum delas i trianglar som klipps mot takytorna; höjden räknas ut i varje hörn
   const ceilingGeo = useMemo(() => {
     const pos: number[] = [];
+    const wins = builtRoofWindows(house);
     for (const f of floors) {
       const e = elev.get(f.id) ?? 0;
       for (const r of detectRooms(f)) {
@@ -56,7 +58,7 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
             if (part.length >= 3) regions.push(part);
           }
           for (const region0 of regions)
-          for (const region of ceilingPieces(model, poly, region0))
+          for (const region of ceilingPieces(model, poly, region0).flatMap((x) => cutCeiling(x, poly, wins)))
           for (const t of tris) {
             const piece = clipToConvex(t, region);
             if (piece.length < 3) continue;

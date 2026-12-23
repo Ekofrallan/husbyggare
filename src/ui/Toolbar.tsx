@@ -97,7 +97,7 @@ export function Toolbar() {
             {g.tools.map((t) => (
               <button
                 key={t.id}
-                className={`tool${tool === t.id || (t.id === 'uppfart' && tool === 'tomt') ? ' active' : ''}`}
+                className={`tool${tool === t.id || (t.id === 'uppfart' && tool === 'tomt') || (t.id === 'window' && tool === 'takfonster') ? ' active' : ''}`}
                 onClick={() => s().setTool(t.id)}
                 title={`${t.tip} (${t.key})`}
               >

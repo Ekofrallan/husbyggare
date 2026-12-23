@@ -828,7 +828,7 @@ function planeAt(pts: P3[], p: Point): number {
 }
 
 /** En plan takyta minus ett konvext hål (i planen): bitarna som blir kvar, med höjden från ytans plan */
-function cutHole(poly: RoofPoly, hole: Point[]): RoofPoly[] {
+export function cutHole(poly: RoofPoly, hole: Point[]): RoofPoly[] {
   const flat = poly.pts.map((q) => ({ x: q.x, y: q.y }));
   const h = polygonArea(hole) > 0 ? hole : hole.slice().reverse();
   const out: RoofPoly[] = [];

@@ -165,7 +165,7 @@ function publicHouse(h) {
     materials: (h.materials ?? []).map((m) => ({ ...pick(m, ['id', 'category', 'tile', 'dataUrl', 'color']), name: '' })),
     ...(h.plot?.pts ? { plot: { pts: h.plot.pts } } : {}),
     floors: h.floors.map((f) => ({
-      ...pick(f, ['id', 'name', 'level', 'walls', 'openings', 'stairs', 'furniture', 'heating', 'el', 'breaks', 'foundations', 'paving', 'zones', 'knee']),
+      ...pick(f, ['id', 'name', 'level', 'walls', 'openings', 'stairs', 'furniture', 'heating', 'el', 'breaks', 'foundations', 'paving', 'zones', 'knee', 'roofWindows']),
       roomTags: (f.roomTags ?? []).map((t) => ({ ...pick(t, ['id', 'at', 'type', 'floorMat', 'floorRot', 'wallMat', 'areaAs']), name: '' })),
     })),
   };

@@ -10,6 +10,7 @@ import { isOuterKind } from '../model/types';
 import { isShaped, windowArea, windowSashes } from '../model/windowstyle';
 import type { House } from '../model/types';
 import { chimneys } from '../model/chimney';
+import { builtRoofWindows } from '../model/roofwindow';
 import { groundFloorOf, isHard, PAVING_MATS, pavingAmounts } from '../model/paving';
 
 export type SectionId = LayerId | 'komplettering' | 'ovrigt';
@@ -130,6 +131,8 @@ export function resultLines(house: House, layers: Record<LayerId, LayerResult>):
       }
   }
   add('Fönster och dörrar', 'Fönster (3-glas, U ≤ 0,9) inkl. bleck och foder', 'm²', winArea, `${winCount} fönster`);
+  const sky = builtRoofWindows(house);
+  add('Fönster och dörrar', 'Takfönster med intäckningsplåt och invändig smyg', 'st', sky.length, [...new Set(sky.map((w) => `${w.rw.width} × ${w.rw.length} mm`))].join(', '));
   add('Fönster och dörrar', 'Spröjs (tillägg per fönsterbåge)', 'st', barSashes);
   add('Fönster och dörrar', 'Formfönster – runt, halvcirkel eller trekant (tillägg per fönster)', 'st', shaped);
   add('Fönster och dörrar', 'Ytterdörr (isolerad, med karm och lås)', 'st', outerDoors);

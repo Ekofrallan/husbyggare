@@ -10,6 +10,7 @@ import type { House, Point } from '../model/types';
 import { furniturePrims } from './plan';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { levelLabel } from './ground';
+import { builtRoofWindows } from '../model/roofwindow';
 import { terrain } from '../model/terrain';
 
 export function buildSitePlan(house: House, scale: number): Drawing | null {
@@ -43,6 +44,7 @@ export function buildSitePlan(house: House, scale: number): Drawing | null {
   if (roof.length) {
     for (const p of roof)
       prims.push({ t: 'poly', pts: p.pts.map((q) => ({ x: q.x, y: q.y })), closed: true, fill: '#d4d4d4', stroke: '#000', width: LW.thin, layer: 'TAK', join: 'round' });
+    for (const w of builtRoofWindows(house)) prims.push({ t: 'poly', pts: w.hole, closed: true, fill: '#fff', stroke: '#000', width: LW.hair, layer: 'TAK' });
     for (const o of fp.outer) prims.push({ t: 'poly', pts: o, closed: true, stroke: '#000', width: LW.thin, dash: true, layer: 'VAGG_YTTER' });
   } else for (const o of fp.outer) prims.push({ t: 'poly', pts: o, closed: true, fill: '#c8c8c8', stroke: '#000', width: LW.wall, layer: 'VAGG_YTTER' });
   for (const h of fp.holes) prims.push({ t: 'poly', pts: h, closed: true, fill: '#fff', stroke: '#000', width: LW.thin, layer: 'VAGG_YTTER' });

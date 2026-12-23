@@ -89,6 +89,18 @@ export function ToolOptions() {
         </button>
       </>
     );
+  } else if (tool === 'window' || tool === 'takfonster') {
+    title = 'Sort';
+    body = (
+      <>
+        <button className={tool === 'window' ? 'active' : ''} onClick={() => s().setTool('window')}>
+          Fönster i vägg
+        </button>
+        <button className={tool === 'takfonster' ? 'active' : ''} onClick={() => s().setTool('takfonster')} title="Fönster i taket, ovanför våningen du ritar på">
+          Takfönster
+        </button>
+      </>
+    );
   } else if (tool === 'grund') {
     title = 'Grund';
     body = FOUNDATION_KINDS.map((k) => (

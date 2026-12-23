@@ -58,6 +58,7 @@ import { SlopeSection } from './SlopeSection';
 import { FurnitureCatalog } from './FurnitureCatalog';
 import { BuildPanel } from './BuildPanel';
 import { RoofSection } from './RoofSection';
+import { RoofWindowProps, RoofWindowsInRoofTab, RoofWindowTool } from './RoofWindowSection';
 import { MaterialPicker } from './MaterialPicker';
 import { leftNormal } from '../model/geometry';
 import { furnDef } from '../model/furniture';
@@ -100,7 +101,9 @@ export function PropertiesPanel() {
   else if (selection?.kind === 'text') {
     const t = (floor.texts ?? []).find((x) => x.id === selection.id);
     content = t ? <TextProps key={t.id} t={t} /> : null;
-  } else if (tool === 'text') content = <TextList floor={floor} />;
+  } else if (selection?.kind === 'roofwin') content = (floor.roofWindows ?? []).some((x) => x.id === selection.id) ? <RoofWindowProps id={selection.id} /> : null;
+  else if (tool === 'takfonster') content = <RoofWindowTool />;
+  else if (tool === 'text') content = <TextList floor={floor} />;
   else if (selection?.kind === 'note') {
     const i = (floor.notes ?? []).findIndex((x) => x.id === selection.id);
     content = i >= 0 ? <NoteProps key={selection.id} n={floor.notes![i]} num={i + 1} /> : null;
@@ -2297,6 +2300,7 @@ function RoofTab() {
     <section>
       <h3>Tak</h3>
       <RoofSection />
+      <RoofWindowsInRoofTab />
     </section>
   );
 }

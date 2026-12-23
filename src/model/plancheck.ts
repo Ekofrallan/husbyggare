@@ -13,6 +13,7 @@ import { wallDir } from './ops';
 import { detectRooms, roomAt, type Room } from './rooms';
 import type { Floor, Furniture, House, Opening, Point, RoomType, Stair, Wall } from './types';
 import { isOuterKind } from './types';
+import { builtRoofWindows, roofGlass } from './roofwindow';
 import { wallHalves } from './wallshift';
 
 export type PlanCat = 'vag' | 'passage' | 'trappa' | 'dorr' | 'mobler' | 'ljus' | 'brand' | 'ljud' | 'forvaring' | 'tillganglighet';
@@ -720,7 +721,10 @@ function runCheck(house: House): PlanIssue[] {
       const living = (zones.length ? zones : [P]).filter((z) => LIVING.includes(z.type) || (z.type === 'ovrigt' && !!z.tag && z.area >= 7));
       if (!living.length) continue;
       const wins = c.gaps.filter((g) => [g.pL, g.pR].some((p) => pointInPolygon(p, P.inner)) && (g.o.kind === 'fonster' || g.o.kind === 'skjutdorr'));
-      const glass = wins.reduce((s, g) => s + glassArea(g.o), 0);
+      const roofWins = builtRoofWindows(house).filter((w) => w.floor.id === floor.id && pointInPolygon(w.rw.at, P.inner));
+      const glass = wins.reduce((s, g) => s + glassArea(g.o), 0) + roofWins.reduce((s, w) => s + roofGlass(w.rw), 0);
+      // Ett topphängt takfönster går att ta sig ut genom om det är stort nog och sitter lågt
+      const roofOut = roofWins.some((w) => w.rw.opens === 'topp' && w.rw.width >= 640 && w.rw.length >= 740 && w.low <= 1200);
       const area = zones.length ? living.reduce((s, z) => s + z.area, 0) : P.area;
       const name = physName(c, P);
       if (glass <= 0) add_({ cat: 'ljus', level: 'warn', floorId: floor.id, at: P.label, text: `${name}${onFloor(floor)} har inget fönster.` });
@@ -734,7 +738,7 @@ function runCheck(house: House): PlanIssue[] {
         });
       for (const z of living.filter((x) => x.type === 'sovrum')) {
         const doorsOut = c.gaps.some((g) => g.o.kind !== 'fonster' && isOuterKind(g.w.kind) && [g.pL, g.pR].some((p) => pointInPolygon(p, P.inner)));
-        if (glass > 0 && !doorsOut && !wins.some((g) => escapeOk(g.o)))
+        if (glass > 0 && !doorsOut && !roofOut && !wins.some((g) => escapeOk(g.o)))
           add_({
             cat: 'brand',
             level: 'info',

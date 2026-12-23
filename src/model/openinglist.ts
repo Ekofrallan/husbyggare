@@ -7,9 +7,10 @@ import { sortedFloors } from './levels';
 import { wallDir } from './ops';
 import { detectRooms, roomAt, type Room } from './rooms';
 import { isOuterKind, type Floor, type House, type Opening, type Wall } from './types';
+import { builtRoofWindows, ROOF_WINDOW_OPENINGS } from './roofwindow';
 import { barGrid, windowArea, windowSashes } from './windowstyle';
 
-export type ListGroup = 'fonster' | 'dorr' | 'port';
+export type ListGroup = 'fonster' | 'tak' | 'dorr' | 'port';
 
 export interface OpeningRow {
   /** Beteckningen, t.ex. F1 */
@@ -78,6 +79,7 @@ function describe(o: Opening, w: Wall, s: [Room | null, Room | null]): { group: 
 
 const GROUPS: { id: ListGroup; letter: string }[] = [
   { id: 'fonster', letter: 'F' },
+  { id: 'tak', letter: 'T' },
   { id: 'dorr', letter: 'D' },
   { id: 'port', letter: 'P' },
 ];
@@ -114,6 +116,29 @@ export function openingList(house: House): OpeningList {
   const marks = new Map<string, string>();
   const rows: OpeningRow[] = [];
   for (const g of GROUPS) {
+    if (g.id === 'tak') {
+      const by = new Map<string, ReturnType<typeof builtRoofWindows>>();
+      for (const w of builtRoofWindows(house)) {
+        const k = [String(w.rw.width).padStart(5, '0'), String(w.rw.length).padStart(5, '0'), w.rw.opens ?? 'vrid', Math.round(w.pitch)].join('|');
+        by.set(k, [...(by.get(k) ?? []), w]);
+      }
+      [...by].sort(([a], [b]) => b.localeCompare(a)).forEach(([, list], i) => {
+        const mark = `T${i + 1}`;
+        const { rw, pitch } = list[0];
+        for (const x of list) marks.set(x.rw.id, mark);
+        const places = floors.flatMap((f) => {
+          const n = new Map<string, number>();
+          for (const x of list) if (x.floor.id === f.id) n.set(x.room?.name || 'Rum', (n.get(x.room?.name || 'Rum') ?? 0) + 1);
+          return n.size ? [`${f.name}: ${[...n].map(([p, c]) => (c > 1 ? `${p} (${c})` : p)).join(', ')}`] : [];
+        });
+        rows.push({
+          mark, group: 'tak', count: list.length, type: 'Takfönster', width: rw.width, height: rw.length, sill: null,
+          detail: `${ROOF_WINDOW_OPENINGS.find((o) => o.id === (rw.opens ?? 'vrid'))!.label}, taklutning ${Math.round(pitch)}°`,
+          places, area: (list.length * rw.width * rw.length) / 1e6,
+        });
+      });
+      continue;
+    }
     const sets = [...byKey.values()].filter((l) => l[0].d.group === g.id);
     // Ytterdörrar före innerdörrar, sedan störst först
     sets.sort(

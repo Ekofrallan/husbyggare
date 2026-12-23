@@ -59,7 +59,7 @@ export function houseFacts(house: House): HouseFacts {
     built: builtArea(house) / 1e6,
     buildWeeks: schedule.buildWeeks,
     rooms,
-    windows: outer.filter((o) => o.kind === 'fonster').length,
+    windows: outer.filter((o) => o.kind === 'fonster').length + house.floors.reduce((n, f) => n + (f.roofWindows?.length ?? 0), 0),
     doors: outer.filter((o) => o.kind !== 'fonster').length,
     ep: layers.vent.energy?.ep,
     epLimit: layers.vent.energy?.epLimit,

@@ -99,7 +99,10 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
   kommentar via länken, och en länk som slutar gälla efter en viss tid.
 
 ### Mer hus
-- [ ] **Takfönster** (som Velux) i alla taktyper, med plåt och avväxling i takstolarna.
+- [x] **Takfönster:** klart 2026-12-23 (se PLAN.md). Idéer: gardin eller markis i takfönstret, öppet fönster i 3D, flera fönster
+  tätt ihop i en rad, och att takfönster, texter och mått följer med när man markerar allt och flyttar.
+- [ ] Småfel i 3D och på ritning (fanns före takfönstren): en liten ljus prick i taket vid gaveln på 1½-plansmallen, och
+  innertakets linje i sektionen går ut förbi väggarna på hus med vindsvåning.
 - [ ] **Fler taktyper:** brutet tak (mansardtak) och tak i två plan (tvåplanstak).
 - [ ] **Solceller på taket:** rita ut paneler, räkna årsproduktion efter riktning, lutning och skugga, och ta med dem
   i kalkylen och månadskostnaden.

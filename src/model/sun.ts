@@ -13,6 +13,7 @@ import { buildingFootprint, detectRooms, type Room } from './rooms';
 import { windowPassOpenings } from './tallwindow';
 import { terrain, type Terrain } from './terrain';
 import type { Floor, House, Opening, Point, Wall } from './types';
+import { builtRoofWindows } from './roofwindow';
 import { shiftedWall } from './wallshift';
 
 const RAD = Math.PI / 180;
@@ -301,21 +302,38 @@ export function roomSun(house: House, month: number): RoomSun[] {
     const glass = [...f.openings, ...windowPassOpenings(house, f, floorBelow(house, f))].flatMap((o) => {
       const w = f.walls.find((x) => x.id === o.wallId);
       const g = w && isGlass(o, w) ? glassPoints(f, rooms, fe, w, o) : null;
-      return g ? [g] : [];
+      return g ? [{ ...g, n: { ...g.n, z: 0 } }] : [];
     });
+    // Takfönster: glasets riktning är snett uppåt
+    for (const w of builtRoofWindows(house)) {
+      const room = w.floor.id === f.id ? roomIn(rooms, w.rw.at) : null;
+      if (!room) continue;
+      const cos = w.n.z;
+      const pts = [-1, 0, 1].flatMap((i) =>
+        [-1, 0, 1].map((j) => {
+          const s = (i * w.rw.width) / 3, t = (j * w.rw.length) / 3;
+          return {
+            x: w.c.x + w.a.x * s + w.u.x * t * cos + w.n.x * 90,
+            y: w.c.y + w.a.y * s + w.u.y * t * cos + w.n.y * 90,
+            z: w.c.z + t * Math.sin((w.pitch * Math.PI) / 180) + w.n.z * 90,
+          };
+        }),
+      );
+      glass.push({ room, n: w.n, pts });
+    }
     return rooms
       .filter((r) => !isOpenAir(r) && r.type !== 'luftrum')
       .map((room) => {
         const own = glass.filter((g) => g.room === room);
         const sun = collect(rays, (r) =>
           own.some((g) => {
-            if (g.n.x * r.d.x + g.n.y * r.d.y < minDot) return false;
+            if (g.n.x * r.d.x + g.n.y * r.d.y + g.n.z * r.d.z < minDot) return false;
             let free = 0;
             for (const p of g.pts) if (underground(sc, p) || shaded(sc, p, r.d)) continue; else if (++free >= 3) return true;
             return false;
           }),
         );
-        return { floor: f, room, windows: own.length, faces: [...new Set(own.map((g) => compassName(planBearing(house, g.n))))], ...sun };
+        return { floor: f, room, windows: own.length, faces: [...new Set(own.map((g) => (g.n.z > 0.98 ? 'uppåt' : compassName(planBearing(house, g.n)))))], ...sun };
       })
       .filter((r) => r.windows > 0 || LIVING.has(r.room.type))
       .sort((a, b) => b.hours - a.hours);

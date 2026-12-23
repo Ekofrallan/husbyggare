@@ -189,6 +189,11 @@ export function roomMarks(f: Floor, marks: Map<string, string>): Map<string, str
     if (!w || !mark) continue;
     for (const r of new Set(openingSides(o, w, rooms))) if (r) by.set(r.key, [...(by.get(r.key) ?? []), mark]);
   }
-  const order = (a: string) => 'FDP'.indexOf(a[0]) * 1000 + Number(a.slice(1));
+  for (const rw of f.roofWindows ?? []) {
+    const mark = marks.get(rw.id);
+    const r = mark && roomAt(rooms, rw.at);
+    if (mark && r) by.set(r.key, [...(by.get(r.key) ?? []), mark]);
+  }
+  const order = (a: string) => 'FTDP'.indexOf(a[0]) * 1000 + Number(a.slice(1));
   return new Map([...by].map(([k, list]) => [k, counted(list.sort((a, b) => order(a) - order(b)), (t, c) => (c > 1 ? `${t} (${c})` : t))]));
 }

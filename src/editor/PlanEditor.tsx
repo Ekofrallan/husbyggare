@@ -34,6 +34,7 @@ import { equipmentOf } from '../construction';
 import { equipCorners, equipInfo, toPlace, clearCorners, equipCheck, type Equip } from '../construction/equipment';
 import { projectOnSegment } from '../model/geometry';
 import { pointInPolygon } from '../model/geometry';
+import { addRoofWindow, deleteRoofWindow, roofWindows, tryRoofWindow, updateRoofWindow, type RoofWin } from '../model/roofwindow';
 import { FloorBar } from './FloorBar';
 import { PlotDraft, PlotLayer } from './PlotLayer';
 import { plotCheck, plotPoly } from '../model/plot';
@@ -120,6 +121,7 @@ type Drag =
   | { kind: 'text'; id: string; start: Point; at0: Point; moved: boolean }
   | { kind: 'textTip'; id: string; moved: boolean }
   | { kind: 'textNew'; start: Point }
+  | { kind: 'roofwin'; id: string; start: Point; at0: Point; moved: boolean }
   /** Flytta underlägget (bilden under ritningen) */
   | { kind: 'underlay'; start: Point; c0: Point; moved: boolean };
 
@@ -128,9 +130,24 @@ function furnHandle(f: { center: Point; rotation: number; d: number }, gap: numb
   return toPlan(f, { x: 0, y: -f.d / 2 - gap });
 }
 
+/** Takfönster i ritningen: streckad kontur med kryss */
+function RoofWinSymbol({ w, px, selected, draft }: { w: RoofWin; px: (n: number) => number; selected?: boolean; draft?: boolean }) {
+  const col = w.problem ? '#c0392b' : selected || draft ? '#2f6fde' : '#3f5a70';
+  const d = w.hole;
+  return (
+    <g pointerEvents="none" opacity={draft ? 0.7 : 1} className="roof-window">
+      <polygon points={d.map((p) => `${p.x},${p.y}`).join(' ')} fill={w.problem ? '#c0392b' : '#8fb9d8'} fillOpacity={selected ? 0.35 : 0.18} stroke={col} strokeWidth={px(selected ? 2 : 1.3)} strokeDasharray={`${px(6)} ${px(3)}`} />
+      {[[0, 2], [1, 3]].map(([i, j]) => (
+        <line key={i} x1={d[i].x} y1={d[i].y} x2={d[j].x} y2={d[j].y} stroke={col} strokeWidth={px(0.7)} strokeDasharray={`${px(6)} ${px(3)}`} />
+      ))}
+    </g>
+  );
+}
+
 const BG = '#f6f3ec';
 
 const HINTS: Record<string, string> = {
+  takfonster: 'Klicka i ritningen där takfönstret ska sitta. Dra för att flytta det. Röd ram = det går inte att bygga där, panelen säger varför.',
   select: 'Klicka för att markera. Dra i hörn eller väggar för att flytta dem – de fastnar mot våningen under (Alt = fritt). Dubbelklicka på en vägg för att bryta den. Delete tar bort. Shift-klicka eller dra en ruta med Shift för att markera flera, Ctrl+A markerar allt.',
   multi: 'Dra för att flytta det markerade · piltangenter flyttar 1 cm (Shift 10 cm) · Q/E vrider 90° · Ctrl+C kopierar, Ctrl+V klistrar in (även på en annan våning) · Delete tar bort · Shift-klicka för att lägga till eller ta bort.',
   wallStart: 'Klicka där väggen ska börja.',
@@ -324,6 +341,10 @@ export function PlanEditor() {
   /** En ny text med pil som dras ut: a = pilspetsen, b = texten */
   const [textNew, setTextNew] = useState<{ a: Point; b: Point } | null>(null);
   const textDraft = useStore((s) => s.textDraft);
+  const roofWinSize = useStore((s) => s.roofWinSize);
+  // Takfönstren på våningen – det översta först när man klickar
+  const roofWins = useMemo(() => roofWindows(house).filter((w) => w.floor.id === floor.id), [house, floor.id]);
+  const hitRoofWin = (p: Point) => roofWins.slice().reverse().find((w) => pointInPolygon(p, w.hole)) ?? null;
   const [measureHover, setMeasureHover] = useState<MeasureSnap | null>(null);
   const measureTgt = useMemo(() => measureTargets(floor, wallPolys, f2f), [floor, wallPolys, f2f]);
 
@@ -486,6 +507,10 @@ export function PlanEditor() {
     }
     if (sel.kind === 'text') {
       st().apply((f) => deleteText(f, sel.id));
+      st().setSelection(null);
+    }
+    if (sel.kind === 'roofwin') {
+      st().apply((f) => deleteRoofWindow(f, sel.id));
       st().setSelection(null);
     }
     if (sel.kind === 'wall') st().apply((f) => deleteWall(f, sel.id));
@@ -821,6 +846,19 @@ export function PlanEditor() {
       }
       return;
     }
+    if (tool === 'takfonster') {
+      const hw = hitRoofWin(raw);
+      if (hw) {
+        st().setSelection({ kind: 'roofwin', id: hw.rw.id });
+        st().beginTransient();
+        drag.current = { kind: 'roofwin', id: hw.rw.id, start: raw, at0: hw.rw.at, moved: false };
+        return;
+      }
+      const r = addRoofWindow(floor, raw, roofWinSize);
+      st().apply(() => r.floor);
+      st().setSelection({ kind: 'roofwin', id: r.id });
+      return;
+    }
     if (tool === 'text') {
       // Klick på en text markerar den (och den går att dra), annars börjar en ny text här (dra = med pil)
       const ht = hitText(floor, raw, px(5));
@@ -1016,6 +1054,18 @@ export function PlanEditor() {
       }
     }
 
+    // Takfönster: klick i det markerade flyttar det. Annars väljs det som ligger under (möbler) först
+    if (roofWins.length) {
+      const cur = st().selection;
+      const w = hitRoofWin(raw);
+      if (w && (cur?.kind === 'roofwin' ? cur.id === w.rw.id : !hitItems(raw).length)) {
+        st().setSelection({ kind: 'roofwin', id: w.rw.id });
+        st().beginTransient();
+        drag.current = { kind: 'roofwin', id: w.rw.id, start: raw, at0: w.rw.at, moved: false };
+        return;
+      }
+    }
+
     // Mått: dra i ändarna på det markerade, klicka på linjen för att markera
     {
       const end = measureEndAt(raw, true);
@@ -1161,6 +1211,15 @@ export function PlanEditor() {
       d.moved = true;
       const c = { x: Math.round(d.c0.x + raw.x - d.start.x), y: Math.round(d.c0.y + raw.y - d.start.y) };
       st().transient((f) => patchUnderlay(f, { c }));
+      return;
+    }
+    if (d?.kind === 'roofwin') {
+      if (!d.moved && dist(raw, d.start) < px(4)) return;
+      d.moved = true;
+      // Hela centimeter, eller fritt med Alt
+      const r = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / 10) * 10);
+      const at = { x: r(d.at0.x + raw.x - d.start.x), y: r(d.at0.y + raw.y - d.start.y) };
+      st().transient((f) => updateRoofWindow(f, d.id, { at }));
       return;
     }
     if (d?.kind === 'text') {
@@ -1400,7 +1459,7 @@ export function PlanEditor() {
     }
     if (!d || d.kind === 'pan') return;
     setFurnHint(null);
-    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
+    if (d.moved) st().endTransient(d.kind === 'zoneEnd' || d.kind === 'measureEnd' || d.kind === 'note' || d.kind === 'text' || d.kind === 'textTip' || d.kind === 'roofwin' || d.kind === 'underlay' || d.kind === 'opening' || d.kind === 'stair' || d.kind === 'furniture' || d.kind === 'furnRotate' || d.kind === 'foundation' || d.kind === 'paving' || d.kind === 'pavePt' || d.kind === 'plotPt' || d.kind === 'plot' ? undefined : normalizeFloor);
     else st().cancelTransient();
   };
 
@@ -1452,6 +1511,8 @@ export function PlanEditor() {
               ? HINTS.lapp
             : tool === 'text'
               ? HINTS.text
+            : tool === 'takfonster'
+              ? HINTS.takfonster
             : tool === 'matt'
               ? measureStart
                 ? HINTS.mattNext
@@ -1929,6 +1990,13 @@ export function PlanEditor() {
           {(floor.measures ?? []).map((m) => (
             <MeasureSymbol key={m.id} a={m.a} b={m.b} px={px} selected={selection?.kind === 'measure' && selection.id === m.id} />
           ))}
+          {/* Takfönster (streckade, de sitter ovanför) */}
+          {roofWins.map((w) => (
+            <RoofWinSymbol key={w.rw.id} w={w} px={px} selected={selection?.kind === 'roofwin' && selection.id === w.rw.id} />
+          ))}
+          {tool === 'takfonster' && hover && !drag.current && !hitRoofWin(hover.raw) && (
+            <RoofWinSymbol w={tryRoofWindow(house, floor, { id: '', at: hover.raw, width: roofWinSize.width, length: roofWinSize.length })} px={px} draft />
+          )}
           {/* Egna texter och pilar */}
           {(floor.texts ?? []).map((t) => (
             <TextSymbol key={t.id} t={t} px={px} selected={selection?.kind === 'text' && selection.id === t.id} />
@@ -2069,7 +2137,7 @@ export function PlanEditor() {
         )}
 
         {/* Snäppmarkör */}
-        {hover && tool !== 'select' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
+        {hover && tool !== 'select' && tool !== 'takfonster' && tool !== 'door' && tool !== 'window' && tool !== 'furniture' && (
           <SnapMarker s={toScreen(hover.snap.p)} kind={hover.snap.kind} />
         )}
         {tool === 'select' &&

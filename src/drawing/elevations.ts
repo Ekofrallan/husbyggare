@@ -1,7 +1,7 @@
 // Fasadritningar: huset sett rakt från var och en av planens fyra sidor. Namnet (mot söder osv.)
 // följer var norr är (house.north).
 // Koordinater: x = längs fasaden (mm), y = -höjd (mm), så att marken ligger på y = 0.
-import { add, dot, mul } from '../model/geometry';
+import { add, dot, mul, pointInPolygon } from '../model/geometry';
 import { wallDir } from '../model/ops';
 import type { House, Point } from '../model/types';
 import { compassName, planBearing } from '../model/north';
@@ -13,10 +13,12 @@ import { roofModel, extendedWallTop } from '../model/roof';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
 import { groundProfile, levelLabel } from './ground';
 import { terrain } from '../model/terrain';
+import { planeZ } from '../model/ceiling';
 import { withStairOpenings } from '../model/stairpass';
 import { floorToFloor } from '../model/levels';
 import { isWindowPass, tallWindows } from '../model/tallwindow';
 import { chimneys } from '../model/chimney';
+import { builtRoofWindows, ROOF_WINDOW_FRAME, roofWinCorners } from '../model/roofwindow';
 import { roofZAt } from '../model/roof';
 import { isShaped, insetConvex, shapeOutline, windowLayout } from '../model/windowstyle';
 
@@ -190,6 +192,12 @@ export function buildElevation(house: House, side: Side, scale: number): Drawing
         continue;
       }
       roofPrims.push({ t: 'poly', pts, closed: true, fill: poly.kind === 'roof' ? '#d9d9d9' : '#fff', stroke: '#000', width: LW.medium, layer: poly.kind === 'roof' ? 'TAK' : 'FASAD' });
+      // Takfönstren i den här ytan, om man ser den uppifrån
+      if (poly.kind === 'roof')
+        for (const w of builtRoofWindows(house))
+          if (dot(w.n, S.toViewer) > 0.02 && poly.wing?.base === w.poly?.wing?.base && pointInPolygon(w.rw.at, poly.pts) && Math.abs((planeZ(poly, w.rw.at) ?? 0) - w.c.z) < 8)
+            for (const [inset, fill] of [[0, '#8a8f94'], [ROOF_WINDOW_FRAME, '#eef4f8']] as const)
+              roofPrims.push({ t: 'poly', pts: roofWinCorners(w, inset).map((p) => ({ x: h(p), y: -p.z })), closed: true, fill, stroke: '#000', width: LW.thin, layer: 'TAK' });
       minH = Math.min(minH, ...pts.map((p) => p.x));
       maxH = Math.max(maxH, ...pts.map((p) => p.x));
     }

@@ -375,6 +375,8 @@ export interface Floor {
   notes?: Note[];
   /** Egna texter och pilar på ritningen (kommer med på utskrifterna) */
   texts?: PlanText[];
+  /** Takfönster i taket ovanför våningen */
+  roofWindows?: RoofWindow[];
   /** Underlägg: en bild att rita ovanpå (bara i 2D) */
   underlay?: Underlay;
   /**
@@ -382,6 +384,18 @@ export interface Floor {
    * innertaket följer snedtaket upp till innerväggarnas höjd. Saknas = vanlig våning.
    */
   knee?: number;
+}
+
+export type RoofWindowOpening = 'vrid' | 'topp' | 'fast';
+
+/** Takfönster: mittpunkten i planen, och karmens mått (mm) längs takfoten och uppför takfallet */
+export interface RoofWindow {
+  id: Id;
+  at: Point;
+  width: number;
+  length: number;
+  /** Hur det öppnas, saknas = vridhängt */
+  opens?: RoofWindowOpening;
 }
 
 /** Underlägg: en bild som ligger under ritningen, med mittpunkt, bredd och vridning i ritningens mått */

@@ -3,7 +3,7 @@ import { addFloor as addFloorOp, deleteFloor as deleteFloorOp } from './model/op
 import { followRoomTags } from './model/tagfollow';
 import { followZones } from './model/zones';
 import type { MultiClip, MultiItem } from './model/multisel';
-import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, WallKind } from './model/types';
+import type { ElKind, Floor, FoundationKind, House, Opening, PavingKind, PavingMat, PlanTextSize, Point, RoofWindowOpening, WallKind } from './model/types';
 export type DoorKind = 'dorr' | 'pardorr' | 'skjutdorr' | 'garageport' | 'oppning';
 import { VIEWER } from './viewer';
 import { loadShow, saveShow, type Show, type ShowId } from './view3d/visibility';
@@ -16,7 +16,7 @@ export interface TextDraft {
   size?: PlanTextSize;
 }
 
-export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text';
+export type Tool = 'select' | 'wall' | 'rect' | 'door' | 'window' | 'stair' | 'furniture' | 'el' | 'grund' | 'zon' | 'uppfart' | 'tomt' | 'matt' | 'lapp' | 'text' | 'takfonster';
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -32,6 +32,7 @@ export type Selection =
   | { kind: 'measure'; id: string }
   | { kind: 'note'; id: string }
   | { kind: 'text'; id: string }
+  | { kind: 'roofwin'; id: string }
   /** Flera saker markerade (Shift-klick, ruta eller Ctrl+A) */
   | { kind: 'multi'; items: MultiItem[] }
   | null;
@@ -86,6 +87,8 @@ interface State {
   noteDraft: Point | null;
   /** En ny text som håller på att skrivas: var den ska stå och var pilen pekar */
   textDraft: TextDraft | null;
+  /** Storleken på nästa takfönster (samma som det förra) */
+  roofWinSize: { width: number; length: number; opens?: RoofWindowOpening };
   setTextDraft: (d: TextDraft | null) => void;
   setNoteDraft: (p: Point | null) => void;
   /** Visa anteckningarna i ritningen och i 3D (sparas i webbläsaren) */
@@ -264,6 +267,7 @@ export const useStore = create<State>((set, get) => ({
   setUnderlayEdit: (underlayEdit) => set((s) => ({ underlayEdit, selection: underlayEdit ? null : s.selection, tool: underlayEdit ? 'select' : s.tool, viewMode: underlayEdit && s.viewMode === '3d' ? 'split' : s.viewMode })),
   noteDraft: null,
   setNoteDraft: (noteDraft) => set({ noteDraft, selection: null }),
+  roofWinSize: { width: 780, length: 1180 },
   textDraft: null,
   setTextDraft: (textDraft) => set({ textDraft, selection: null }),
   showNotes: localStorage.getItem('husbyggare.showNotes') !== '0',

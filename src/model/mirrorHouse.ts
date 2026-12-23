@@ -36,6 +36,7 @@ export function mirrorHouse(house: House, axis: MirrorAxis): House {
     if (f.measures) f = { ...f, measures: f.measures.map((m) => ({ ...m, a: P(m.a), b: P(m.b) })) };
     if (f.notes) f = { ...f, notes: f.notes.map((n) => ({ ...n, at: P(n.at) })) };
     if (f.texts) f = { ...f, texts: f.texts.map((t) => ({ ...t, at: P(t.at), ...(t.arrow ? { arrow: P(t.arrow) } : {}) })) };
+    if (f.roofWindows) f = { ...f, roofWindows: f.roofWindows.map((w) => ({ ...w, at: P(w.at) })) };
     if (f.underlay) {
       // En spegelvänd bild: vänd den och vrid åt andra hållet (upp–ner = vänd + ett halvt varv)
       const u = f.underlay;
