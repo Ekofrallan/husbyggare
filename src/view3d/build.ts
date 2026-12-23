@@ -327,13 +327,14 @@ export function openDoors(boxes: Box[], floor: Floor, open: Set<string>): Box[] 
   });
 }
 
-/** Trösklar: golvet slutar vid väggen, så i en öppen dörr skulle man annars se rakt ner i marken eller våningen under */
-export function doorSills(floor: Floor, open?: Set<string>): Box[] {
+/** Trösklar: golvet slutar vid väggen, så i en öppen dörr skulle man annars se rakt ner i marken.
+ * På en övervåning går tröskeln genom bjälklaget (down), så att man inte ser upp genom springan från rummet under. */
+export function doorSills(floor: Floor, down = 15): Box[] {
   return floor.openings.flatMap((o) => {
-    if (o.sill > 5 || !(o.kind === 'oppning' || open?.has(o.id))) return [];
+    if (o.sill > 5 || o.kind === 'fonster') return [];
     const w0 = floor.walls.find((w) => w.id === o.wallId);
     if (!w0 || w0.kind === 'racke' || w0.kind === 'oppen') return [];
-    const s = wallBox(shiftedWall(floor, w0), `${o.id}-troskel`, o.offset - o.width / 2, o.offset + o.width / 2, -15, 12, w0.thickness + 4, { openingId: o.id, part: 'frame' });
+    const s = wallBox(shiftedWall(floor, w0), `${o.id}-troskel`, o.offset - o.width / 2, o.offset + o.width / 2, -down, 12, w0.thickness + 4, { openingId: o.id, part: 'frame' });
     return s ? [s] : [];
   });
 }

@@ -955,7 +955,7 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
   I varje rum söks platsen där man ser mest av rummet. I rum under 7 m² får kameran stå i dörröppningen. Ordningen ger kort väg, en
   våning i taget, och trapporna gås steg för steg. Rum utan väg dit nämns i dialogen. Inget sparas i huset.
 - **Öppna dörrar:** dörrarna på vägen står öppna i filmen (`openDoors` i `build.ts`), och portar tas bort. Trösklar (`doorSills`) täcker
-  springan mellan rummens golv, även i öppningar utan dörr i vanliga 3D-vyn.
+  springan mellan rummens golv vid alla dörrar och öppningar, även i vanliga 3D-vyn. På övervåningen går de genom bjälklaget.
 - **Filen** räknas fram bild för bild (30 per sekund) med webbläsarens VideoEncoder och skrivs av `src/io/mp4.ts`, utan extra paket. Den
   blir jämn även om datorn är långsam. VideoEncoder finns bara på localhost och https. På andra adresser spelas filmen in medan den visas.
 - **Fart:** skuggorna räknas bara om när ett ljus flyttas. Uppmätt med Mellan och 720p: 1 min 17 s film på cirka 12 s. Snygg bild går mycket

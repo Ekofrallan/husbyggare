@@ -102,7 +102,8 @@ mest saker som gör det snabbare att rita, och papper till leverantörer och kom
 - [x] **Takfönster:** klart 2026-12-23 (se PLAN.md). Idéer: gardin eller markis i takfönstret, öppet fönster i 3D, flera fönster
   tätt ihop i en rad, och att takfönster, texter och mått följer med när man markerar allt och flyttar.
 - [ ] Småfel i 3D och på ritning (fanns före takfönstren): en liten ljus prick i taket vid gaveln på 1½-plansmallen, och
-  innertakets linje i sektionen går ut förbi väggarna på hus med vindsvåning.
+  innertakets linje i sektionen går ut förbi väggarna på hus med vindsvåning. En liten mörk fläck i taket under en dörr på
+  övervåningen (2-plansmallen, över köket).
 - [ ] **Fler taktyper:** brutet tak (mansardtak) och tak i två plan (tvåplanstak).
 - [x] **Solceller på taket** (2026-12-23): fyll ett takfall, flytta gruppen, ta bort enskilda paneler. Årsproduktion efter riktning,
   lutning och skugga, med i kalkylen, månadskostnaden, 3D och ritningarna. Se PLAN.md.

@@ -959,7 +959,7 @@ function FloorGroup({
           })),
         );
     }
-    const all = [...(open ? openDoors(walls, floor, open) : walls), ...(show.golv && show.innervagg ? doorSills(floor, open) : []), ...stairs].filter((bx) =>
+    const all = [...(open ? openDoors(walls, floor, open) : walls), ...(show.golv && show.innervagg ? doorSills(floor, lowest ? 15 : JOIST) : []), ...stairs].filter((bx) =>
       bx.kind === 'racke'
         ? show.innervagg
         : bx.part === 'wall'
