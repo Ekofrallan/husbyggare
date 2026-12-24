@@ -8,7 +8,7 @@ import type { House, Point } from '../model/types';
 import { floorAbove, floorBelow, floorElevations, floorHeight, floorToFloor, sortedFloors, stairBuild, stairGeometry, treadT } from '../model/levels';
 import { buildingFootprint, detectRooms } from '../model/rooms';
 import { wallPolygons } from '../model/wallgeom';
-import { roofModel } from '../model/roof';
+import { roofModel, topRoofs } from '../model/roof';
 import { ceilingAt, wallInfills } from '../model/ceiling';
 import { JOIST } from '../model/defaults';
 import { bboxOf, LW, type Drawing, type Prim } from './primitives';
@@ -320,7 +320,7 @@ export function buildSection(house: House, S: SectionLine, scale: number): Drawi
   // Tak: där snittet skär takytorna (takfall med takpaketet ovanpå, gavlar som väggar)
   if (roof) {
     const T = 300; // ungefärlig tjocklek på takpaketet
-    for (const poly of roof.polys) {
+    for (const poly of topRoofs(roof)) {
       const hits: { x: number; z: number }[] = [];
       const pts = poly.pts;
       for (let i = 0; i < pts.length; i++) {

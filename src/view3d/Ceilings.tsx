@@ -6,14 +6,15 @@ import { clipToConvex, polygonArea } from '../model/geometry';
 import { floorElevations } from '../model/levels';
 import { DEFAULT_MAT, getMaterial, type MaterialDef } from '../model/materials';
 import { builtRoofWindows, cutCeiling } from '../model/roofwindow';
-import { isBeamTruss, rectCorners, type RoofModel } from '../model/roof';
+import { isBeamTruss, rectCorners, topRoofs, type RoofModel } from '../model/roof';
 import { detectRooms, roomAt } from '../model/rooms';
 import type { Floor, House, Point } from '../model/types';
 import { MM } from './build';
+import { ceilingMaterial } from './ceilingMat';
 import { threeMaterial } from './materials3d';
 
 /** Vitt innertak – syns bara underifrån (uppifrån ser man rakt igenom det) */
-const ceilingMat = new THREE.MeshStandardMaterial({ color: '#f6f5f1', roughness: 0.95, side: THREE.FrontSide });
+const ceilingMat = ceilingMaterial(THREE.FrontSide);
 const beamMats = new Map<string, THREE.MeshStandardMaterial>();
 const beamMat = (c: string) => {
   let m = beamMats.get(c);
@@ -44,7 +45,7 @@ export function Ceilings({ house, model, floors }: { house: House; model: RoofMo
           ccw.map((p) => new THREE.Vector2(p.x, p.y)),
           [],
         ).map((t) => t.map((i) => ccw[i]));
-        for (const poly of model.polys) {
+        for (const poly of topRoofs(model)) {
           const w = poly.wing;
           if (poly.kind !== 'roof' || !w) continue;
           const p2 = poly.pts.map((q) => ({ x: q.x, y: q.y }));

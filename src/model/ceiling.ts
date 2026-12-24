@@ -9,7 +9,7 @@
 import { halfPlane, pointInPolygon } from './geometry';
 import { floorAbove, floorElevations, sortedFloors } from './levels';
 import { buildingFootprint, detectRooms } from './rooms';
-import { inWingRect, isBeamTruss, roofModel, type RoofModel, type RoofPoly, type Wing } from './roof';
+import { inWingRect, isBeamTruss, roofModel, topRoofs, type RoofModel, type RoofPoly, type Wing } from './roof';
 import type { Floor, House, Point, Wall } from './types';
 import { isOuterKind } from './types';
 import { wallDir } from './ops';
@@ -89,11 +89,11 @@ export function roofCovers(poly: RoofPoly, f: Floor, elev: number, p: Point): bo
   return (w.extended ?? []).some((e) => e.floorId === f.id && inWingRect(w, e.rect, p));
 }
 
-/** Innertakets höjd för våningen f vid punkten p (lägsta takytan som täcker punkten), null om inget tak där */
+/** Innertakets höjd för våningen f vid punkten p (där flyglars tak korsar varandra gäller den översta ytan), null om inget tak där */
 export function ceilingAt(model: RoofModel, f: Floor, elev: number, p: Point): number | null {
   let best: number | null = null;
   let bestRoof = Infinity;
-  for (const poly of model.polys) {
+  for (const poly of topRoofs(model)) {
     if (!roofCovers(poly, f, elev, p)) continue;
     const rz = planeZ(poly, p);
     if (rz === null || rz >= bestRoof) continue;

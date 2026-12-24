@@ -5,7 +5,7 @@
 // kupans sidor där de står på taket.
 import { clipToConvex, pointInPolygon } from './geometry';
 import { floorElevations } from './levels';
-import type { RoofModel, RoofPoly } from './roof';
+import { crossingRoofs, type RoofModel, type RoofPoly } from './roof';
 import type { House, Point } from './types';
 import { isOuterKind } from './types';
 
@@ -160,6 +160,37 @@ export function roofTrim(house: House, model: RoofModel | null): RoofTrim {
       }
       if (shared) continue;
 
+      const into = Math.abs(a.z - b.z) >= 20 ? res.verges : midZ <= R.minZ + 20 ? res.eaves : res.tops;
+      // Där kanten går in under en annan flygels tak ligger den inne i huset – där ska ingen bräda eller ränna sitta
+      const over = roofs.filter((Q) => crossingRoofs(R.poly, Q.poly));
+      const n = over.length ? Math.ceil(L / 25) : 1;
+      const at = (t: number): P3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+      const hidden = (t: number) => {
+        const e = at(t);
+        const p = { x: e.x - out.x * 20, y: e.y - out.y * 20 };
+        return over.some((Q) => pointInPolygon(p, Q.plan) && zOn(Q.pl, p) > zOn(R.pl, p) + 5);
+      };
+      const free: [number, number][] = [];
+      let from: number | null = null;
+      for (let k = 0; k <= n; k++) {
+        const ok = k < n && !hidden((k + 0.5) / n);
+        if (ok && from === null) from = k / n;
+        if (!ok && from !== null) {
+          free.push([from, k / n]);
+          from = null;
+        }
+      }
+      if (free.length !== 1 || free[0][0] > 0 || free[0][1] < 1) {
+        for (const [t0, t1] of free) {
+          if ((t1 - t0) * L < 60) continue;
+          // Den fria biten får bräda och ränna om inget annat tak ligger an precis utanför
+          const m = at((t0 + t1) / 2);
+          const x = { x: m.x + out.x * 60, y: m.y + out.y * 60 };
+          if (!roofs.some((Q, rj) => rj !== ri && pointInPolygon(x, Q.plan) && zOn(Q.pl, x) > m.z - 300)) into.push({ a: at(t0), b: at(t1), out });
+        }
+        continue;
+      }
+
       // Ligger det ett annat tak i samma höjd (eller högre) precis utanför? Då är kanten en skarv mot det
       // taket (takkupa, tak mot en högre vägg, hål i taket) – ingen bräda eller ränna där.
       const o = { x: mid.x + out.x * 60, y: mid.y + out.y * 60 };
@@ -192,11 +223,7 @@ export function roofTrim(house: House, model: RoofModel | null): RoofTrim {
         continue;
       }
 
-      const edge = { a, b, out };
-      if (Math.abs(a.z - b.z) < 20) {
-        if (midZ <= R.minZ + 20) res.eaves.push(edge);
-        else res.tops.push(edge);
-      } else res.verges.push(edge);
+      into.push({ a, b, out });
     }
   });
 

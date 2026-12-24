@@ -982,3 +982,13 @@ Gäller snygg bild. Mellan och Snabb har kvar den plana takytan.
 - **El:** hällen får trefasuttag som spisen, ugnen en egen grupp och mikron ett uttag.
 - **Mått** från Bosch produktblad PXX895D66E och PVQ890H26E: glas 816 × 527 mm, 223 mm djup ner i skåpet, 7,4 kW, 500–622 m³/h med
   kanal ut. Priserna är uppskattningar.
+
+## Korsande tak och innertakens färg (2026-12-24)
+- **Tak som korsar varandra** (`topRoofs` i `src/model/roof.ts`): takfallen i `model.polys` är hela och går in under varandra i en vinkel. I 3D,
+  innertaken, sektionerna och där väggar möter taket används nu bara den del som ligger överst. Tidigare stack takfoten in i rummet, och
+  innertaket följde den lägsta ytan. Kontrollerat i ett rutnät på de tre husen, mallarna och L-, T-, U- och korsformade testhus, raka och vridna.
+- **Takfot och hängränna** (`rooftrim.ts`): en kant som delvis går in under ett annat tak delas, så att brädan och rännan bara sitter på den
+  fria biten. Tidigare kunde den synliga biten sakna både bräda och ränna, som på tvärlängan i Vårt hus.
+- **Innertakens färg** (`src/view3d/ceilingMat.ts`): ytor som vetter nedåt fick bara ljus från marken och himmelsbildens undre halva och blev
+  gröngrå. Nu behålls ljusets styrka, men färgen är varmvit och ljuset starkare, som när det studsar från golvet. Gäller inte Fotobild, som
+  räknar ut studsarna själv.

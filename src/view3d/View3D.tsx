@@ -24,7 +24,7 @@ import { isConcrete, isOuterKind } from '../model/types';
 import { foundationPoly, plintPoints } from '../model/foundations';
 import { activeFloor, useStore } from '../store';
 import { doorSills, openDoors, bounds, buildStair, buildWalls, MM, type Box } from './build';
-import { extendedWallTop, kneeOf, roofModel, roofOverWall, type RoofPoly } from '../model/roof';
+import { extendedWallTop, kneeOf, roofModel, roofOverWall, topRoofs, type RoofPoly } from '../model/roof';
 import { ceilingAt } from '../model/ceiling';
 import { colorMaterial, onTextureReady, texturedBox, threeMaterial } from './materials3d';
 import { ConstructionView } from './ConstructionView';
@@ -47,6 +47,7 @@ import { PLANT_TYPES, PlantMesh, onPlantTexture } from './Trees';
 import { ForestRing, GrassBlades } from './Nature';
 import { loadWeather, saveWeather, type Weather } from './skies';
 import { Ceilings } from './Ceilings';
+import { ceilingMaterial } from './ceilingMat';
 import { profiledRoofGeometry, ROOF_PROFILES, type RoofProfile } from './roofProfile';
 import { RoofTrim } from './RoofTrim';
 import { FacadeDetails } from './Facade';
@@ -309,7 +310,7 @@ export default function View3D({ viewer = false }: { viewer?: boolean }) {
   const roof = useMemo(() => roofModel(house), [house]);
   // Takfönstren skär hål i taket (bara i bilden)
   const roofWins = useMemo(() => builtRoofWindows(house), [house]);
-  const roofPolys = useMemo(() => (roof ? cutRoofPolys(roof.polys, roofWins) : []), [roof, roofWins]);
+  const roofPolys = useMemo(() => (roof ? cutRoofPolys(topRoofs(roof), roofWins) : []), [roof, roofWins]);
   const b = useMemo(() => bounds(house.floors), [house]);
   const baseY = (elev.get(floor.id) ?? 0) * MM;
   const construction = useMemo(() => (buildMode ? computeConstruction(house) : null), [buildMode, house]);
@@ -1470,7 +1471,7 @@ function PavingMesh({ p, floorId, selected }: { p: Paving; floorId: string; sele
 }
 
 /** Vitt innertak sett underifrån (golvets yta vänd nedåt) */
-const underCeiling = new THREE.MeshStandardMaterial({ color: '#f6f5f1', roughness: 0.95, side: THREE.BackSide });
+const underCeiling = ceilingMaterial(THREE.BackSide);
 
 function RoomFloor({
   room,

@@ -854,6 +854,64 @@ export function cutHole(poly: RoofPoly, hole: Point[]): RoofPoly[] {
   return out;
 }
 
+/** Är B ett annat tak på samma våning som kan korsa A (flyglar i vinkel)? */
+export function crossingRoofs(A: RoofPoly, B: RoofPoly): boolean {
+  const a = A.wing, b = B.wing;
+  return A.kind === 'roof' && B.kind === 'roof' && !!a && !!b && a !== b && !a.lean && !b.lean && !A.facet && !B.facet && Math.abs(a.base - b.base) < 1 && Math.abs(a.eave - b.eave) < 1;
+}
+
+/** Ta bort dubbla hörn och strimlor efter ett snitt, och börja på det hörn där ytans plan går att räkna ut säkrast */
+function tidy(poly: RoofPoly): RoofPoly[] {
+  const pts = poly.pts.filter((p, i) => {
+    const q = poly.pts[(i + 1) % poly.pts.length];
+    return Math.hypot(p.x - q.x, p.y - q.y) > 10;
+  });
+  if (pts.length < 3) return [];
+  const long = Math.max(...pts.flatMap((p) => pts.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+  if (Math.abs(polygonArea(pts)) < long * 10) return [];
+  const tri = (i: number) => Math.abs(polygonArea([0, 1, 2].map((k) => pts[(i + k) % pts.length])));
+  let best = 0;
+  pts.forEach((_, i) => tri(i) > tri(best) && (best = i));
+  return [{ ...poly, pts: [...pts.slice(best), ...pts.slice(0, best)] }];
+}
+
+const topCache = new WeakMap<RoofModel, RoofPoly[]>();
+
+/**
+ * Taket som det syns: där flyglars tak korsar varandra tas den del bort som ligger under det andra taket.
+ * Annars sticker takfallet och takfoten in i rummet innanför. (model.polys har de hela takfallen.)
+ */
+export function topRoofs(model: RoofModel): RoofPoly[] {
+  const hit = topCache.get(model);
+  if (hit) return hit;
+  const out = model.polys.flatMap((A) => {
+    let parts = [A];
+    for (const B of model.polys) {
+      if (!crossingRoofs(A, B)) continue;
+      // B − A är linjär i planen: g·(p − o) + d0, positiv där B ligger överst
+      const o = A.pts[0];
+      const diff = (p: Point) => planeAt(B.pts, p) - planeAt(A.pts, p);
+      const d0 = diff(o);
+      const g = { x: (diff({ x: o.x + 1000, y: o.y }) - d0) / 1000, y: (diff({ x: o.x, y: o.y + 1000 }) - d0) / 1000 };
+      const gg = g.x * g.x + g.y * g.y;
+      if (gg < 1e-4) continue;
+      const p = { x: o.x - (g.x * d0) / gg, y: o.y - (g.y * d0) / gg };
+      const q = { x: p.x - g.y * 1000, y: p.y + g.x * 1000 };
+      // Vilken sida av skärningslinjen B ligger överst på: åt g
+      // (utan dubbla hörn – en kant utan längd har ingen insida)
+      const over = halfPlane(B.pts.map((v) => ({ x: v.x, y: v.y })), p, q, -1).filter((v, i, l) => Math.hypot(v.x - l[(i + 1) % l.length].x, v.y - l[(i + 1) % l.length].y) > 1);
+      if (over.length < 3 || Math.abs(polygonArea(over)) < 100) continue;
+      parts = parts.flatMap((part) => {
+        const common = clipToConvex(part.pts.map((v) => ({ x: v.x, y: v.y })), polygonArea(over) > 0 ? over : over.slice().reverse());
+        return common.length >= 3 && Math.abs(polygonArea(common)) > 100 ? cutHole(part, over).flatMap(tidy) : [part];
+      });
+    }
+    return parts;
+  });
+  topCache.set(model, out);
+  return out;
+}
+
 /** Klipp en (vertikal) polygon så att bara delen ovanför höjden z blir kvar */
 function clipAboveZ(pts: P3[], z: number): P3[] {
   const out: P3[] = [];
@@ -996,7 +1054,7 @@ export function polyArea3(pts: P3[]): number {
 export function roofZAt(model: RoofModel | null, p: Point, above = -Infinity): number | null {
   if (!model) return null;
   let best: number | null = null;
-  for (const poly of model.polys) {
+  for (const poly of topRoofs(model)) {
     if (poly.kind !== 'roof' || poly.pts.length < 3) continue;
     if (!pointInPolygon(p, poly.pts.map((q) => ({ x: q.x, y: q.y })))) continue;
     const [a, b, c] = poly.pts;

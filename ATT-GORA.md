@@ -25,8 +25,8 @@ Möbler fäster mot varandra, det finns tvättpelare, hörnskåp och småsaker m
 - [x] Inred rummen: kök och badrum (handdukar, saker på bänken) – klart 2026-12-18.
 - [x] Taklampor ur elritningen pendlar, och en köksfläkt hänger över en spis på köksön – klart 2026-12-23.
 - [x] Lampan i det höga vardagsrummet hänger under det riktiga taket – klart 2026-12-23.
-- [ ] Innertaken ser gröngrå ut på dagen i läget Snygg. I ett riktigt hus studsar ljuset från golvet upp i taket.
-- [ ] Vårt hus, Plan 2: där två taklängor korsar varandra sticker den enas takfot in i rummet.
+- [x] Innertaken såg gröngrå ut på dagen i läget Snygg – klart 2026-12-24 (se PLAN.md).
+- [x] Vårt hus, Plan 2: takfoten som stack in i rummet där två taklängor korsar varandra – klart 2026-12-24 (se PLAN.md).
 
 ### Kamin och skorsten
 Klart: braskamin, kakelugn och öppen spis med skorsten genom våningar och tak (se PLAN.md). Inget kvar just nu.
